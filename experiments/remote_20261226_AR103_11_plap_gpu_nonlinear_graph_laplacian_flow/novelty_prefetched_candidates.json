@@ -1,0 +1,1716 @@
+{
+  "generated_at": "2026-12-26 07:03:34",
+  "elapsed_sec": 2.71,
+  "queries_executed": 14,
+  "queries": [
+    "graph p-Laplacian semi-supervised learning",
+    "p-Laplacian graph solver",
+    "dual IRLS p-Laplacian",
+    "p-norm flow graph",
+    "lp regression iterative refinement",
+    "algebraic multigrid GPU",
+    "graph Laplacian algebraic multigrid",
+    "approximate Cholesky Laplacian",
+    "randomized Cholesky GPU Laplacian",
+    "aggregation multigrid K-cycle",
+    "combinatorial multigrid Laplacian",
+    "flexible conjugate gradient multigrid",
+    "mixed precision multigrid preconditioner",
+    "semi-supervised learning Poisson learning graph"
+  ],
+  "q5_corpus_triplet_queries": [],
+  "p_accept_venues_scanned": [],
+  "raw_hits_before_dedup": 70,
+  "unique_candidates_count": 61,
+  "transient_warnings": [
+    "openalex:graph p-Laplacian semi-supervised learning -> GET failed for https://api.openalex.org/works?search=graph%20p-Laplacian%20semi-supervised%20learnin",
+    "openalex:p-Laplacian graph solver -> GET failed for https://api.openalex.org/works?search=p-Laplacian%20graph%20solver&per-page=8&filter=",
+    "openalex:dual IRLS p-Laplacian -> GET failed for https://api.openalex.org/works?search=dual%20IRLS%20p-Laplacian&per-page=8&filter=fro",
+    "openalex:p-norm flow graph -> GET failed for https://api.openalex.org/works?search=p-norm%20flow%20graph&per-page=8&filter=from_pu",
+    "openalex:lp regression iterative refinement -> GET failed for https://api.openalex.org/works?search=lp%20regression%20iterative%20refinement&per-pa",
+    "openalex:algebraic multigrid GPU -> GET failed for https://api.openalex.org/works?search=algebraic%20multigrid%20GPU&per-page=8&filter=f",
+    "openalex:graph Laplacian algebraic multigrid -> GET failed for https://api.openalex.org/works?search=graph%20Laplacian%20algebraic%20multigrid&per-p",
+    "openalex:approximate Cholesky Laplacian -> GET failed for https://api.openalex.org/works?search=approximate%20Cholesky%20Laplacian&per-page=8&f",
+    "openalex:randomized Cholesky GPU Laplacian -> GET failed for https://api.openalex.org/works?search=randomized%20Cholesky%20GPU%20Laplacian&per-pag",
+    "openalex:aggregation multigrid K-cycle -> GET failed for https://api.openalex.org/works?search=aggregation%20multigrid%20K-cycle&per-page=8&fi",
+    "openalex:combinatorial multigrid Laplacian -> GET failed for https://api.openalex.org/works?search=combinatorial%20multigrid%20Laplacian&per-page=",
+    "openalex:flexible conjugate gradient multigrid -> GET failed for https://api.openalex.org/works?search=flexible%20conjugate%20gradient%20multigrid&per",
+    "openalex:mixed precision multigrid preconditioner -> GET failed for https://api.openalex.org/works?search=mixed%20precision%20multigrid%20preconditioner&",
+    "openalex:semi-supervised learning Poisson learning graph -> GET failed for https://api.openalex.org/works?search=semi-supervised%20learning%20Poisson%20learning"
+  ],
+  "candidates": [
+    {
+      "canonical_id": "arXiv:2607.03503",
+      "arxiv_id": "2607.03503",
+      "arxiv_versioned": "2607.03503v1",
+      "title": "A Near-Linear-Time Solver for Graph $p$-Laplacian Semi-Supervised Learning via Continuation in $p$",
+      "published": "2026-07-03",
+      "updated": "2026-07-03",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Oren E. Livne"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2607.03503",
+      "abstract": "Graph-based semi-supervised learning (SSL) propagates a few labels over a similarity graph by minimizing a Dirichlet-type energy. The standard quadratic ($p=2$) energy reduces to a single graph-Laplacian solve, but it degenerates exactly where SSL is most useful when labels are scarce: gathering more unlabeled data drives the $p=2$ estimate to a near-constant function whenever $d\\ge2$ (Nadler-Srebro-Zhou). Well-posedness requires the nonlinear $p$-Laplacian energy with $p>d$. Existing solvers reduce this to a sequence of weighted Laplacian solves, but their reference implementations use a direct sparse factorization or ichol-preconditioned CG instead. Plugging a near-linear Laplacian solver is not straightforward: at large $p$ the conductance weights degenerate near flat-gradient edges, making the system nearly singular and causing stagnation without a damped outer iteration. We close this gap. Recasting $p$-Laplacian SSL as a source-form nonlinear Laplacian flow $Bρ_p(B^\\top x)=b$ and solving by damped chord-Newton continuation in $p$, every linearized system stays well-conditioned and can be delegated to a near-linear Laplacian engine. On size-scaled graph families the wall-clock is empirically $m^{0.96}$-$m^{1.02}$ per family (approximate Cholesky default), and a pooled fit across 228 SuiteSparse graphs gives $m^{1.19}$ vs.\\ $m^{1.45}$ for direct factorization; the solver handles a $6.8\\times10^7$-edge social network in minutes. Memory is the binding constraint: Cholesky fill reaches $10$-$280\\times$ the graph nonzeros vs.\\ our $O(m)$ hierarchy. Against the released FCL solver we are $1.5$-$14\\times$ faster at matched accuracy. On MNIST $10$-NN, $p=3$ scores $64\\%$ at one label per class vs.\\ $36\\%$ for $p=2$. Code: https://github.com/orenlivne/np.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph p-Laplacian semi-supervised learning",
+        "p-Laplacian graph solver",
+        "approximate Cholesky Laplacian"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1302.2547",
+      "arxiv_id": "1302.2547",
+      "arxiv_versioned": "1302.2547v1",
+      "title": "Parallel Unsmoothed Aggregation Algebraic Multigrid Algorithms on GPUs",
+      "published": "2013-02-11",
+      "updated": "2013-02-11",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "James Brannick",
+        "Yao Chen",
+        "Xiaozhe Hu",
+        "Ludmil Zikatanov"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/1302.2547",
+      "abstract": "We design and implement a parallel algebraic multigrid method for isotropic graph Laplacian problems on multicore Graphical Processing Units (GPUs). The proposed AMG method is based on the aggregation framework. The setup phase of the algorithm uses a parallel maximal independent set algorithm in forming aggregates and the resulting coarse level hierarchy is then used in a K-cycle iteration solve phase with a $\\ell^1$-Jacobi smoother. Numerical tests of a parallel implementation of the method for graphics processors are presented to demonstrate its effectiveness.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "algebraic multigrid GPU",
+        "graph Laplacian algebraic multigrid",
+        "aggregation multigrid K-cycle"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2502.08873",
+      "arxiv_id": "2502.08873",
+      "arxiv_versioned": "2502.08873v1",
+      "title": "Robust Graph-Based Semi-Supervised Learning via $p$-Conductances",
+      "published": "2025-02-13",
+      "updated": "2025-02-13",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.DM",
+        "math.OC"
+      ],
+      "authors": [
+        "Sawyer Jack Robertson",
+        "Chester Holtz",
+        "Zhengchao Wan",
+        "Gal Mishne",
+        "Alexander Cloninger"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2502.08873",
+      "abstract": "We study the problem of semi-supervised learning on graphs in the regime where data labels are scarce or possibly corrupted. We propose an approach called $p$-conductance learning that generalizes the $p$-Laplace and Poisson learning methods by introducing an objective reminiscent of $p$-Laplacian regularization and an affine relaxation of the label constraints. This leads to a family of probability measure mincut programs that balance sparse edge removal with accurate distribution separation. Our theoretical analysis connects these programs to well-known variational and probabilistic problems on graphs (including randomized cuts, effective resistance, and Wasserstein distance) and provides motivation for robustness when labels are diffused via the heat kernel. Computationally, we develop a semismooth Newton-conjugate gradient algorithm and extend it to incorporate class-size estimates when converting the continuous solutions into label assignments. Empirical results on computer vision and citation datasets demonstrate that our approach achieves state-of-the-art accuracy in low label-rate, corrupted-label, and partial-label regimes.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph p-Laplacian semi-supervised learning",
+        "semi-supervised learning Poisson learning graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1906.10340",
+      "arxiv_id": "1906.10340",
+      "arxiv_versioned": "1906.10340v1",
+      "title": "Flows in Almost Linear Time via Adaptive Preconditioning",
+      "published": "2019-06-25",
+      "updated": "2019-06-25",
+      "primary_category": "cs.DS",
+      "categories": [
+        "cs.DS"
+      ],
+      "authors": [
+        "Rasmus Kyng",
+        "Richard Peng",
+        "Sushant Sachdeva",
+        "Di Wang"
+      ],
+      "venue": "arXiv (cs.DS)",
+      "url": "https://arxiv.org/abs/1906.10340",
+      "abstract": "We present algorithms for solving a large class of flow and regression problems on unit weighted graphs to $(1 + 1 / poly(n))$ accuracy in almost-linear time. These problems include $\\ell_p$-norm minimizing flow for $p$ large ($p \\in [ω(1), o(\\log^{2/3} n) ]$), and their duals, $\\ell_p$-norm semi-supervised learning for $p$ close to $1$. As $p$ tends to infinity, $\\ell_p$-norm flow and its dual tend to max-flow and min-cut respectively. Using this connection and our algorithms, we give an alternate approach for approximating undirected max-flow, and the first almost-linear time approximations of discretizations of total variation minimization objectives. This algorithm demonstrates that many tools previous viewed as limited to linear systems are in fact applicable to a much wider range of convex objectives. It is based on the the routing-based solver for Laplacian linear systems by Spielman and Teng (STOC '04, SIMAX '14), but require several new tools: adaptive non-linear preconditioning, tree-routing based ultra-sparsification for mixed $\\ell_2$ and $\\ell_p$ norm objectives, and decomposing graphs into uniform expanders.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "p-Laplacian graph solver",
+        "p-norm flow graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1403.1649",
+      "arxiv_id": "1403.1649",
+      "arxiv_versioned": "1403.1649v1",
+      "title": "A GPU Accelerated Aggregation Algebraic Multigrid Method",
+      "published": "2014-03-07",
+      "updated": "2014-03-07",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Rajesh Gandham",
+        "Ken Esler",
+        "Yongpeng Zhang"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/1403.1649",
+      "abstract": "We present an efficient, robust and fully GPU-accelerated aggregation-based algebraic multigrid preconditioning technique for the solution of large sparse linear systems. These linear systems arise from the discretization of elliptic PDEs. The method involves two stages, setup and solve. In the setup stage, hierarchical coarse grids are constructed through aggregation of the fine grid nodes. These aggregations are obtained using a set of maximal independent nodes from the fine grid nodes. We use a ``fine-grain'' parallel algorithm for finding a maximal independent set from a graph of strong negative connections. The aggregations are combined with a piece-wise constant (unsmooth) interpolation from the coarse grid solution to the fine grid solution, ensuring low setup and interpolation cost. The grid independent convergence is achieved by using recursive Krylov iterations (K-cycles) in the solve stage. An efficient combination of K-cycles and standard multigrid V-cycles is used as the preconditioner for Krylov iterative solvers such as generalized minimal residual and conjugate gradient. We compare the solver performance with other solvers based on smooth aggregation and classical algebraic multigrid methods.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "algebraic multigrid GPU",
+        "aggregation multigrid K-cycle"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1108.1310",
+      "arxiv_id": "1108.1310",
+      "arxiv_versioned": "1108.1310v2",
+      "title": "Lean Algebraic Multigrid (LAMG): Fast Graph Laplacian Linear Solver (Journal Version)",
+      "published": "2011-08-05",
+      "updated": "2012-06-08",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Oren E. Livne",
+        "Achi Brandt"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/1108.1310",
+      "abstract": "Laplacian matrices of graphs arise in large-scale computational applications such as semi-supervised machine learning; spectral clustering of images, genetic data and web pages; transportation network flows; electrical resistor circuits; and elliptic partial differential equations discretized on unstructured grids with finite elements. A Lean Algebraic Multigrid (LAMG) solver of the symmetric linear system Ax=b is presented, where A is a graph Laplacian. LAMG's run time and storage are empirically demonstrated to scale linearly with the number of edges. LAMG consists of a setup phase during which a sequence of increasingly-coarser Laplacian systems is constructed, and an iterative solve phase using multigrid cycles. General graphs pose algorithmic challenges not encountered in traditional multigrid applications. LAMG combines a lean piecewise-constant interpolation, judicious node aggregation based on a new node proximity measure (the affinity), and an energy correction of coarse-level systems. This results in fast convergence and substantial setup and memory savings. A serial LAMG implementation scaled linearly for a diverse set of 3774 real-world graphs with up to 47 million edges, with no parameter tuning. LAMG was more robust than the UMFPACK direct solver and Combinatorial Multigrid (CMG), although CMG was faster than LAMG on average. Our methodology is extensible to eigenproblems and other graph computations.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph Laplacian algebraic multigrid",
+        "combinatorial multigrid Laplacian"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2303.00709",
+      "arxiv_id": "2303.00709",
+      "arxiv_versioned": "2303.00709v2",
+      "title": "Robust and Practical Solution of Laplacian Equations by Approximate Elimination",
+      "published": "2023-03-01",
+      "updated": "2023-06-14",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA",
+        "cs.DS",
+        "cs.MS"
+      ],
+      "authors": [
+        "Yuan Gao",
+        "Rasmus Kyng",
+        "Daniel A. Spielman"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/2303.00709",
+      "abstract": "We introduce a new algorithm and software for solving linear equations in symmetric diagonally dominant matrices with non-positive off-diagonal entries (SDDM matrices), including Laplacian matrices. We use pre-conditioned conjugate gradient (PCG) to solve the system of linear equations. Our preconditioner is a variant of the Approximate Cholesky factorization of Kyng and Sachdeva (FOCS 2016). Our factorization approach is simple: we eliminate matrix rows/columns one at a time and update the remaining matrix using sampling to approximate the outcome of complete Cholesky factorization. Unlike earlier approaches, our sampling always maintains a connectivity in the remaining non-zero structure. Our algorithm comes with a tuning parameter that upper bounds the number of samples made per original entry. We implement our algorithm in Julia, providing two versions, AC and AC2, that respectively use 1 and 2 samples per original entry. We compare their single-threaded performance to that of current state-of-the-art solvers Combinatorial Multigrid (CMG), BoomerAMG-preconditioned Krylov solvers from HyPre and PETSc, Lean Algebraic Multigrid (LAMG), and MATLAB's with Incomplete Cholesky Factorization (ICC). Our evaluation uses a broad class of problems, including all large SDDM matrices from the SuiteSparse collection and diverse programmatically generated instances. Our experiments suggest that our algorithm attains a level of robustness and reliability not seen before in SDDM solvers, while retaining good performance across all instances. Our code and data are public, and we provide a tutorial on how to replicate our tests. We hope that others will adopt this suite of tests as a benchmark, which we refer to as SDDM2023. Our solver code is available at: https://github.com/danspielman/Laplacians.jl/ Our benchmarking data and tutorial are available at: https://rjkyng.github.io/SDDM2023/",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "approximate Cholesky Laplacian",
+        "combinatorial multigrid Laplacian"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1711.10144",
+      "arxiv_id": "1711.10144",
+      "arxiv_versioned": "1711.10144v4",
+      "title": "The game theoretic p-Laplacian and semi-supervised learning with few labels",
+      "published": "2017-11-28",
+      "updated": "2018-08-27",
+      "primary_category": "math.AP",
+      "categories": [
+        "math.AP",
+        "cs.LG",
+        "math.NA",
+        "math.PR"
+      ],
+      "authors": [
+        "Jeff Calder"
+      ],
+      "venue": "arXiv (math.AP)",
+      "url": "https://arxiv.org/abs/1711.10144",
+      "abstract": "We study the game theoretic p-Laplacian for semi-supervised learning on graphs, and show that it is well-posed in the limit of finite labeled data and infinite unlabeled data. In particular, we show that the continuum limit of graph-based semi-supervised learning with the game theoretic p-Laplacian is a weighted version of the continuous p-Laplace equation. We also prove that solutions to the graph p-Laplace equation are approximately Holder continuous with high probability. Our proof uses the viscosity solution machinery and the maximum principle on a graph.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph p-Laplacian semi-supervised learning"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2401.07463",
+      "arxiv_id": "2401.07463",
+      "arxiv_versioned": "2401.07463v2",
+      "title": "Consistency of semi-supervised learning, stochastic tug-of-war games, and the p-Laplacian",
+      "published": "2024-01-15",
+      "updated": "2024-06-03",
+      "primary_category": "math.ST",
+      "categories": [
+        "math.ST",
+        "cs.LG",
+        "math.AP",
+        "math.NA",
+        "math.PR"
+      ],
+      "authors": [
+        "Jeff Calder",
+        "Nadejda Drenska"
+      ],
+      "venue": "arXiv (math.ST)",
+      "url": "https://arxiv.org/abs/2401.07463",
+      "abstract": "In this paper we give a broad overview of the intersection of partial differential equations (PDEs) and graph-based semi-supervised learning. The overview is focused on a large body of recent work on PDE continuum limits of graph-based learning, which have been used to prove well-posedness of semi-supervised learning algorithms in the large data limit. We highlight some interesting research directions revolving around consistency of graph-based semi-supervised learning, and present some new results on the consistency of $p$-Laplacian semi-supervised learning using the stochastic tug-of-war game interpretation of the $p$-Laplacian. We also present the results of some numerical experiments that illustrate our results and suggest directions for future work.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph p-Laplacian semi-supervised learning"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1707.06213",
+      "arxiv_id": "1707.06213",
+      "arxiv_versioned": "1707.06213v2",
+      "title": "Analysis of $p$-Laplacian Regularization in Semi-Supervised Learning",
+      "published": "2017-07-19",
+      "updated": "2017-10-15",
+      "primary_category": "math.ST",
+      "categories": [
+        "math.ST",
+        "cs.LG",
+        "stat.ML"
+      ],
+      "authors": [
+        "Dejan Slepčev",
+        "Matthew Thorpe"
+      ],
+      "venue": "arXiv (math.ST)",
+      "url": "https://arxiv.org/abs/1707.06213",
+      "abstract": "We investigate a family of regression problems in a semi-supervised setting. The task is to assign real-valued labels to a set of $n$ sample points, provided a small training subset of $N$ labeled points. A goal of semi-supervised learning is to take advantage of the (geometric) structure provided by the large number of unlabeled data when assigning labels. We consider random geometric graphs, with connection radius $ε(n)$, to represent the geometry of the data set. Functionals which model the task reward the regularity of the estimator function and impose or reward the agreement with the training data. Here we consider the discrete $p$-Laplacian regularization. We investigate asymptotic behavior when the number of unlabeled points increases, while the number of training points remains fixed. We uncover a delicate interplay between the regularizing nature of the functionals considered and the nonlocality inherent to the graph constructions. We rigorously obtain almost optimal ranges on the scaling of $ε(n)$ for the asymptotic consistency to hold. We prove that the minimizers of the discrete functionals in random setting converge uniformly to the desired continuum limit. Furthermore we discover that for the standard model used there is a restrictive upper bound on how quickly $ε(n)$ must converge to zero as $n \\to \\infty$. We introduce a new model which is as simple as the original model, but overcomes this restriction.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph p-Laplacian semi-supervised learning"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1805.09450",
+      "arxiv_id": "1805.09450",
+      "arxiv_versioned": "1805.09450v2",
+      "title": "Large Data and Zero Noise Limits of Graph-Based Semi-Supervised Learning Algorithms",
+      "published": "2018-05-23",
+      "updated": "2018-12-28",
+      "primary_category": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG",
+        "math.AP"
+      ],
+      "authors": [
+        "Matthew M. Dunlop",
+        "Dejan Slepčev",
+        "Andrew M. Stuart",
+        "Matthew Thorpe"
+      ],
+      "venue": "arXiv (stat.ML)",
+      "url": "https://arxiv.org/abs/1805.09450",
+      "abstract": "Scalings in which the graph Laplacian approaches a differential operator in the large graph limit are used to develop understanding of a number of algorithms for semi-supervised learning; in particular the extension, to this graph setting, of the probit algorithm, level set and kriging methods, are studied. Both optimization and Bayesian approaches are considered, based around a regularizing quadratic form found from an affine transformation of the Laplacian, raised to a, possibly fractional, exponent. Conditions on the parameters defining this quadratic form are identified under which well-defined limiting continuum analogues of the optimization and Bayesian semi-supervised learning problems may be found, thereby shedding light on the design of algorithms in the large graph setting. The large graph limits of the optimization formulations are tackled through $Γ-$convergence, using the recently introduced $TL^p$ metric. The small labelling noise limits of the Bayesian formulations are also identified, and contrasted with pre-existing harmonic function approaches to the problem.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph p-Laplacian semi-supervised learning"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1901.05031",
+      "arxiv_id": "1901.05031",
+      "arxiv_versioned": "1901.05031v4",
+      "title": "Analysis and algorithms for $\\ell_p$-based semi-supervised learning on graphs",
+      "published": "2019-01-15",
+      "updated": "2022-01-27",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA",
+        "cs.CV",
+        "cs.LG",
+        "math.AP"
+      ],
+      "authors": [
+        "Mauricio Flores",
+        "Jeff Calder",
+        "Gilad Lerman"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/1901.05031",
+      "abstract": "This paper addresses theory and applications of $\\ell_p$-based Laplacian regularization in semi-supervised learning. The graph $p$-Laplacian for $p>2$ has been proposed recently as a replacement for the standard ($p=2$) graph Laplacian in semi-supervised learning problems with very few labels, where Laplacian learning is degenerate. In the first part of the paper we prove new discrete to continuum convergence results for $p$-Laplace problems on $k$-nearest neighbor ($k$-NN) graphs, which are more commonly used in practice than random geometric graphs. Our analysis shows that, on $k$-NN graphs, the $p$-Laplacian retains information about the data distribution as $p\\to \\infty$ and Lipschitz learning ($p=\\infty$) is sensitive to the data distribution. This situation can be contrasted with random geometric graphs, where the $p$-Laplacian forgets the data distribution as $p\\to \\infty$. We also present a general framework for proving discrete to continuum convergence results in graph-based learning that only requires pointwise consistency and monotonicity. In the second part of the paper, we develop fast algorithms for solving the variational and game-theoretic $p$-Laplace equations on weighted graphs for $p>2$. We present several efficient and scalable algorithms for both formulations, and present numerical results on synthetic data indicating their convergence properties. Finally, we conduct extensive numerical experiments on the MNIST, FashionMNIST and EMNIST datasets that illustrate the effectiveness of the $p$-Laplacian formulation for semi-supervised learning with few labels. In particular, we find that Lipschitz learning ($p=\\infty$) performs well with very few labels on $k$-NN graphs, which experimentally validates our theoretical findings that Lipschitz learning retains information about the data distribution (the unlabeled data) on $k$-NN graphs.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph p-Laplacian semi-supervised learning"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1606.06793",
+      "arxiv_id": "1606.06793",
+      "arxiv_versioned": "1606.06793v3",
+      "title": "Scalable Semi-supervised Learning with Graph-based Kernel Machine",
+      "published": "2016-06-22",
+      "updated": "2017-04-06",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "authors": [
+        "Trung Le",
+        "Khanh Nguyen",
+        "Van Nguyen",
+        "Vu Nguyen",
+        "Dinh Phung"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/1606.06793",
+      "abstract": "Acquiring labels are often costly, whereas unlabeled data are usually easy to obtain in modern machine learning applications. Semi-supervised learning provides a principled machine learning framework to address such situations, and has been applied successfully in many real-word applications and industries. Nonetheless, most of existing semi-supervised learning methods encounter two serious limitations when applied to modern and large-scale datasets: computational burden and memory usage demand. To this end, we present in this paper the Graph-based semi-supervised Kernel Machine (GKM), a method that leverages the generalization ability of kernel-based method with the geometrical and distributive information formulated through a spectral graph induced from data for semi-supervised learning purpose. Our proposed GKM can be solved directly in the primal form using the Stochastic Gradient Descent method with the ideal convergence rate $O(\\frac{1}{T})$. Besides, our formulation is suitable for a wide spectrum of important loss functions in the literature of machine learning (e.g., Hinge, smooth Hinge, Logistic, L1, and ε-insensitive) and smoothness functions (i.e., $l_p(t) = |t|^p$ with $p\\ge1$). We further show that the well-known Laplacian Support Vector Machine is a special case of our formulation. We validate our proposed method on several benchmark datasets to demonstrate that GKM is appropriate for the large-scale datasets since it is optimal in memory usage and yields superior classification accuracy whilst simultaneously achieving a significant computation speed-up in comparison with the state-of-the-art baselines.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph p-Laplacian semi-supervised learning"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2604.27651",
+      "arxiv_id": "2604.27651",
+      "arxiv_versioned": "2604.27651v2",
+      "title": "Solving Hypergraph Laplacian Systems in Almost-Linear Time",
+      "published": "2026-04-30",
+      "updated": "2026-10-01",
+      "primary_category": "cs.DS",
+      "categories": [
+        "cs.DS"
+      ],
+      "authors": [
+        "Yuichi Yoshida"
+      ],
+      "venue": "arXiv (cs.DS)",
+      "url": "https://arxiv.org/abs/2604.27651",
+      "abstract": "For a connected weighted hypergraph, we give a randomized almost-linear-time solver for the Poisson problem for the cut-based hypergraph Laplacian in the natural input size $P=\\sum_{e\\in E}|e|$, the sum of hyperedge sizes. For every fixed constant $C>0$, our randomized algorithm runs in $P^{1+o(1)}$ time and, with high probability over its internal randomness, returns a primal point and a dual certificate, with additive optimality gap at most $\\exp(-\\log^C P)$. A key step is to rewrite the Fenchel dual as a convex-flow problem on an auxiliary $O(P)$-arc graph, yielding a near-optimal dual flow. The main difficulty is primal recovery, because this flow does not by itself determine a primal potential. Our main new ingredient is a recovery theorem showing that, for primal recovery, the detailed routing of the dual flow inside each hyperedge gadget can be discarded: one nonnegative scalar per hyperedge is enough. After the necessary finite-precision rounding, these scalars define a linear-cost min-cost-flow instance on the auxiliary graph, and solving it exactly recovers a primal potential. Finally, a ground-vertex reduction from regularized objectives to the Poisson solver gives randomized almost-linear-time resolvent/proximal primitives for the same cut-based hypergraph Laplacian.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "p-Laplacian graph solver"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2602.20328",
+      "arxiv_id": "2602.20328",
+      "arxiv_versioned": "2602.20328v2",
+      "title": "GSNR: Graph Smooth Null-Space Representation for Inverse Problems",
+      "published": "2026-02-23",
+      "updated": "2026-04-15",
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "eess.IV",
+        "math.OC"
+      ],
+      "authors": [
+        "Romario Gualdrón-Hurtado",
+        "Roman Jacome",
+        "Rafael S. Suarez",
+        "Henry Arguello"
+      ],
+      "venue": "arXiv (cs.CV)",
+      "url": "https://arxiv.org/abs/2602.20328",
+      "abstract": "Inverse problems in imaging are ill-posed, leading to infinitely many solutions consistent with the measurements due to the non-trivial null-space of the sensing matrix. Common image priors promote solutions on the general image manifold, such as sparsity, smoothness, or score function. However, as these priors do not constrain the null-space component, they can bias the reconstruction. Thus, we aim to incorporate meaningful null-space information in the reconstruction framework. Inspired by smooth image representation on graphs, we propose Graph-Smooth Null-Space Representation (GSNR), a mechanism that imposes structure only into the invisible component. Particularly, given a graph Laplacian, we construct a null-restricted Laplacian that encodes similarity between neighboring pixels in the null-space signal, and we design a low-dimensional projection matrix from the $p$-smoothest spectral graph modes (lowest graph frequencies). This approach has strong theoretical and practical implications: i) improved convergence via a null-only graph regularizer, ii) better coverage, how much null-space variance is captured by $p$ modes, and iii) high predictability, how well these modes can be inferred from the measurements. GSNR is incorporated into well-known inverse problem solvers, e.g., PnP, DIP, and diffusion solvers, in four scenarios: image deblurring, compressed sensing, demosaicing, and image super-resolution, providing consistent improvement of up to 4.3 dB over baseline formulations and up to 1 dB compared with end-to-end learned models in terms of PSNR.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "p-Laplacian graph solver"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1901.06764",
+      "arxiv_id": "1901.06764",
+      "arxiv_versioned": "1901.06764v1",
+      "title": "Iterative Refinement for $\\ell_p$-norm Regression",
+      "published": "2019-01-21",
+      "updated": "2019-01-21",
+      "primary_category": "cs.DS",
+      "categories": [
+        "cs.DS",
+        "math.NA",
+        "math.OC",
+        "stat.ML"
+      ],
+      "authors": [
+        "Deeksha Adil",
+        "Rasmus Kyng",
+        "Richard Peng",
+        "Sushant Sachdeva"
+      ],
+      "venue": "arXiv (cs.DS)",
+      "url": "https://arxiv.org/abs/1901.06764",
+      "abstract": "We give improved algorithms for the $\\ell_{p}$-regression problem, $\\min_{x} \\|x\\|_{p}$ such that $A x=b,$ for all $p \\in (1,2) \\cup (2,\\infty).$ Our algorithms obtain a high accuracy solution in $\\tilde{O}_{p}(m^{\\frac{|p-2|}{2p + |p-2|}}) \\le \\tilde{O}_{p}(m^{\\frac{1}{3}})$ iterations, where each iteration requires solving an $m \\times m$ linear system, $m$ being the dimension of the ambient space. By maintaining an approximate inverse of the linear systems that we solve in each iteration, we give algorithms for solving $\\ell_{p}$-regression to $1 / \\text{poly}(n)$ accuracy that run in time $\\tilde{O}_p(m^{\\max\\{ω, 7/3\\}}),$ where $ω$ is the matrix multiplication constant. For the current best value of $ω> 2.37$, we can thus solve $\\ell_{p}$ regression as fast as $\\ell_{2}$ regression, for all constant $p$ bounded away from $1.$ Our algorithms can be combined with fast graph Laplacian linear equation solvers to give minimum $\\ell_{p}$-norm flow / voltage solutions to $1 / \\text{poly}(n)$ accuracy on an undirected graph with $m$ edges in $\\tilde{O}_{p}(m^{1 + \\frac{|p-2|}{2p + |p-2|}}) \\le \\tilde{O}_{p}(m^{\\frac{4}{3}})$ time. For sparse graphs and for matrices with similar dimensions, our iteration counts and running times improve on the $p$-norm regression algorithm by [Bubeck-Cohen-Lee-Li STOC`18] and general-purpose convex optimization algorithms. At the core of our algorithms is an iterative refinement scheme for $\\ell_{p}$-norms, using the smoothed $\\ell_{p}$-norms introduced in the work of Bubeck et al. Given an initial solution, we construct a problem that seeks to minimize a quadratically-smoothed $\\ell_{p}$ norm over a subspace, such that a crude solution to this problem allows us to improve the initial solution by a constant factor, leading to algorithms with fast convergence.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "p-Laplacian graph solver"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2603.26061",
+      "arxiv_id": "2603.26061",
+      "arxiv_versioned": "2603.26061v1",
+      "title": "The dual IRLS scheme for (hyper-)graph $p$-Laplacians and $\\ell^p$ regression with large exponents",
+      "published": "2026-03-27",
+      "updated": "2026-03-27",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Johannes Storn"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/2603.26061",
+      "abstract": "We introduce an iterative scheme for discrete convex minimization problems of $p$-Laplace type such as variational graph $p$-Laplace problems and $\\ell^p$ regression. In each iteration, the scheme solves only a weighted least-squares problem. We verify linear convergence for suitably regularized problems and derive convergence to any prescribed tolerance.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "dual IRLS p-Laplacian"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2005.09810",
+      "arxiv_id": "2005.09810",
+      "arxiv_versioned": "2005.09810v3",
+      "title": "$p$-Norm Flow Diffusion for Local Graph Clustering",
+      "published": "2020-05-20",
+      "updated": "2020-07-20",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.SI",
+        "math.OC",
+        "stat.ML"
+      ],
+      "authors": [
+        "Kimon Fountoulakis",
+        "Di Wang",
+        "Shenghao Yang"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2005.09810",
+      "abstract": "Local graph clustering and the closely related seed set expansion problem are primitives on graphs that are central to a wide range of analytic and learning tasks such as local clustering, community detection, nodes ranking and feature inference. Prior work on local graph clustering mostly falls into two categories with numerical and combinatorial roots respectively. In this work, we draw inspiration from both fields and propose a family of convex optimization formulations based on the idea of diffusion with p-norm network flow for $p\\in (1,\\infty)$. In the context of local clustering, we characterize the optimal solutions for these optimization problems and show their usefulness in finding low conductance cuts around input seed set. In particular, we achieve quadratic approximation of conductance in the case of $p=2$ similar to the Cheeger-type bounds of spectral methods, constant factor approximation when $p\\rightarrow\\infty$ similar to max-flow based methods, and a smooth transition for general $p$ values in between. Thus, our optimization formulation can be viewed as bridging the numerical and combinatorial approaches, and we can achieve the best of both worlds in terms of speed and noise robustness. We show that the proposed problem can be solved in strongly local running time for $p\\ge 2$ and conduct empirical evaluations on both synthetic and real-world graphs to illustrate our approach compares favorably with existing methods.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "p-norm flow graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1910.10571",
+      "arxiv_id": "1910.10571",
+      "arxiv_versioned": "1910.10571v2",
+      "title": "Faster p-norm minimizing flows, via smoothed q-norm problems",
+      "published": "2019-10-23",
+      "updated": "2020-01-09",
+      "primary_category": "cs.DS",
+      "categories": [
+        "cs.DS",
+        "math.NA",
+        "math.OC"
+      ],
+      "authors": [
+        "Deeksha Adil",
+        "Sushant Sachdeva"
+      ],
+      "venue": "arXiv (cs.DS)",
+      "url": "https://arxiv.org/abs/1910.10571",
+      "abstract": "We present faster high-accuracy algorithms for computing $\\ell_p$-norm minimizing flows. On a graph with $m$ edges, our algorithm can compute a $(1+1/\\text{poly}(m))$-approximate unweighted $\\ell_p$-norm minimizing flow with $pm^{1+\\frac{1}{p-1}+o(1)}$ operations, for any $p \\ge 2,$ giving the best bound for all $p\\gtrsim 5.24.$ Combined with the algorithm from the work of Adil et al. (SODA '19), we can now compute such flows for any $2\\le p\\le m^{o(1)}$ in time at most $O(m^{1.24}).$ In comparison, the previous best running time was $Ω(m^{1.33})$ for large constant $p.$ For $p\\simδ^{-1}\\log m,$ our algorithm computes a $(1+δ)$-approximate maximum flow on undirected graphs using $m^{1+o(1)}δ^{-1}$ operations, matching the current best bound, albeit only for unit-capacity graphs. We also give an algorithm for solving general $\\ell_{p}$-norm regression problems for large $p.$ Our algorithm makes $pm^{\\frac{1}{3}+o(1)}\\log^2(1/\\varepsilon)$ calls to a linear solver. This gives the first high-accuracy algorithm for computing weighted $\\ell_{p}$-norm minimizing flows that runs in time $o(m^{1.5})$ for some $p=m^{Ω(1)}.$ Our key technical contribution is to show that smoothed $\\ell_p$-norm problems introduced by Adil et al., are interreducible for different values of $p.$ No such reduction is known for standard $\\ell_p$-norm problems.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "p-norm flow graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2109.00653",
+      "arxiv_id": "2109.00653",
+      "arxiv_versioned": "2109.00653v1",
+      "title": "Cut-Toggling and Cycle-Toggling for Electrical Flow and Other p-Norm Flows",
+      "published": "2021-09-02",
+      "updated": "2021-09-02",
+      "primary_category": "cs.DS",
+      "categories": [
+        "cs.DS"
+      ],
+      "authors": [
+        "Monika Henzinger",
+        "Billy Jin",
+        "Richard Peng",
+        "David P. Williamson"
+      ],
+      "venue": "arXiv (cs.DS)",
+      "url": "https://arxiv.org/abs/2109.00653",
+      "abstract": "We study the problem of finding flows in undirected graphs so as to minimize the weighted $p$-norm of the flow for any $p > 1$. When $p=2$, the problem is that of finding an electrical flow, and its dual is equivalent to solving a Laplacian linear system. The case $p = \\infty$ corresponds to finding a min-congestion flow, which is equivalent to max-flows. A typical algorithmic construction for such problems considers vertex potentials corresponding to the flow conservation constraints, and has two simple types of update steps: cycle toggling, which modifies the flow along a cycle, and cut toggling, which modifies all potentials on one side of a cut. Both types of steps are typically performed relative to a spanning tree $T$; then the cycle is a fundamental cycle of $T$, and the cut is a fundamental cut of $T$. In this paper, we show that these simple steps can be used to give a novel efficient implementation for the $p = 2$ case and to find near-optimal $p$-norm flows in a low number of iterations for all values of $p > 1$. Compared to known faster algorithms for these problems, our algorithms are simpler, more combinatorial, and also expose several underlying connections between these algorithms and dynamic graph data structures that have not been formalized previously.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "p-norm flow graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2601.12036",
+      "arxiv_id": "2601.12036",
+      "arxiv_versioned": "2601.12036v1",
+      "title": "High-Dimensional $p$-Normed Flows",
+      "published": "2026-01-17",
+      "updated": "2026-01-17",
+      "primary_category": "math.CO",
+      "categories": [
+        "math.CO"
+      ],
+      "authors": [
+        "Chenxing Li",
+        "Jiaao Li",
+        "Rong Luo",
+        "Bo Su"
+      ],
+      "venue": "arXiv (math.CO)",
+      "url": "https://arxiv.org/abs/2601.12036",
+      "abstract": "We generalize Tutte's integer flows and the $d$-dimensional Euclidean flows of Mattiolo, Mazzuoccolo, Rajník, and Tabarelli to \\emph{$d$-dimensional $p$-normed nowhere-zero flows} and define the corresponding flow index $φ_{d,p}(G)$ to be the infimum over all real numbers $r$ for which $G$ admits a $d$-dimensional $p$-normed nowhere-zero $r$-flow. For any bridgeless graph $G$ and any $p\\ge 1$, we establish general upper bounds, including $φ_{2,p}(G) \\le 3$, $φ_{3,p}(G) \\le 1+\\sqrt{2}$, and tight bounds for graphs admitting a $4$-NZF. For graphs with oriented $(k+1)$-cycle $2l$-covers, we show that $φ_{k,p}(G) = 2$, which implies $φ_{2,p}(G) = 2$ for graphs admitting a nowhere-zero $3$-flow and $φ_{3,p}(G) = 2$ for those admitting a nowhere-zero $4$-flow. These results extend classical flow theory to arbitrary norms, provide supporting evidences for Tutte's $5$-flow Conjecture and Jain's $S^2$-Flow Conjecture, and connect combinatorial flows with geometric and topological perspectives.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "p-norm flow graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2311.03174",
+      "arxiv_id": "2311.03174",
+      "arxiv_versioned": "2311.03174v1",
+      "title": "Incremental Approximate Maximum Flow on Undirected Graphs in Subpolynomial Update Time",
+      "published": "2023-11-06",
+      "updated": "2023-11-06",
+      "primary_category": "cs.DS",
+      "categories": [
+        "cs.DS"
+      ],
+      "authors": [
+        "Jan van den Brand",
+        "Li Chen",
+        "Rasmus Kyng",
+        "Yang P. Liu",
+        "Richard Peng",
+        "Maximilian Probst Gutenberg",
+        "Sushant Sachdeva",
+        "Aaron Sidford"
+      ],
+      "venue": "arXiv (cs.DS)",
+      "url": "https://arxiv.org/abs/2311.03174",
+      "abstract": "We provide an algorithm which, with high probability, maintains a $(1-ε)$-approximate maximum flow on an undirected graph undergoing $m$-edge additions in amortized $m^{o(1)} ε^{-3}$ time per update. To obtain this result, we provide a more general algorithm that solves what we call the incremental, thresholded $p$-norm flow problem that asks to determine the first edge-insertion in an undirected graph that causes the minimum $\\ell_p$-norm flow to decrease below a given threshold in value. Since we solve this thresholded problem, our data structure succeeds against an adaptive adversary that can only see the data structure's output. Furthermore, since our algorithm holds for $p = 2$, we obtain improved algorithms for dynamically maintaining the effective resistance between a pair of vertices in an undirected graph undergoing edge insertions. Our algorithm builds upon previous dynamic algorithms for approximately solving the minimum-ratio cycle problem that underlie previous advances on the maximum flow problem [Chen-Kyng-Liu-Peng-Probst Gutenberg-Sachdeva, FOCS '22] as well as recent dynamic maximum flow algorithms [v.d.Brand-Liu-Sidford, STOC '23]. Instead of using interior point methods, which were a key component of these recent advances, our algorithm uses an optimization method based on $\\ell_p$-norm iterative refinement and the multiplicative weight update method. This ensures a monotonicity property in the minimum-ratio cycle subproblems that allows us to apply known data structures and bypass issues arising from adaptive queries.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "p-norm flow graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2102.06977",
+      "arxiv_id": "2102.06977",
+      "arxiv_versioned": "2102.06977v1",
+      "title": "Almost-linear-time Weighted $\\ell_p$-norm Solvers in Slightly Dense Graphs via Sparsification",
+      "published": "2021-02-13",
+      "updated": "2021-02-13",
+      "primary_category": "cs.DS",
+      "categories": [
+        "cs.DS"
+      ],
+      "authors": [
+        "Deeksha Adil",
+        "Brian Bullins",
+        "Rasmus Kyng",
+        "Sushant Sachdeva"
+      ],
+      "venue": "arXiv (cs.DS)",
+      "url": "https://arxiv.org/abs/2102.06977",
+      "abstract": "We give almost-linear-time algorithms for constructing sparsifiers with $n\\ poly(\\log n)$ edges that approximately preserve weighted $(\\ell^{2}_2 + \\ell^{p}_p)$ flow or voltage objectives on graphs. For flow objectives, this is the first sparsifier construction for such mixed objectives beyond unit $\\ell_p$ weights, and is based on expander decompositions. For voltage objectives, we give the first sparsifier construction for these objectives, which we build using graph spanners and leverage score sampling. Together with the iterative refinement framework of [Adil et al, SODA 2019], and a new multiplicative-weights based constant-approximation algorithm for mixed-objective flows or voltages, we show how to find $(1+2^{-\\text{poly}(\\log n)})$ approximations for weighted $\\ell_p$-norm minimizing flows or voltages in $p(m^{1+o(1)} + n^{4/3 + o(1)})$ time for $p=ω(1),$ which is almost-linear for graphs that are slightly dense ($m \\ge n^{4/3 + o(1)}$).",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "p-norm flow graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2203.00671",
+      "arxiv_id": "2203.00671",
+      "arxiv_versioned": "2203.00671v2",
+      "title": "Maximum Flow and Minimum-Cost Flow in Almost-Linear Time",
+      "published": "2022-03-01",
+      "updated": "2022-04-22",
+      "primary_category": "cs.DS",
+      "categories": [
+        "cs.DS"
+      ],
+      "authors": [
+        "Li Chen",
+        "Rasmus Kyng",
+        "Yang P. Liu",
+        "Richard Peng",
+        "Maximilian Probst Gutenberg",
+        "Sushant Sachdeva"
+      ],
+      "venue": "arXiv (cs.DS)",
+      "url": "https://arxiv.org/abs/2203.00671",
+      "abstract": "We give an algorithm that computes exact maximum flows and minimum-cost flows on directed graphs with $m$ edges and polynomially bounded integral demands, costs, and capacities in $m^{1+o(1)}$ time. Our algorithm builds the flow through a sequence of $m^{1+o(1)}$ approximate undirected minimum-ratio cycles, each of which is computed and processed in amortized $m^{o(1)}$ time using a new dynamic graph data structure. Our framework extends to algorithms running in $m^{1+o(1)}$ time for computing flows that minimize general edge-separable convex functions to high accuracy. This gives almost-linear time algorithms for several problems including entropy-regularized optimal transport, matrix scaling, $p$-norm flows, and $p$-norm isotonic regression on arbitrary directed acyclic graphs.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "p-norm flow graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2007.00056",
+      "arxiv_id": "2007.00056",
+      "arxiv_versioned": "2007.00056v1",
+      "title": "SParSH-AMG: A library for hybrid CPU-GPU algebraic multigrid and preconditioned iterative methods",
+      "published": "2020-06-30",
+      "updated": "2020-06-30",
+      "primary_category": "cs.MS",
+      "categories": [
+        "cs.MS"
+      ],
+      "authors": [
+        "Sashikumaar Ganesan",
+        "Manan Shah"
+      ],
+      "venue": "arXiv (cs.MS)",
+      "url": "https://arxiv.org/abs/2007.00056",
+      "abstract": "Hybrid CPU-GPU algorithms for Algebraic Multigrid methods (AMG) to efficiently utilize both CPU and GPU resources are presented. In particular, hybrid AMG framework focusing on minimal utilization of GPU memory with performance on par with GPU-only implementations is developed. The hybrid AMG framework can be tuned to operate at a significantly lower GPU-memory, consequently, enables to solve large algebraic systems. Combining the hybrid AMG framework as a preconditioner with Krylov Subspace solvers like Conjugate Gradient, BiCG methods provides a solver stack to solve a large class of problems. The performance of the proposed hybrid AMG framework is analysed for an array of matrices with different properties and size. Further, the performance of CPU-GPU algorithms are compared with the GPU-only implementations to illustrate the significantly lower memory requirements.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "algebraic multigrid GPU"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2606.24748",
+      "arxiv_id": "2606.24748",
+      "arxiv_versioned": "2606.24748v2",
+      "title": "A Natively Blocked, Device-Resident Algebraic Multigrid GPU Path in PETSc",
+      "published": "2026-06-23",
+      "updated": "2026-06-24",
+      "primary_category": "cs.DC",
+      "categories": [
+        "cs.DC"
+      ],
+      "authors": [
+        "Mark F. Adams"
+      ],
+      "venue": "arXiv (cs.DC)",
+      "url": "https://arxiv.org/abs/2606.24748",
+      "abstract": "Smoothed-aggregation algebraic multigrid (AMG) is widely used for the linear systems arising from finite-element discretizations of vector PDEs such as elasticity, but its GPU implementations have used scalar sparse matrix formats. These problems carry a natural block structure: matrix nonzeros occur in dense bs x bs blocks sharing one column index, so storing the blocks directly removes most of the index data and raises the arithmetic intensity of the bandwidth-bound kernels that dominate AMG on the GPU. Existing blocked GPU kernels (cuSPARSE, Kokkos Kernels) require equal row and column block sizes, but AMG for elasticity is rectangular-blocked: the near-null space of rigid-body modes makes the coarse block size (6 in 3D) differ from the fine (3), so the prolongator and the Galerkin triple product mix block sizes. We add a portable, Kokkos-backed blocked matrix type to PETSc with rectangular-block kernels, and make every step of the smoothed-aggregation setup operate on the block format directly, with no expansion to scalar form on the coarsening path. The two phases that recur when the hierarchy is reused across solves -- the Galerkin coarse-operator recompute (A_c = P^T A P) and the V-cycle -- are kept resident on the device in blocks, via a native blocked off-process prolongator gather over a PetscSF and a new blocked COO assembly path for dense rectangular blocks. On A100 GPUs for 3D elasticity, the cuSPARSE Galerkin product runs out of GPU memory on a 128^3 grid (6.3M unknowns) packed onto 8 GPUs, where the blocked format fits; the native Kokkos Kernels scalar path also fits, but with a much heavier Galerkin product. Where the formats run, the blocked format is at parity on one GPU and faster at scale: at 27 GPUs it is 1.24x faster on the V-cycle, 1.42x on SpMV, and 1.80x on the coarse-operator recompute, reaching 2.27x on the latter at 64 GPUs.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "algebraic multigrid GPU"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2405.05047",
+      "arxiv_id": "2405.05047",
+      "arxiv_versioned": "2405.05047v3",
+      "title": "An adaptive finite element multigrid solver using GPU acceleration",
+      "published": "2024-05-08",
+      "updated": "2025-12-20",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Manuel Liebchen",
+        "Robert Jendersie",
+        "Utku Kaya",
+        "Christian Lessig",
+        "Thomas Richter"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/2405.05047",
+      "abstract": "Adaptive finite elements combined with geometric multigrid solvers are one of the most efficient numerical methods for problems such as the instationary Navier-Stokes equations. Yet despite their efficiency, computations remain expensive and the simulation of, for example, complex flow problems can take many hours or days. GPUs provide an interesting avenue to speed up the calculations due to their very large theoretical performance. However, the large degree of parallelism and non-standard API make the use of GPUs in scientific computing challenging. In this work, we develop a GPU acceleration for the adaptive finite element library Gascoigne and study its effectiveness for different systems of partial differential equations. Our goal is thereby to integrate the GPU acceleration into the existing code with minimal changes, even when this requires a penalty in the GPU acceleration. Through the systematic formulation of all computations as linear algebra operations, we can employ GPU-accelerated linear algebra libraries, which simplifies the implementation and ensures the maintainability of the code while achieving very efficient GPU utilizations. Our results for a transport-diffusion equation, linear elasticity, and the instationary Navier-Stokes equations show substantial speedups of up to 20X compared to multi-core CPU implementations.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "algebraic multigrid GPU"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2311.13914",
+      "arxiv_id": "2311.13914",
+      "arxiv_versioned": "2311.13914v1",
+      "title": "A comparison of Algebraic Multigrid Bidomain solvers on hybrid CPU-GPU architectures",
+      "published": "2023-11-23",
+      "updated": "2023-11-23",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Edoardo Centofanti",
+        "Simone Scacchi"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/2311.13914",
+      "abstract": "The numerical simulation of cardiac electrophysiology is a highly challenging problem in scientific computing. The Bidomain system is the most complete mathematical model of cardiac bioelectrical activity. It consists of an elliptic and a parabolic partial differential equation (PDE), of reaction-diffusion type, describing the spread of electrical excitation in the cardiac tissue. The two PDEs are coupled with a stiff system of ordinary differential equations (ODEs), representing ionic currents through the cardiac membrane. Developing efficient and scalable preconditioners for the linear systems arising from the discretization of such computationally challenging model is crucial in order to reduce the computational costs required by the numerical simulations of cardiac electrophysiology. In this work, focusing on the Bidomain system as a model problem, we have benchmarked two popular implementations of the Algebraic Multigrid (AMG) preconditioner embedded in the PETSc library and we have studied the performance on the calibration of specific parameters. We have conducted our analysis on modern HPC architectures, performing scalability tests on multi-core and multi-GPUs setttings. The results have shown that, for our problem, although scalability is verified on CPUs, GPUs are the optimal choice, since they yield the best performance in terms of solution time.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "algebraic multigrid GPU"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1208.4247",
+      "arxiv_id": "1208.4247",
+      "arxiv_versioned": "1208.4247v2",
+      "title": "Numerical Study of Geometric Multigrid Methods on CPU--GPU Heterogeneous Computers",
+      "published": "2012-08-21",
+      "updated": "2013-01-11",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA",
+        "physics.comp-ph"
+      ],
+      "authors": [
+        "Chunsheng Feng",
+        "Shi Shu",
+        "Jinchao Xu",
+        "Chen-Song Zhang"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/1208.4247",
+      "abstract": "The geometric multigrid method (GMG) is one of the most efficient solving techniques for discrete algebraic systems arising from elliptic partial differential equations. GMG utilizes a hierarchy of grids or discretizations and reduces the error at a number of frequencies simultaneously. Graphics processing units (GPUs) have recently burst onto the scientific computing scene as a technology that has yielded substantial performance and energy-efficiency improvements. A central challenge in implementing GMG on GPUs, though, is that computational work on coarse levels cannot fully utilize the capacity of a GPU. In this work, we perform numerical studies of GMG on CPU--GPU heterogeneous computers. Furthermore, we compare our implementation with an efficient CPU implementation of GMG and with the most popular fast Poisson solver, Fast Fourier Transform, in the cuFFT library developed by NVIDIA.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "algebraic multigrid GPU"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1108.0123",
+      "arxiv_id": "1108.0123",
+      "arxiv_versioned": "1108.0123v1",
+      "title": "Lean Algebraic Multigrid (LAMG): Fast Graph Laplacian Linear Solver",
+      "published": "2011-07-31",
+      "updated": "2011-07-31",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Oren E. Livne",
+        "Achi Brandt"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/1108.0123",
+      "abstract": "Laplacian matrices of graphs arise in large-scale computational applications such as machine learning; spectral clustering of images, genetic data and web pages; transportation network flows; electrical resistor circuits; and elliptic partial differential equations discretized on unstructured grids with finite elements. A Lean Algebraic Multigrid (LAMG) solver of the linear system Ax=b is presented, where A is a graph Laplacian. LAMG's run time and storage are linear in the number of graph edges. LAMG consists of a setup phase, in which a sequence of increasingly-coarser Laplacian systems is constructed, and an iterative solve phase using multigrid cycles. General graphs pose algorithmic challenges not encountered in traditional applications of algebraic multigrid. LAMG combines a lean piecewise-constant interpolation, judicious node aggregation based on a new node proximity definition, and an energy correction of the coarse-level systems. This results in fast convergence and substantial overhead and memory savings. A serial LAMG implementation scaled linearly for a diverse set of 1666 real-world graphs with up to six million edges. This multilevel methodology can be fully parallelized and extended to eigenvalue problems and other graph computations.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph Laplacian algebraic multigrid"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1412.0565",
+      "arxiv_id": "1412.0565",
+      "arxiv_versioned": "1412.0565v1",
+      "title": "A Cascadic Multigrid Algorithm for Computing the Fiedler Vector of Graph Laplacians",
+      "published": "2014-12-01",
+      "updated": "2014-12-01",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "John C. Urschel",
+        "Xiaozhe Hu",
+        "Jinchao Xu",
+        "Ludmil T. Zikatanov"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/1412.0565",
+      "abstract": "In this paper, we develop a cascadic multigrid algorithm for fast computation of the Fiedler vector of a graph Laplacian, namely, the eigenvector corresponding to the second smallest eigenvalue. This vector has been found to have applications in fields such as graph partitioning and graph drawing. The algorithm is a purely algebraic approach based on a heavy edge coarsening scheme and pointwise smoothing for refinement. To gain theoretical insight, we also consider the related cascadic multigrid method in the geometric setting for elliptic eigenvalue problems and show its uniform convergence under certain assumptions. Numerical tests are presented for computing the Fiedler vector of several practical graphs, and numerical results show the efficiency and optimality of our proposed cascadic multigrid algorithm.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph Laplacian algebraic multigrid"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1708.05738",
+      "arxiv_id": "1708.05738",
+      "arxiv_versioned": "1708.05738v1",
+      "title": "Auxiliary Space Multigrid Method Based on Additive Schur Complement Approximation for Graph Laplacian",
+      "published": "2017-08-18",
+      "updated": "2017-08-18",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Maria Lymbery"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/1708.05738",
+      "abstract": "This research explores the application of the auxiliary space multigrid method (ASMG) that is based on additive Schur complement approximation (ASCA) to graph Laplacian matrices arising from general graphs. A major predicament when considering algebraic multigrid (AMG) methods on such graphs is the choice of a general coarsening strategy which has to be both cheap and effective. Such a strategy has been incorporated in the presented approach which in addition has several advantages. First, it is purely algebraic in its construction which makes the algorithm easy to implement. Furthermore, the approach requires no limitation on the graph's structure and itself can be adjusted to the particular problem. Last but not least, its computational complexity can be easily analysed. A demonstrative set of numerical experiments is presented.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph Laplacian algebraic multigrid"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1602.04386",
+      "arxiv_id": "1602.04386",
+      "arxiv_versioned": "1602.04386v1",
+      "title": "Improvement of the Cascadic Multigrid Algorithm with a Gauss Seidel Smoother to Efficiently Compute the Fiedler Vector of a Graph Laplacian",
+      "published": "2016-02-13",
+      "updated": "2016-02-13",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Shivam Gandhi"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/1602.04386",
+      "abstract": "In this paper, we detail the improvement of the Cascadic Multigrid algorithm with the addition of the Gauss Seidel algorithm in order to compute the Fiedler vector of a graph Laplacian, which is the eigenvector corresponding to the second smallest eigenvalue. This vector has been found to have applications in graph partitioning, particularly in the spectral clustering algorithm. The algorithm is algebraic and employs heavy edge coarsening, which was developed for the first cascadic multigrid algorithm. We present numerical tests that test the algorithm against a variety of matrices of different size and properties. We then test the algorithm on a range of square matrices with uniform properties in order to prove the linear complexity of the algorithm.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph Laplacian algebraic multigrid"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2606.24791",
+      "arxiv_id": "2606.24791",
+      "arxiv_versioned": "2606.24791v1",
+      "title": "LAMG+: A Robust Lean Algebraic Multigrid Solver for Graph Laplacians",
+      "published": "2026-06-23",
+      "updated": "2026-06-23",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Oren E. Livne"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/2606.24791",
+      "abstract": "Graph-Laplacian systems $Lφ=b$ underlie spectral clustering, semi-supervised learning, finite-element analysis, and network-flow solvers. We present LAMG+, a lean, parameter-free, empirically linear-time algebraic multigrid solver: a Julia re-derivation of Lean Algebraic Multigrid (LAMG) with two targeted refinements. We establish three facts. (1) Benchmarking against approximate-Cholesky (AC) and four other solvers (BoomerAMG, PETSc GAMG, pyAMG, CMG): LAMG+ and AC are complementary peers -- AC is faster on social/citation graphs; LAMG+ is faster on finite-element/structural matrices (fastest robust solver, most memory-frugal, $2.2\\times$ faster than the robust AC variant on large graphs). Only LAMG+ and AC converge across all 13 test classes; the others fail or slow by an order of magnitude off their home turf. (2) Linear scaling: LAMG+ is empirically $O(m)$ with $m$ nonzeros over the full 1,711-graph SuiteSparse set (100% converged, median 4 cycles, log-log slope 1.01), verified up to $2.4\\times 10^8$ nonzeros. (3) Robustness: prior benchmarking reported LAMG non-convergent on certain families; running the unmodified LAMG 2.2.1 under identical conditions establishes full convergence, indicating an evaluation artifact. A Local Fourier Analysis proves a strict interpolation-order deficit on grid-aligned anisotropy. Two lean local refinements -- a strength-of-connection aggregation veto and selective caliber-2 interpolation -- resolve LAMG's anisotropy failure (convergence factor $\\approx 0.99 \\to 0.11$) with negligible overhead.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph Laplacian algebraic multigrid"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2006.04115",
+      "arxiv_id": "2006.04115",
+      "arxiv_versioned": "2006.04115v2",
+      "title": "DiffGCN: Graph Convolutional Networks via Differential Operators and Algebraic Multigrid Pooling",
+      "published": "2020-06-07",
+      "updated": "2020-10-22",
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.GR",
+        "cs.LG"
+      ],
+      "authors": [
+        "Moshe Eliasof",
+        "Eran Treister"
+      ],
+      "venue": "arXiv (cs.CV)",
+      "url": "https://arxiv.org/abs/2006.04115",
+      "abstract": "Graph Convolutional Networks (GCNs) have shown to be effective in handling unordered data like point clouds and meshes. In this work we propose novel approaches for graph convolution, pooling and unpooling, inspired from finite differences and algebraic multigrid frameworks. We form a parameterized convolution kernel based on discretized differential operators, leveraging the graph mass, gradient and Laplacian. This way, the parameterization does not depend on the graph structure, only on the meaning of the network convolutions as differential operators. To allow hierarchical representations of the input, we propose pooling and unpooling operations that are based on algebraic multigrid methods, which are mainly used to solve partial differential equations on unstructured grids. To motivate and explain our method, we compare it to standard convolutional neural networks, and show their similarities and relations in the case of a regular grid. Our proposed method is demonstrated in various experiments like classification and part-segmentation, achieving on par or better than state of the art results. We also analyze the computational cost of our method compared to other GCNs.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "graph Laplacian algebraic multigrid"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1512.01892",
+      "arxiv_id": "1512.01892",
+      "arxiv_versioned": "1512.01892v1",
+      "title": "Sparsified Cholesky and Multigrid Solvers for Connection Laplacians",
+      "published": "2015-12-07",
+      "updated": "2015-12-07",
+      "primary_category": "cs.DS",
+      "categories": [
+        "cs.DS"
+      ],
+      "authors": [
+        "Rasmus Kyng",
+        "Yin Tat Lee",
+        "Richard Peng",
+        "Sushant Sachdeva",
+        "Daniel A. Spielman"
+      ],
+      "venue": "arXiv (cs.DS)",
+      "url": "https://arxiv.org/abs/1512.01892",
+      "abstract": "We introduce the sparsified Cholesky and sparsified multigrid algorithms for solving systems of linear equations. These algorithms accelerate Gaussian elimination by sparsifying the nonzero matrix entries created by the elimination process. We use these new algorithms to derive the first nearly linear time algorithms for solving systems of equations in connection Laplacians, a generalization of Laplacian matrices that arise in many problems in image and signal processing. We also prove that every connection Laplacian has a linear sized approximate inverse. This is an LU factorization with a linear number of nonzero entries that is a strong approximation of the original matrix. Using such a factorization one can solve systems of equations in a connection Laplacian in linear time. Such a factorization was unknown even for ordinary graph Laplacians.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "approximate Cholesky Laplacian"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1605.02353",
+      "arxiv_id": "1605.02353",
+      "arxiv_versioned": "1605.02353v1",
+      "title": "Approximate Gaussian Elimination for Laplacians: Fast, Sparse, and Simple",
+      "published": "2016-05-08",
+      "updated": "2016-05-08",
+      "primary_category": "cs.DS",
+      "categories": [
+        "cs.DS"
+      ],
+      "authors": [
+        "Rasmus Kyng",
+        "Sushant Sachdeva"
+      ],
+      "venue": "arXiv (cs.DS)",
+      "url": "https://arxiv.org/abs/1605.02353",
+      "abstract": "We show how to perform sparse approximate Gaussian elimination for Laplacian matrices. We present a simple, nearly linear time algorithm that approximates a Laplacian by a matrix with a sparse Cholesky factorization, the version of Gaussian elimination for symmetric matrices. This is the first nearly linear time solver for Laplacian systems that is based purely on random sampling, and does not use any graph theoretic constructions such as low-stretch trees, sparsifiers, or expanders. The crux of our analysis is a novel concentration bound for matrix martingales where the differences are sums of conditionally independent variables.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "approximate Cholesky Laplacian"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2609.09255",
+      "arxiv_id": "2609.09255",
+      "arxiv_versioned": "2609.09255v1",
+      "title": "CAST: Canonical Approximate Schur Tree for Approximate Cholesky on Graphs",
+      "published": "2026-09-08",
+      "updated": "2026-09-08",
+      "primary_category": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG",
+        "math.NA"
+      ],
+      "authors": [
+        "Meher Chaitanya",
+        "Cameron Musco",
+        "Aristides Gionis"
+      ],
+      "venue": "arXiv (stat.ML)",
+      "url": "https://arxiv.org/abs/2609.09255",
+      "abstract": "Graph-data workloads such as diffusion estimation, ranking, semi-supervised learning, and network optimization often solve many Laplacian or symmetric diagonally dominant M-matrix (SDDM) systems with the same coefficient matrix. Approximate Cholesky preconditioners eliminate vertices one at a time and store the resulting sparse approximate factorization, the \\emph{factor}, whose construction cost is amortized across these solves. But eliminating a vertex, the \\emph{pivot}, creates a dense Schur-complement clique among its $d$ active neighbors. We introduce CAST (Canonical Approximate Schur Tree), which replaces this clique with a weighted random spanning tree sampled directly from it. Every realization is connected and contains exactly d-1 edges, while reweighting each selected edge by the reciprocal of its tree-inclusion probability makes the update unbiased. The distribution is independent of the ordering of the pivot neighbors, and we prove that its leverage-score marginals minimize the largest normalized reweighted-edge contribution among unbiased inverse-marginal one-tree estimators. We also introduce CAST-$ρ$, which replaces each pivot neighbor with $ρ$ copies, each carrying a $1/ρ$ share of that neighbor's incident weight, samples a weighted random spanning tree on the expanded clique, and contracts the copies back to the original neighborhood. The resulting update remains unbiased and connected, can be sampled exactly in $O(ρd)$ time, and satisfies a $1/ρ$ bound on the second moment of the normalized local Schur error. Increasing $ρ$ therefore reduces certified local sampling variability, but may increase construction cost and downstream fill. Empirically, we observe that CAST-1 is the faster default, whereas CAST-2 is preferable when its additional edge contributions remain inexpensive.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "approximate Cholesky Laplacian"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2011.07769",
+      "arxiv_id": "2011.07769",
+      "arxiv_versioned": "2011.07769v4",
+      "title": "RCHOL: Randomized Cholesky Factorization for Solving SDD Linear Systems",
+      "published": "2020-11-16",
+      "updated": "2021-09-02",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA",
+        "cs.MS"
+      ],
+      "authors": [
+        "Chao Chen",
+        "Tianyu Liang",
+        "George Biros"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/2011.07769",
+      "abstract": "We introduce a randomized algorithm, namely RCHOL, to construct an approximate Cholesky factorization for a given Laplacian matrix (a.k.a., graph Laplacian). From a graph perspective, the exact Cholesky factorization introduces a clique in the underlying graph after eliminating a row/column. By randomization, RCHOL only retains a sparse subset of the edges in the clique using a random sampling developed by Spielman and Kyng. We prove RCHOL is breakdown-free and apply it to solving large sparse linear systems with symmetric diagonally dominant matrices. In addition, we parallelize RCHOL based on the nested dissection ordering for shared-memory machines. We report numerical experiments that demonstrate the robustness and the scalability of RCHOL. For example, our parallel code scaled up to 64 threads on a single node for solving the 3D Poisson equation, discretized with the 7-point stencil on a $1024\\times 1024 \\times 1024$ grid, a problem that has one billion unknowns.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "approximate Cholesky Laplacian"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1506.08204",
+      "arxiv_id": "1506.08204",
+      "arxiv_versioned": "1506.08204v2",
+      "title": "Sparsified Cholesky Solvers for SDD linear systems",
+      "published": "2015-06-26",
+      "updated": "2015-08-13",
+      "primary_category": "cs.DS",
+      "categories": [
+        "cs.DS"
+      ],
+      "authors": [
+        "Yin Tat Lee",
+        "Richard Peng",
+        "Daniel A. Spielman"
+      ],
+      "venue": "arXiv (cs.DS)",
+      "url": "https://arxiv.org/abs/1506.08204",
+      "abstract": "We show that Laplacian and symmetric diagonally dominant (SDD) matrices can be well approximated by linear-sized sparse Cholesky factorizations. We show that these matrices have constant-factor approximations of the form $L L^{T}$, where $L$ is a lower-triangular matrix with a number of nonzero entries linear in its dimension. Furthermore linear systems in $L$ and $L^{T}$ can be solved in $O (n)$ work and $O(\\log{n}\\log^2\\log{n})$ depth, where $n$ is the dimension of the matrix. We present nearly linear time algorithms that construct solvers that are almost this efficient. In doing so, we give the first nearly-linear work routine for constructing spectral vertex sparsifiers---that is, spectral approximations of Schur complements of Laplacian matrices.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "approximate Cholesky Laplacian"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1811.10722",
+      "arxiv_id": "1811.10722",
+      "arxiv_versioned": "1811.10722v1",
+      "title": "Solving Directed Laplacian Systems in Nearly-Linear Time through Sparse LU Factorizations",
+      "published": "2018-11-26",
+      "updated": "2018-11-26",
+      "primary_category": "cs.DS",
+      "categories": [
+        "cs.DS"
+      ],
+      "authors": [
+        "Michael B. Cohen",
+        "Jonathan Kelner",
+        "Rasmus Kyng",
+        "John Peebles",
+        "Richard Peng",
+        "Anup B. Rao",
+        "Aaron Sidford"
+      ],
+      "venue": "arXiv (cs.DS)",
+      "url": "https://arxiv.org/abs/1811.10722",
+      "abstract": "We show how to solve directed Laplacian systems in nearly-linear time. Given a linear system in an $n \\times n$ Eulerian directed Laplacian with $m$ nonzero entries, we show how to compute an $ε$-approximate solution in time $O(m \\log^{O(1)} (n) \\log (1/ε))$. Through reductions from [Cohen et al. FOCS'16] , this gives the first nearly-linear time algorithms for computing $ε$-approximate solutions to row or column diagonally dominant linear systems (including arbitrary directed Laplacians) and computing $ε$-approximations to various properties of random walks on directed graphs, including stationary distributions, personalized PageRank vectors, hitting times, and escape probabilities. These bounds improve upon the recent almost-linear algorithms of [Cohen et al. STOC'17], which gave an algorithm to solve Eulerian Laplacian systems in time $O((m+n2^{O(\\sqrt{\\log n \\log \\log n})})\\log^{O(1)}(n ε^{-1}))$. To achieve our results, we provide a structural result that we believe is of independent interest. We show that Laplacians of all strongly connected directed graphs have sparse approximate LU-factorizations. That is, for every such directed Laplacian $ {\\mathbf{L}}$, there is a lower triangular matrix $\\boldsymbol{\\mathit{\\mathfrak{L}}}$ and an upper triangular matrix $\\boldsymbol{\\mathit{\\mathfrak{U}}}$, each with at most $\\tilde{O}(n)$ nonzero entries, such that their product $\\boldsymbol{\\mathit{\\mathfrak{L}}} \\boldsymbol{\\mathit{\\mathfrak{U}}}$ spectrally approximates $ {\\mathbf{L}}$ in an appropriate norm. This claim can be viewed as an analogue of recent work on sparse Cholesky factorizations of Laplacians of undirected graphs. We show how to construct such factorizations in nearly-linear time and prove that, once constructed, they yield nearly-linear time algorithms for solving directed Laplacian systems.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "approximate Cholesky Laplacian"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2505.02977",
+      "arxiv_id": "2505.02977",
+      "arxiv_versioned": "2505.02977v5",
+      "title": "Tackling Parallelization Challenges of Randomized Preconditioners With Dependency Tracking",
+      "published": "2025-05-05",
+      "updated": "2026-12-13",
+      "primary_category": "cs.DC",
+      "categories": [
+        "cs.DC",
+        "cs.DS",
+        "math.NA"
+      ],
+      "authors": [
+        "Tianyu Liang",
+        "Chao Chen",
+        "Yotam Yaniv",
+        "Hengrui Luo",
+        "David Tench",
+        "Xiaoye S. Li",
+        "Aydin Buluc",
+        "James Demmel"
+      ],
+      "venue": "arXiv (cs.DC)",
+      "url": "https://arxiv.org/abs/2505.02977",
+      "abstract": "Incomplete Cholesky (IC) is a common memory-efficient preconditioner for large graph Laplacian systems, but classical IC can break down on irregular graphs. Approximate Cholesky (AC) addresses this with randomized dropping that is provably breakdown-free. Its stochastic fill-in pattern, however, resists static parallelization, creating a \"setup bottleneck.\" We present ParAC, which parallelizes the AC sampling rule of Gao, Kyng, and Spielman using dynamic dependency tracking and architecture-aware memory management to execute it efficiently on CPUs and GPUs while preserving its numerical updates. Total time-to-solution speedups over deterministic IC reach $57.3\\times$ on CPU and $52.2\\times$ on GPU. Algebraic multigrid (AMG) generally remains preferable on structured PDE discretizations. On the irregular graph Laplacians tested, ParAC is up to $7.2\\times$ faster than AMG on CPUs and $6.0\\times$ faster on GPUs. On 200 heterogeneous SDDM systems, ParAC converges on every instance, whereas the AMG solvers fail on 15 and 19, on CPU and GPU, respectively.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "randomized Cholesky GPU Laplacian"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1806.07028",
+      "arxiv_id": "1806.07028",
+      "arxiv_versioned": "1806.07028v1",
+      "title": "An Adaptive Multigrid Method Based on Path Cover",
+      "published": "2018-06-19",
+      "updated": "2018-06-19",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Xiaozhe Hu",
+        "Junyuan Lin",
+        "Ludmil T. Zikatanov"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/1806.07028",
+      "abstract": "We propose a path cover adaptive algebraic multigrid (PC-$α$AMG) method for solving linear systems of weighted graph Laplacians and can also be applied to discretized second order elliptic partial differential equations. The PC-$α$AMG is based on unsmoothed aggregation AMG (UA-AMG). To preserve the structure of smooth error down to the coarse levels, we approximate the level sets of the smooth error by first forming vertex-disjoint path cover with paths following the level sets. The aggregations are then formed by matching along the paths in the path cover. In such manner, we are able to build a multilevel structure at a low computational cost. The proposed PC-$α$AMG provides a mechanism to efficiently re-build the multilevel hierarchy during the iterations and leads to a fast nonlinear multilevel algorithm. Traditionally, UA-AMG requires more sophisticated cycling techniques, such as AMLI-cycle or K-cycle, but as our numerical results show, the PC-$α$AMG proposed here leads to nearly optimal standard V-cycle algorithm for solving linear systems with weighted graph Laplacians. Numerical experiments for some real world graph problems also demonstrate PC-$α$AMG's effectiveness and robustness, especially for ill-conditioned graphs.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "aggregation multigrid K-cycle"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2312.15048",
+      "arxiv_id": "2312.15048",
+      "arxiv_versioned": "2312.15048v2",
+      "title": "Hierarchical Multigrid Ansatz for Variational Quantum Algorithms",
+      "published": "2023-12-22",
+      "updated": "2024-07-16",
+      "primary_category": "quant-ph",
+      "categories": [
+        "quant-ph",
+        "cs.ET"
+      ],
+      "authors": [
+        "Christo Meriwether Keller",
+        "Stephan Eidenbenz",
+        "Andreas Bärtschi",
+        "Daniel O'Malley",
+        "John Golden",
+        "Satyajayant Misra"
+      ],
+      "venue": "arXiv (quant-ph)",
+      "url": "https://arxiv.org/abs/2312.15048",
+      "abstract": "Quantum computing is an emerging topic in engineering that promises to enhance supercomputing using fundamental physics. In the near term, the best candidate algorithms for achieving this advantage are variational quantum algorithms (VQAs). We design and numerically evaluate a novel ansatz for VQAs, focusing in particular on the variational quantum eigensolver (VQE). As our ansatz is inspired by classical multigrid hierarchy methods, we call it \"multigrid\" ansatz. The multigrid ansatz creates a parameterized quantum circuit for a quantum problem on $n$ qubits by successively building and optimizing circuits for smaller qubit counts $j < n$, reusing optimized parameter values as initial solutions to next level hierarchy at $j+1$. We show through numerical simulation that the multigrid ansatz outperforms the standard hardware-efficient ansatz in terms of solution quality for the Laplacian eigensolver as well as for a large class of combinatorial optimization problems with specific examples for MaxCut and Maximum $k$-Satisfiability. Our studies establish the multi-grid ansatz as a viable candidate for many VQAs and in particular present a promising alternative to the QAOA approach for combinatorial optimization problems.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "combinatorial multigrid Laplacian"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1612.00201",
+      "arxiv_id": "1612.00201",
+      "arxiv_versioned": "1612.00201v1",
+      "title": "Towards a multigrid method for the minimum-cost flow problem",
+      "published": "2016-12-01",
+      "updated": "2016-12-01",
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "authors": [
+        "Alessio Quaglino",
+        "Rolf Krause"
+      ],
+      "venue": "arXiv (math.OC)",
+      "url": "https://arxiv.org/abs/1612.00201",
+      "abstract": "We present a first step towards a multigrid method for solving the min-cost flow problem. Specifically, we present a strategy that takes advantage of existing black-box fast iterative linear solvers, i.e. algebraic multigrid methods. We show with standard benchmarks that, while less competitive than combinatorial techniques on small problems that run on a single core, our approach scales well with problem size, complexity, and number of processors, allowing for tackling large-scale problems on modern parallel architectures. Our approach is based on combining interior-point with multigrid methods for solving the nonlinear KKT equations via Newton's method. However, the Jacobian matrix arising in the Newton iteration is indefinite and its condition number cannot be expected to be bounded. In fact, the eigenvalues of the Jacobian can both vanish and blow up near the solution, leading to a significant slow-down of the convergence speed of iterative solvers - or to the loss of convergence at all. In order to allow for the application of multigrid methods, which have been originally designed for elliptic problems, we furthermore show that the occurring Jacobian can be interpreted as the stiffness matrix of a mixed formulation of the weighted graph Laplacian of the network, whose metric depends on the slack variables and the multipliers of the inequality constraints. Together with our regularization, this allows for the application of a black-box algebraic multigrid method on the Schur-complement of the system.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "combinatorial multigrid Laplacian"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1212.6680",
+      "arxiv_id": "1212.6680",
+      "arxiv_versioned": "1212.6680v3",
+      "title": "Nonsymmetric multigrid preconditioning for conjugate gradient methods",
+      "published": "2012-12-30",
+      "updated": "2013-06-21",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Henricus Bouwmeester",
+        "Andrew Dougherty",
+        "Andrew V. Knyazev"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/1212.6680",
+      "abstract": "We numerically analyze the possibility of turning off post-smoothing (relaxation) in geometric multigrid when used as a preconditioner in conjugate gradient linear and eigenvalue solvers for the 3D Laplacian. The geometric Semicoarsening Multigrid (SMG) method is provided by the hypre parallel software package. We solve linear systems using two variants (standard and flexible) of the preconditioned conjugate gradient (PCG) and preconditioned steepest descent (PSD) methods. The eigenvalue problems are solved using the locally optimal block preconditioned conjugate gradient (LOBPCG) method available in hypre through BLOPEX software. We observe that turning off the post-smoothing in SMG dramatically slows down the standard PCG-SMG. For flexible PCG and LOBPCG, our numerical results show that post-smoothing can be avoided, resulting in overall acceleration, due to the high costs of smoothing and relatively insignificant decrease in convergence speed. We numerically demonstrate for linear systems that PSD-SMG and flexible PCG-SMG converge similarly if SMG post-smoothing is off. We experimentally show that the effect of acceleration is independent of memory interconnection. A theoretical justification is provided.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "flexible conjugate gradient multigrid"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2412.05852",
+      "arxiv_id": "2412.05852",
+      "arxiv_versioned": "2412.05852v1",
+      "title": "Evolving Algebraic Multigrid Methods Using Grammar-Guided Genetic Programming",
+      "published": "2024-12-08",
+      "updated": "2024-12-08",
+      "primary_category": "cs.CE",
+      "categories": [
+        "cs.CE",
+        "cs.AI",
+        "math.NA"
+      ],
+      "authors": [
+        "Dinesh Parthasarathy",
+        "Wayne Bradford Mitchell",
+        "Harald Köstler"
+      ],
+      "venue": "arXiv (cs.CE)",
+      "url": "https://arxiv.org/abs/2412.05852",
+      "abstract": "Multigrid methods despite being known to be asymptotically optimal algorithms, depend on the careful selection of their individual components for efficiency. Also, they are mostly restricted to standard cycle types like V-, F-, and W-cycles. We use grammar rules to generate arbitrary-shaped cycles, wherein the smoothers and their relaxation weights are chosen independently at each step within the cycle. We call this a flexible multigrid cycle. These flexible cycles are used in Algebraic Multigrid (AMG) methods with the help of grammar rules and optimized using genetic programming. The flexible AMG methods are implemented in the software library of hypre, and the programs are optimized separately for two cases: a standalone AMG solver for a 3D anisotropic problem and an AMG preconditioner with conjugate gradient for a multiphysics code. We observe that the optimized flexible cycles provide higher efficiency and better performance than the standard cycle types.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "flexible conjugate gradient multigrid"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:hep-lat/9711047v2",
+      "arxiv_id": "hep-lat/9711047v2",
+      "arxiv_versioned": "hep-lat/9711047v2",
+      "title": "A multigrid implementation of the Fourier acceleration method for Landau gauge fixing",
+      "published": "1997-11-21",
+      "updated": "1998-02-12",
+      "primary_category": "hep-lat",
+      "categories": [
+        "hep-lat"
+      ],
+      "authors": [
+        "A. Cucchieri",
+        "T. Mendes"
+      ],
+      "venue": "arXiv (hep-lat)",
+      "url": "https://arxiv.org/abs/hep-lat/9711047v2",
+      "abstract": "We present a new implementation of the Fourier acceleration method for Landau gauge fixing. By means of a multigrid inversion we are able to avoid the use of the fast Fourier transform. This makes the method more flexible, and well suited for vector and parallel machines. We study the performance of this algorithm on serial and on parallel (APE100) machines for the 4-dimensional SU(2) case. We find that our method is equivalent to the standard implementation of Fourier acceleration already on a serial machine, and that it parallelizes very efficiently: its computational cost shows a linear speedup with the number of processors. We have also implemented, on the parallel machines, a version of the method using conjugate gradient instead of multigrid. This leads to an algorithm that is efficient at intermediate lattice volumes.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "flexible conjugate gradient multigrid"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:1307.6305",
+      "arxiv_id": "1307.6305",
+      "arxiv_versioned": "1307.6305v1",
+      "title": "Aggregation-based aggressive coarsening with polynomial smoothing",
+      "published": "2013-07-24",
+      "updated": "2013-07-24",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "James Brannick"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/1307.6305",
+      "abstract": "This paper develops an algebraic multigrid preconditioner for the graph Laplacian. The proposed approach uses aggressive coarsening based on the aggregation framework in the setup phase and a polynomial smoother with sufficiently large degree within a (nonlinear) Algebraic Multilevel Iteration as a preconditioner to the flexible Conjugate Gradient iteration in the solve phase. We show that by combining these techniques it is possible to design a simple and scalable algorithm. Results of the algorithm applied to graph Laplacian systems arising from the standard linear finite element discretization of the scalar Poisson problem are reported.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "flexible conjugate gradient multigrid"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2204.13304",
+      "arxiv_id": "2204.13304",
+      "arxiv_versioned": "2204.13304v2",
+      "title": "Mat2Stencil: A Modular Matrix-Based DSL for Explicit and Implicit Matrix-Free PDE Solvers on Structured Grid",
+      "published": "2022-04-28",
+      "updated": "2023-09-09",
+      "primary_category": "cs.DC",
+      "categories": [
+        "cs.DC"
+      ],
+      "authors": [
+        "Huanqi Cao",
+        "Shizhi Tang",
+        "Qianchao Zhu",
+        "Bowen Yu",
+        "Wenguang Chen"
+      ],
+      "venue": "arXiv (cs.DC)",
+      "url": "https://arxiv.org/abs/2204.13304",
+      "abstract": "Partial differential equation (PDE) solvers are extensively utilized across numerous scientific and engineering fields. However, achieving high performance and scalability often necessitates intricate and low-level programming, particularly when leveraging deterministic sparsity patterns in structured grids. In this paper, we propose an innovative domain-specific language (DSL), Mat2Stencil, with its compiler, for PDE solvers on structured grids. Mat2Stencil introduces a structured sparse matrix abstraction, facilitating modular, flexible, and easy-to-use expression of solvers across a broad spectrum, encompassing components such as Jacobi or Gauss-Seidel preconditioners, incomplete LU or Cholesky decompositions, and multigrid methods built upon them. Our DSL compiler subsequently generates matrix-free code consisting of generalized stencils through multi-stage programming. The code allows spatial loop-carried dependence in the form of quasi-affine loops, in addition to the Jacobi-style stencil's embarrassingly parallel on spatial dimensions. We further propose a novel automatic parallelization technique for the spatially dependent loops, which offers a compile-time deterministic task partitioning for threading, calculates necessary inter-thread synchronization automatically, and generates an efficient multi-threaded implementation with fine-grained synchronization. Implementing 4 benchmarking programs, 3 of them being the pseudo-applications in NAS Parallel Benchmarks with $6.3\\%$ lines of code and 1 being matrix-free High Performance Conjugate Gradients with $16.4\\%$ lines of code, we achieve up to $1.67\\times$ and on average $1.03\\times$ performance compared to manual implementations.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "flexible conjugate gradient multigrid"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2412.05082",
+      "arxiv_id": "2412.05082",
+      "arxiv_versioned": "2412.05082v2",
+      "title": "Tensor-product vertex patch smoothers for biharmonic problems",
+      "published": "2024-12-06",
+      "updated": "2025-05-09",
+      "primary_category": "math.NA",
+      "categories": [
+        "math.NA"
+      ],
+      "authors": [
+        "Julius Witte",
+        "Cu Cui",
+        "Francesca Bonizzoni",
+        "Guido Kanschat"
+      ],
+      "venue": "arXiv (math.NA)",
+      "url": "https://arxiv.org/abs/2412.05082",
+      "abstract": "We discuss vertex patch smoothers as overlapping domain decomposition methods for fourth order elliptic partial differential equations. We show that they are numerically very efficient and yield high convergence rates. Furthermore, we discuss low rank tensor approximations for their efficient implementation. Our experiments demonstrate that the inexact local solver yields a method which converges fast and uniformly with respect to mesh refinement. The multiplicative smoother shows superior performance in terms of solution efficiency, requiring fewer iterations. However, in three-dimensional cases, the additive smoother outperforms its multiplicative counterpart due to the latter's lower potential for parallelism. Additionally, the solver infrastructure supports a mixed-precision approach, executing the multigrid preconditioner in single precision while performing the outer iteration in double precision, thereby increasing throughput by up to 70 percent.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "mixed precision multigrid preconditioner"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2408.12479",
+      "arxiv_id": "2408.12479",
+      "arxiv_versioned": "2408.12479v2",
+      "title": "Matrix-Free Higher-Order Finite Element Methods for Hyperelasticity",
+      "published": "2024-08-22",
+      "updated": "2024-12-04",
+      "primary_category": "cs.CE",
+      "categories": [
+        "cs.CE",
+        "math.NA"
+      ],
+      "authors": [
+        "Richard Schussnig",
+        "Niklas Fehn",
+        "Peter Munch",
+        "Martin Kronbichler"
+      ],
+      "venue": "arXiv (cs.CE)",
+      "url": "https://arxiv.org/abs/2408.12479",
+      "abstract": "This work presents a matrix-free finite element solver for finite-strain elasticity adopting an $hp$-multigrid preconditioner. Compared to classical algorithms relying on a global sparse matrix, matrix-free solution strategies significantly reduce memory traffic by repeated evaluation of the finite element integrals. Following this approach in the context of finite-strain elasticity, the precise statement of the final weak form is crucial for performance, and it is not clear a priori whether to choose problem formulations in the material or spatial domain. With a focus on hyperelastic solids in biomechanics, the arithmetic costs to evaluate the material law at each quadrature point might favor an evaluation strategy where some quantities are precomputed in each Newton iteration and reused in the Krylov solver for the linearized problem. Hence, we discuss storage strategies to balance the compute load against memory access in compressible and incompressible neo-Hookean models and an anisotropic tissue model. Additionally, numerical stability becomes increasingly important using lower/mixed-precision ingredients and approximate preconditioners to better utilize modern hardware architectures. Application of the presented method to a patient-specific geometry of an iliac bifurcation shows significant speed-ups, especially for higher polynomial degrees, when compared to alternative approaches with matrix-based geometric or black-box algebraic multigrid preconditioners.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "mixed precision multigrid preconditioner"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2006.11184",
+      "arxiv_id": "2006.11184",
+      "arxiv_versioned": "2006.11184v2",
+      "title": "Poisson Learning: Graph Based Semi-Supervised Learning At Very Low Label Rates",
+      "published": "2020-06-19",
+      "updated": "2020-08-14",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.CV",
+        "math.AP",
+        "math.NA",
+        "stat.ML"
+      ],
+      "authors": [
+        "Jeff Calder",
+        "Brendan Cook",
+        "Matthew Thorpe",
+        "Dejan Slepcev"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2006.11184",
+      "abstract": "We propose a new framework, called Poisson learning, for graph based semi-supervised learning at very low label rates. Poisson learning is motivated by the need to address the degeneracy of Laplacian semi-supervised learning in this regime. The method replaces the assignment of label values at training points with the placement of sources and sinks, and solves the resulting Poisson equation on the graph. The outcomes are provably more stable and informative than those of Laplacian learning. Poisson learning is efficient and simple to implement, and we present numerical experiments showing the method is superior to other recent approaches to semi-supervised learning at low label rates on MNIST, FashionMNIST, and Cifar-10. We also propose a graph-cut enhancement of Poisson learning, called Poisson MBO, that gives higher accuracy and can incorporate prior knowledge of relative class sizes.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "semi-supervised learning Poisson learning graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2202.13608",
+      "arxiv_id": "2202.13608",
+      "arxiv_versioned": "2202.13608v2",
+      "title": "Semi-supervised Learning on Large Graphs: is Poisson Learning a Game-Changer?",
+      "published": "2022-02-28",
+      "updated": "2022-03-11",
+      "primary_category": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG"
+      ],
+      "authors": [
+        "Canh Hao Nguyen"
+      ],
+      "venue": "arXiv (stat.ML)",
+      "url": "https://arxiv.org/abs/2202.13608",
+      "abstract": "We explain Poisson learning on graph-based semi-supervised learning to see if it could avoid the problem of global information loss problem as Laplace-based learning methods on large graphs. From our analysis, Poisson learning is simply Laplace regularization with thresholding, cannot overcome the problem.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "semi-supervised learning Poisson learning graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2611.27609",
+      "arxiv_id": "2611.27609",
+      "arxiv_versioned": "2611.27609v2",
+      "title": "Quantum-Informed Regularized Poisson Learning for Graph-Based Semi-Supervised Classification",
+      "published": "2026-11-20",
+      "updated": "2026-11-23",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "quant-ph"
+      ],
+      "authors": [
+        "Hamed Gholipour",
+        "Farid Bozorgnia",
+        "Hamzeh Mohammadigheymasi",
+        "Joao Neves",
+        "Moharram Challenger"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2611.27609",
+      "abstract": "We introduce IPQSSL, a quantum-informed regularized Poisson framework for graph-based semi-supervised classification under scarce labels. Local graph feature contexts are QR factorized, lifted to unitary encodings, and processed by a shared variational circuit whose measurements yield node wise diagonal weights that stabilize a symmetrized Poisson system. We establish positive definiteness of the symmetrized, regularized operator under explicit spectral conditions and derive a Hermitian, block encoding compatible formulation that separates the classical NISQ oriented implementation from a future fault-tolerant pathway. Across seven benchmarks spanning tabular data and a citation network, the effect of regularization is dataset- and budget-dependent: IPQSSL improves over the Poisson baselines on Iris and Wine at all but the single-label budget, reaching 0.946 accuracy on Iris at ten labels per class and at every budget on German Credit, where, however, all methods remain below the majority class rate. Original Poisson remains preferable on Breast Cancer, Heart Disease, Optdigits, and Cora, with the deficit narrowing as the label budget grows on the two largest graphs. Ablations attribute the gains to diagonal stabilization rather than variational training. The result is a resource transparent bridge between Poisson graph learning and quantum linear algebra, with an explicit empirical delineation of when diagonal regularization helps.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "semi-supervised learning Poisson learning graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2407.00760",
+      "arxiv_id": "2407.00760",
+      "arxiv_versioned": "2407.00760v1",
+      "title": "Improved Graph-based semi-supervised learning Schemes",
+      "published": "2024-06-30",
+      "updated": "2024-06-30",
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "math.AP"
+      ],
+      "authors": [
+        "Farid Bozorgnia"
+      ],
+      "venue": "arXiv (cs.LG)",
+      "url": "https://arxiv.org/abs/2407.00760",
+      "abstract": "In this work, we improve the accuracy of several known algorithms to address the classification of large datasets when few labels are available. Our framework lies in the realm of graph-based semi-supervised learning. With novel modifications on Gaussian Random Fields Learning and Poisson Learning algorithms, we increase the accuracy and create more robust algorithms. Experimental results demonstrate the efficiency and superiority of the proposed methods over conventional graph-based semi-supervised techniques, especially in the context of imbalanced datasets.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "semi-supervised learning Poisson learning graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2108.11694",
+      "arxiv_id": "2108.11694",
+      "arxiv_versioned": "2108.11694v2",
+      "title": "PoissonSeg: Semi-Supervised Few-Shot Medical Image Segmentation via Poisson Learning",
+      "published": "2021-08-26",
+      "updated": "2021-10-24",
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.LG"
+      ],
+      "authors": [
+        "Xiaoang Shen",
+        "Guokai Zhang",
+        "Huilin Lai",
+        "Jihao Luo",
+        "Jianwei Lu",
+        "Ye Luo"
+      ],
+      "venue": "arXiv (cs.CV)",
+      "url": "https://arxiv.org/abs/2108.11694",
+      "abstract": "The application of deep learning to medical image segmentation has been hampered due to the lack of abundant pixel-level annotated data. Few-shot Semantic Segmentation (FSS) is a promising strategy for breaking the deadlock. However, a high-performing FSS model still requires sufficient pixel-level annotated classes for training to avoid overfitting, which leads to its performance bottleneck in medical image segmentation due to the unmet need for annotations. Thus, semi-supervised FSS for medical images is accordingly proposed to utilize unlabeled data for further performance improvement. Nevertheless, existing semi-supervised FSS methods has two obvious defects: (1) neglecting the relationship between the labeled and unlabeled data; (2) using unlabeled data directly for end-to-end training leads to degenerated representation learning. To address these problems, we propose a novel semi-supervised FSS framework for medical image segmentation. The proposed framework employs Poisson learning for modeling data relationship and propagating supervision signals, and Spatial Consistency Calibration for encouraging the model to learn more coherent representations. In this process, unlabeled samples do not involve in end-to-end training, but provide supervisory information for query image segmentation through graph-based learning. We conduct extensive experiments on three medical image segmentation datasets (i.e. ISIC skin lesion segmentation, abdominal organs segmentation for MRI and abdominal organs segmentation for CT) to demonstrate the state-of-the-art performance and broad applicability of the proposed framework.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "semi-supervised learning Poisson learning graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2508.02054",
+      "arxiv_id": "2508.02054",
+      "arxiv_versioned": "2508.02054v1",
+      "title": "Enhancement of Quantum Semi-Supervised Learning via Improved Laplacian and Poisson Methods",
+      "published": "2025-08-04",
+      "updated": "2025-08-04",
+      "primary_category": "quant-ph",
+      "categories": [
+        "quant-ph",
+        "cs.AI"
+      ],
+      "authors": [
+        "Hamed Gholipour",
+        "Farid Bozorgnia",
+        "Hamzeh Mohammadigheymasi",
+        "Kailash Hambarde",
+        "Javier Mancilla",
+        "Hugo Proenca",
+        "Joao Neves",
+        "Moharram Challenger"
+      ],
+      "venue": "arXiv (quant-ph)",
+      "url": "https://arxiv.org/abs/2508.02054",
+      "abstract": "This paper develops a hybrid quantum approach for graph-based semi-supervised learning to enhance performance in scenarios where labeled data is scarce. We introduce two enhanced quantum models, the Improved Laplacian Quantum Semi-Supervised Learning (ILQSSL) and the Improved Poisson Quantum Semi-Supervised Learning (IPQSSL), that incorporate advanced label propagation strategies within variational quantum circuits. These models utilize QR decomposition to embed graph structure directly into quantum states, thereby enabling more effective learning in low-label settings. We validate our methods across four benchmark datasets like Iris, Wine, Heart Disease, and German Credit Card -- and show that both ILQSSL and IPQSSL consistently outperform leading classical semi-supervised learning algorithms, particularly under limited supervision. Beyond standard performance metrics, we examine the effect of circuit depth and qubit count on learning quality by analyzing entanglement entropy and Randomized Benchmarking (RB). Our results suggest that while some level of entanglement improves the model's ability to generalize, increased circuit complexity may introduce noise that undermines performance on current quantum hardware. Overall, the study highlights the potential of quantum-enhanced models for semi-supervised learning, offering practical insights into how quantum circuits can be designed to balance expressivity and stability. These findings support the role of quantum machine learning in advancing data-efficient classification, especially in applications constrained by label availability and hardware limitations.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "semi-supervised learning Poisson learning graph"
+      ]
+    },
+    {
+      "canonical_id": "arXiv:2012.10844",
+      "arxiv_id": "2012.10844",
+      "arxiv_versioned": "2012.10844v3",
+      "title": "PTN: A Poisson Transfer Network for Semi-supervised Few-shot Learning",
+      "published": "2020-12-20",
+      "updated": "2021-04-01",
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "authors": [
+        "Huaxi Huang",
+        "Junjie Zhang",
+        "Jian Zhang",
+        "Qiang Wu",
+        "Chang Xu"
+      ],
+      "venue": "arXiv (cs.CV)",
+      "url": "https://arxiv.org/abs/2012.10844",
+      "abstract": "The predicament in semi-supervised few-shot learning (SSFSL) is to maximize the value of the extra unlabeled data to boost the few-shot learner. In this paper, we propose a Poisson Transfer Network (PTN) to mine the unlabeled information for SSFSL from two aspects. First, the Poisson Merriman Bence Osher (MBO) model builds a bridge for the communications between labeled and unlabeled examples. This model serves as a more stable and informative classifier than traditional graph-based SSFSL methods in the message-passing process of the labels. Second, the extra unlabeled samples are employed to transfer the knowledge from base classes to novel classes through contrastive learning. Specifically, we force the augmented positive pairs close while push the negative ones distant. Our contrastive transfer scheme implicitly learns the novel-class embeddings to alleviate the over-fitting problem on the few labeled data. Thus, we can mitigate the degeneration of embedding generality in novel classes. Extensive experiments indicate that PTN outperforms the state-of-the-art few-shot and SSFSL models on miniImageNet and tieredImageNet benchmark datasets.",
+      "verified_via_arxiv_api": true,
+      "sources": [
+        "arxiv_api"
+      ],
+      "matched_queries": [
+        "semi-supervised learning Poisson learning graph"
+      ]
+    }
+  ]
+}
