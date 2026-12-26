@@ -1,0 +1,3053 @@
+{
+  "stage": "part0b_micro_multirate_crucible",
+  "idea_id": "AR104-15",
+  "audit90_patches_applied": [
+    "P0-1A_intercept_c",
+    "P0-1B_paired_diff",
+    "P0-1C_twohot_symexp_expectation",
+    "P0-2_radial_overshoot_guard_coprime_234_omega_max_safe_semi_split2",
+    "P0-3_singlepass_mppi_reward_and_S2_K4_dau_train",
+    "P0-4_unmodified_metaworld_action_repeat"
+  ],
+  "fp32_meta": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+    "torch_version": "2.8.0+cu128"
+  },
+  "env_versions": {
+    "mujoco": "4.2.0",
+    "dm-control": "1.0.54",
+    "metaworld": "3.1.2",
+    "gymnasium": "1.4.0",
+    "torch": "2.8.0+cu128",
+    "numpy": "2.3.2"
+  },
+  "arm_parity": {
+    "arm_parity_verified": true,
+    "arms_checked": [
+      "rateflow_wm",
+      "veto1a_fixed_mrsq",
+      "veto1b_tawm_dau",
+      "veto1c_tawm_res_dau",
+      "veto1d_cesi_omega0",
+      "veto1f_dau_sac",
+      "rateflow_wm_split2",
+      "veto1h_substep_chained",
+      "veto1g_indexshift_warmstart"
+    ],
+    "matched_fields": {
+      "action_dim": 6,
+      "obs_dim": 24,
+      "max_steps": 500,
+      "action_limit": 1.0,
+      "control_hz": 25.0
+    }
+  },
+  "config": {
+    "seed": 101,
+    "eval_seeds": [
+      1001,
+      1002,
+      1003
+    ],
+    "dmc_prim_steps": 25000,
+    "mw_prim_steps": 25000,
+    "cheetah_prim_steps": 25000,
+    "batch_size": 128,
+    "utd": 0.11,
+    "train_dts_multirate_coprime": [
+      2,
+      3,
+      4
+    ],
+    "train_dt_fixed": [
+      2
+    ],
+    "eval_regimes": [
+      "dt_1",
+      "dt_2",
+      "dt_3",
+      "dt_4",
+      "dt_6",
+      "dt_8",
+      "jitter_1246",
+      "latency_tau1"
+    ]
+  },
+  "wall_seconds": 2171.847119163722,
+  "gpu_hours": 0.6032908664343671,
+  "tasks": {
+    "acrobot-swingup": {
+      "arms": {
+        "rateflow_wm": {
+          "train": {
+            "task": "acrobot-swingup",
+            "arm": "rateflow_wm",
+            "seed": 101,
+            "prim_steps": 25000,
+            "macro_steps": 9015,
+            "grad_steps": 2750,
+            "episodes": 25,
+            "train_seconds": 133.53063150122762,
+            "last5_train_return_mean": 55.817645597921526,
+            "last_losses": {
+              "loss_cons": 0.0040384503081440926,
+              "loss_semi": 1.0747045052994508e-05,
+              "loss_rew": 0.2788730561733246,
+              "loss_val": 1.6671948432922363,
+              "loss_adv": 0.5535351634025574,
+              "loss_pi": 0.0008045273134484887
+            }
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 35.83904642822727,
+              "return_std": 39.187846092955496,
+              "returns": [
+                17.080989167975073,
+                0.055785612693327574,
+                90.3803645040134
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.393995299935341,
+              "mppi_mean_ms_per_episode": 9339.822272459665
+            },
+            "dt_2": {
+              "return_mean": 39.269345678201766,
+              "return_std": 20.166215260439138,
+              "returns": [
+                62.75250382005149,
+                13.512763230209513,
+                41.5427699843443
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.765084505081177,
+              "mppi_mean_ms_per_episode": 4690.502672145764
+            },
+            "dt_3": {
+              "return_mean": 72.23458150023323,
+              "return_std": 5.0135906998539115,
+              "returns": [
+                66.26094946281997,
+                71.91369019064055,
+                78.52910484723915
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.423546001315117,
+              "mppi_mean_ms_per_episode": 2918.889249364535
+            },
+            "dt_4": {
+              "return_mean": 10.734713738981256,
+              "return_std": 8.295017176244288,
+              "returns": [
+                11.807540696284416,
+                0.08159394497958679,
+                20.315006575679767
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.901443004608154,
+              "mppi_mean_ms_per_episode": 2289.0678929785886
+            },
+            "dt_6": {
+              "return_mean": 31.91651323047786,
+              "return_std": 29.88468807733987,
+              "returns": [
+                3.2738312431949175,
+                19.32429911426098,
+                73.15140933397768
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.662361323833466,
+              "mppi_mean_ms_per_episode": 1488.1449875732262
+            },
+            "dt_8": {
+              "return_mean": 35.29695144732339,
+              "return_std": 17.80549994348712,
+              "returns": [
+                10.328457505206787,
+                44.955517075210736,
+                50.606879761552655
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.248414516448975,
+              "mppi_mean_ms_per_episode": 1017.1613171696663
+            },
+            "jitter_1246": {
+              "return_mean": 31.18442301616582,
+              "return_std": 35.705699146498524,
+              "returns": [
+                12.165304446147363,
+                0.18410358097789103,
+                81.2038610213722
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.5727680921554565,
+              "mppi_mean_ms_per_episode": 2716.6748444239297
+            },
+            "latency_tau1": {
+              "return_mean": 35.191163144298045,
+              "return_std": 40.746168487877206,
+              "returns": [
+                13.154352067633548,
+                0.0992706154711131,
+                92.31986674978947
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.450474426150322,
+              "mppi_mean_ms_per_episode": 5374.356626222531
+            }
+          },
+          "summary": {
+            "fas_all_123468": 37.5485253372408,
+            "fas_ood_168_jitter": 33.55923353054858,
+            "fas_ood_1368_jitter": 41.29430312448551,
+            "fas_ood_extrap_168": 34.350837035342835,
+            "fas_coarse_68": 33.60673233890063,
+            "fas_subdt_13": 54.03681396423025,
+            "fas_indist_234": 40.74621363913875,
+            "latency_tau1_return": 35.191163144298045
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 3.3604822194619834e-11,
+                "norm_latent_mse_h3": 0.530828245676313
+              },
+              "dt_3": {
+                "reward_mse_h3": 0.0001783377038077381,
+                "norm_latent_mse_h3": 0.39554332757112215
+              },
+              "dt_6": {
+                "reward_mse_h3": 0.007078876145992514,
+                "norm_latent_mse_h3": 0.40158742927036706
+              },
+              "dt_8": {
+                "reward_mse_h3": 1.9807347882859636e-07,
+                "norm_latent_mse_h3": 0.45998903822744963
+              }
+            },
+            "extrap_168_reward_mse": 0.0023596914176920547,
+            "extrap_168_norm_latent_mse": 0.46413490439137656,
+            "coarse_68_reward_mse": 0.0035395371097356712,
+            "subdt_13_reward_mse": 8.916886870628014e-05
+          },
+          "checkpoint_path": "/root/qll/ar-exp/AR104-15/ckpts/acrobot-swingup_rateflow_wm_s101.pt"
+        },
+        "veto1a_fixed_mrsq": {
+          "train": {
+            "task": "acrobot-swingup",
+            "arm": "veto1a_fixed_mrsq",
+            "seed": 101,
+            "prim_steps": 25000,
+            "macro_steps": 12500,
+            "grad_steps": 2750,
+            "episodes": 25,
+            "train_seconds": 189.35741627961397,
+            "last5_train_return_mean": 30.868343468790954,
+            "last_losses": {
+              "loss_cons": 0.0014714788412675261,
+              "loss_semi": 0.0,
+              "loss_rew": 0.17440590262413025,
+              "loss_val": 1.1100515127182007,
+              "loss_adv": 0.0,
+              "loss_pi": -0.25851112604141235
+            }
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 122.07931826005779,
+              "return_std": 56.93487938243769,
+              "returns": [
+                97.59501306125983,
+                67.89286380919432,
+                200.75007790971924
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.892004981637001,
+              "mppi_mean_ms_per_episode": 9778.976416836182
+            },
+            "dt_2": {
+              "return_mean": 40.1279278002368,
+              "return_std": 25.46005206551556,
+              "returns": [
+                4.528566183167085,
+                53.25476513707563,
+                62.60045208046768
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.912343204021454,
+              "mppi_mean_ms_per_episode": 4949.786779781182
+            },
+            "dt_3": {
+              "return_mean": 42.87683843469939,
+              "return_std": 16.037138172507166,
+              "returns": [
+                23.118552415032998,
+                43.112729849768435,
+                62.39923303929674
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 14.896862208843231,
+              "mppi_mean_ms_per_episode": 4232.261156042417
+            },
+            "dt_4": {
+              "return_mean": 52.762240325590234,
+              "return_std": 20.830531982054598,
+              "returns": [
+                34.5372483763687,
+                41.830938124176406,
+                81.9185344762256
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.926765665411949,
+              "mppi_mean_ms_per_episode": 2452.8106761475406
+            },
+            "dt_6": {
+              "return_mean": 54.505024371895225,
+              "return_std": 53.792582499820995,
+              "returns": [
+                33.07231543229065,
+                2.007913989399493,
+                128.43484369399553
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.867274641990662,
+              "mppi_mean_ms_per_episode": 1457.831931610902
+            },
+            "dt_8": {
+              "return_mean": 42.319126810759215,
+              "return_std": 55.09014658830437,
+              "returns": [
+                0.35439267638385197,
+                6.454267090224977,
+                120.14872066566882
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.9487616419792175,
+              "mppi_mean_ms_per_episode": 1222.3792485892773
+            },
+            "jitter_1246": {
+              "return_mean": 55.935526812957384,
+              "return_std": 39.46656442597296,
+              "returns": [
+                65.87175866792987,
+                3.4030541277330593,
+                98.53176764320922
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.831236183643341,
+              "mppi_mean_ms_per_episode": 2846.8593433499336
+            },
+            "latency_tau1": {
+              "return_mean": 91.2387937294563,
+              "return_std": 84.16530341421445,
+              "returns": [
+                0.40726008212591175,
+                70.03683153399639,
+                203.27228957224662
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.884800270199776,
+              "mppi_mean_ms_per_episode": 5238.438673317432
+            }
+          },
+          "summary": {
+            "fas_all_123468": 59.11174600053977,
+            "fas_ood_168_jitter": 68.7097490639174,
+            "fas_ood_1368_jitter": 63.543166938073796,
+            "fas_ood_extrap_168": 72.96782314757074,
+            "fas_coarse_68": 48.41207559132722,
+            "fas_subdt_13": 82.47807834737858,
+            "fas_indist_234": 45.25566885350881,
+            "latency_tau1_return": 91.2387937294563
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 4.3587482051542996e-11,
+                "norm_latent_mse_h3": 1.87451733270458
+              },
+              "dt_3": {
+                "reward_mse_h3": 4.471890974527286e-05,
+                "norm_latent_mse_h3": 0.1868457413633945
+              },
+              "dt_6": {
+                "reward_mse_h3": 0.07807573437986826,
+                "norm_latent_mse_h3": 0.19615484132421926
+              },
+              "dt_8": {
+                "reward_mse_h3": 1.474069168379123e-07,
+                "norm_latent_mse_h3": 0.3052065088541824
+              }
+            },
+            "extrap_168_reward_mse": 0.026025293943457525,
+            "extrap_168_norm_latent_mse": 0.791959560960994,
+            "coarse_68_reward_mse": 0.03903794089339255,
+            "subdt_13_reward_mse": 2.2359476666377458e-05
+          },
+          "checkpoint_path": "/root/qll/ar-exp/AR104-15/ckpts/acrobot-swingup_veto1a_fixed_mrsq_s101.pt"
+        },
+        "veto1b_tawm_dau": {
+          "train": {
+            "task": "acrobot-swingup",
+            "arm": "veto1b_tawm_dau",
+            "seed": 101,
+            "prim_steps": 25000,
+            "macro_steps": 9015,
+            "grad_steps": 2750,
+            "episodes": 25,
+            "train_seconds": 202.53194290027022,
+            "last5_train_return_mean": 9.733087996393277,
+            "last_losses": {
+              "loss_cons": 0.002339523285627365,
+              "loss_semi": 0.0,
+              "loss_rew": 0.17171043157577515,
+              "loss_val": 1.0895042419433594,
+              "loss_adv": 0.03411903604865074,
+              "loss_pi": 0.0005039715906605124
+            }
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 26.582904974933275,
+              "return_std": 31.197727024173606,
+              "returns": [
+                9.379126067055891,
+                1.1827618626674063e-07,
+                70.36958873946774
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.040185853838921,
+              "mppi_mean_ms_per_episode": 12364.495599021515
+            },
+            "dt_2": {
+              "return_mean": 48.316983432884975,
+              "return_std": 43.847209924463876,
+              "returns": [
+                107.90965867897205,
+                3.67471976931418,
+                33.36657185036869
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.106726989150047,
+              "mppi_mean_ms_per_episode": 6698.008411874373
+            },
+            "dt_3": {
+              "return_mean": 12.816164073985886,
+              "return_std": 9.654542431939321,
+              "returns": [
+                14.572144728270468,
+                0.21201993105604452,
+                23.664327562631147
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 12.22861185669899,
+              "mppi_mean_ms_per_episode": 5741.554008175929
+            },
+            "dt_4": {
+              "return_mean": 36.30976772343143,
+              "return_std": 33.93578462195834,
+              "returns": [
+                82.95989430089048,
+                3.223532138701693,
+                22.745876730702097
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 12.66186498105526,
+              "mppi_mean_ms_per_episode": 4452.706524481376
+            },
+            "dt_6": {
+              "return_mean": 24.959664896528306,
+              "return_std": 20.62144086544022,
+              "returns": [
+                50.63452340785954,
+                0.14446600843055155,
+                24.10000527329482
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.987262517213821,
+              "mppi_mean_ms_per_episode": 1585.338403781255
+            },
+            "dt_8": {
+              "return_mean": 32.653633632090084,
+              "return_std": 37.38547314837592,
+              "returns": [
+                11.883206621280523,
+                0.9324055265800254,
+                85.1452887484097
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.189534604549408,
+              "mppi_mean_ms_per_episode": 1826.0108741621177
+            },
+            "jitter_1246": {
+              "return_mean": 29.323607347293162,
+              "return_std": 25.990798803751098,
+              "returns": [
+                24.543685293809418,
+                0.15177671770524384,
+                63.27536003036483
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.139414548873901,
+              "mppi_mean_ms_per_episode": 4297.776310394208
+            },
+            "latency_tau1": {
+              "return_mean": 58.7682270233924,
+              "return_std": 47.50261626329581,
+              "returns": [
+                59.966005932380696,
+                9.587221742596057e-08,
+                116.33867504192429
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.301587611436844,
+              "mppi_mean_ms_per_episode": 5641.230246673028
+            }
+          },
+          "summary": {
+            "fas_all_123468": 30.27318645564232,
+            "fas_ood_168_jitter": 28.379952712711205,
+            "fas_ood_1368_jitter": 25.267194984966146,
+            "fas_ood_extrap_168": 28.065401167850553,
+            "fas_coarse_68": 28.806649264309193,
+            "fas_subdt_13": 19.69953452445958,
+            "fas_indist_234": 32.4809717434341,
+            "latency_tau1_return": 58.7682270233924
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 1.8992720426858684e-10,
+                "norm_latent_mse_h3": 5.08998901523212
+              },
+              "dt_3": {
+                "reward_mse_h3": 0.00021297769141229644,
+                "norm_latent_mse_h3": 0.16702862604872915
+              },
+              "dt_6": {
+                "reward_mse_h3": 0.006497185134294783,
+                "norm_latent_mse_h3": 0.2663508345125987
+              },
+              "dt_8": {
+                "reward_mse_h3": 0.00020946089633477882,
+                "norm_latent_mse_h3": 0.5454716922240724
+              }
+            },
+            "extrap_168_reward_mse": 0.0022355487401855886,
+            "extrap_168_norm_latent_mse": 1.967270513989597,
+            "coarse_68_reward_mse": 0.0033533230153147808,
+            "subdt_13_reward_mse": 0.00010648894066975036
+          },
+          "checkpoint_path": "/root/qll/ar-exp/AR104-15/ckpts/acrobot-swingup_veto1b_tawm_dau_s101.pt"
+        },
+        "veto1c_tawm_res_dau": {
+          "train": {
+            "task": "acrobot-swingup",
+            "arm": "veto1c_tawm_res_dau",
+            "seed": 101,
+            "prim_steps": 25000,
+            "macro_steps": 9015,
+            "grad_steps": 2750,
+            "episodes": 25,
+            "train_seconds": 224.36782462894917,
+            "last5_train_return_mean": 16.034055827541017,
+            "last_losses": {
+              "loss_cons": 0.00043994313455186784,
+              "loss_semi": 5.4267515224637464e-05,
+              "loss_rew": 0.07324182242155075,
+              "loss_val": 0.831871509552002,
+              "loss_adv": 0.0035172796342521906,
+              "loss_pi": 0.0002917963720392436
+            }
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 5.7969282483178,
+              "return_std": 8.030343210888974,
+              "returns": [
+                0.191735063650354,
+                0.04581364907367179,
+                17.153236032229376
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.8050680458545685,
+              "mppi_mean_ms_per_episode": 13581.470299512148
+            },
+            "dt_2": {
+              "return_mean": 11.249103894447723,
+              "return_std": 8.259665499734293,
+              "returns": [
+                19.780865018792163,
+                0.07381667619460021,
+                13.892629988356404
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.760141044855118,
+              "mppi_mean_ms_per_episode": 6263.6093857387705
+            },
+            "dt_3": {
+              "return_mean": 7.316599564646574,
+              "return_std": 8.277863399895649,
+              "returns": [
+                1.1132577286254601,
+                1.8203959633296634,
+                19.0161450019846
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.808936759829521,
+              "mppi_mean_ms_per_episode": 4663.229564825694
+            },
+            "dt_4": {
+              "return_mean": 12.854897027648574,
+              "return_std": 9.863925477886378,
+              "returns": [
+                24.136005396372166,
+                0.10814947202394196,
+                14.320536214549614
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.746480405330658,
+              "mppi_mean_ms_per_episode": 3307.3938439289727
+            },
+            "dt_6": {
+              "return_mean": 26.37478060507816,
+              "return_std": 34.740956282539734,
+              "returns": [
+                1.0939517071505094,
+                2.531488652234553,
+                75.49890145584942
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 8.003097027540207,
+              "mppi_mean_ms_per_episode": 2549.0588235358396
+            },
+            "dt_8": {
+              "return_mean": 19.611325595257927,
+              "return_std": 25.127452115603838,
+              "returns": [
+                3.082199466339325,
+                0.633013136129944,
+                55.11876418330451
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.715389132499695,
+              "mppi_mean_ms_per_episode": 1385.9699281553428
+            },
+            "jitter_1246": {
+              "return_mean": 21.59152110046961,
+              "return_std": 30.217665542175357,
+              "returns": [
+                0.3684238673723925,
+                0.08070874986585486,
+                64.32543068417058
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.900577038526535,
+              "mppi_mean_ms_per_episode": 4588.366251438856
+            },
+            "latency_tau1": {
+              "return_mean": 32.7874073287008,
+              "return_std": 25.27592143184722,
+              "returns": [
+                36.61019517847268,
+                0.09699415148815975,
+                61.65503265614157
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 8.14742036163807,
+              "mppi_mean_ms_per_episode": 7588.564284145832
+            }
+          },
+          "summary": {
+            "fas_all_123468": 13.867272489232791,
+            "fas_ood_168_jitter": 18.343638887280875,
+            "fas_ood_1368_jitter": 16.138231022754013,
+            "fas_ood_extrap_168": 17.26101148288463,
+            "fas_coarse_68": 22.993053100168044,
+            "fas_subdt_13": 6.556763906482187,
+            "fas_indist_234": 10.473533495580957,
+            "latency_tau1_return": 32.7874073287008
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 8.508998540490698e-11,
+                "norm_latent_mse_h3": 0.13710626084904837
+              },
+              "dt_3": {
+                "reward_mse_h3": 2.176619384636222e-05,
+                "norm_latent_mse_h3": 0.10194892025815211
+              },
+              "dt_6": {
+                "reward_mse_h3": 0.011460404259514508,
+                "norm_latent_mse_h3": 0.32485994946036334
+              },
+              "dt_8": {
+                "reward_mse_h3": 2.8851094519077243e-07,
+                "norm_latent_mse_h3": 0.6021240318053945
+              }
+            },
+            "extrap_168_reward_mse": 0.0038202309518498945,
+            "extrap_168_norm_latent_mse": 0.35469674737160206,
+            "coarse_68_reward_mse": 0.005730346385229849,
+            "subdt_13_reward_mse": 1.0883139468173812e-05
+          }
+        },
+        "veto1d_cesi_omega0": {
+          "train": {
+            "task": "acrobot-swingup",
+            "arm": "veto1d_cesi_omega0",
+            "seed": 101,
+            "prim_steps": 25000,
+            "macro_steps": 9015,
+            "grad_steps": 2750,
+            "episodes": 25,
+            "train_seconds": 173.88363495841622,
+            "last5_train_return_mean": 49.95169498462649,
+            "last_losses": {
+              "loss_cons": 0.0024255176540464163,
+              "loss_semi": 3.267055217293091e-05,
+              "loss_rew": 0.24277915060520172,
+              "loss_val": 1.6397902965545654,
+              "loss_adv": 0.5327951908111572,
+              "loss_pi": 0.0005695241270586848
+            }
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 41.84426001671505,
+              "return_std": 47.38585821439507,
+              "returns": [
+                108.1582265594013,
+                0.3223069842941242,
+                17.052246506449723
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 8.894840255379677,
+              "mppi_mean_ms_per_episode": 8818.998438616594
+            },
+            "dt_2": {
+              "return_mean": 68.17764433537307,
+              "return_std": 51.573572664383946,
+              "returns": [
+                125.22391970992416,
+                0.2966364634584701,
+                79.0123768327366
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 8.46688263118267,
+              "mppi_mean_ms_per_episode": 4247.024358560641
+            },
+            "dt_3": {
+              "return_mean": 27.313300479338835,
+              "return_std": 15.590390053192564,
+              "returns": [
+                27.8814455726677,
+                7.941318110466967,
+                46.117137754881846
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.182873785495758,
+              "mppi_mean_ms_per_episode": 2868.7245609859624
+            },
+            "dt_4": {
+              "return_mean": 104.17002778745355,
+              "return_std": 27.583966174017384,
+              "returns": [
+                79.86702042633586,
+                89.89549015006057,
+                142.74757278596422
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.216511130332947,
+              "mppi_mean_ms_per_episode": 1975.2349443733692
+            },
+            "dt_6": {
+              "return_mean": 40.04410636447995,
+              "return_std": 27.397212658808066,
+              "returns": [
+                50.05022420116937,
+                2.62470748329175,
+                67.45738740897873
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 10.326839983463287,
+              "mppi_mean_ms_per_episode": 1609.2521958053112
+            },
+            "dt_8": {
+              "return_mean": 11.507072853179402,
+              "return_std": 13.944487555324095,
+              "returns": [
+                3.390172162149471,
+                0.0008181854327530606,
+                31.13022821195598
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 5.834154784679413,
+              "mppi_mean_ms_per_episode": 873.6834973096848
+            },
+            "jitter_1246": {
+              "return_mean": 32.11843446733231,
+              "return_std": 32.51369937139173,
+              "returns": [
+                19.14009663308228,
+                0.40573130317164474,
+                76.80947546574299
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.310051470994949,
+              "mppi_mean_ms_per_episode": 2584.9309290448823
+            },
+            "latency_tau1": {
+              "return_mean": 25.49725664107557,
+              "return_std": 18.30445856591939,
+              "returns": [
+                50.823643042191094,
+                8.19613082099511,
+                17.47199606004051
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.322138011455536,
+              "mppi_mean_ms_per_episode": 4780.0268816451235
+            }
+          },
+          "summary": {
+            "fas_all_123468": 48.84273530608997,
+            "fas_ood_168_jitter": 31.37846842542668,
+            "fas_ood_1368_jitter": 30.565434836209114,
+            "fas_ood_extrap_168": 31.131813078124804,
+            "fas_coarse_68": 25.775589608829677,
+            "fas_subdt_13": 34.578780248026945,
+            "fas_indist_234": 66.55365753405515,
+            "latency_tau1_return": 25.49725664107557
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 1.0648340118608107e-10,
+                "norm_latent_mse_h3": 0.04393876420389542
+              },
+              "dt_3": {
+                "reward_mse_h3": 1.232697075113573e-05,
+                "norm_latent_mse_h3": 0.07918564137130345
+              },
+              "dt_6": {
+                "reward_mse_h3": 0.005025743758760686,
+                "norm_latent_mse_h3": 0.16131056857405238
+              },
+              "dt_8": {
+                "reward_mse_h3": 8.847485350835547e-05,
+                "norm_latent_mse_h3": 0.3197788157857443
+              }
+            },
+            "extrap_168_reward_mse": 0.001704739572917481,
+            "extrap_168_norm_latent_mse": 0.17500938285456402,
+            "coarse_68_reward_mse": 0.002557109306134521,
+            "subdt_13_reward_mse": 6.163538617268458e-06
+          }
+        },
+        "veto1f_dau_sac": {
+          "train": {
+            "task": "acrobot-swingup",
+            "arm": "veto1f_dau_sac",
+            "seed": 101,
+            "prim_steps": 25000,
+            "macro_steps": 9015,
+            "grad_steps": 2750,
+            "episodes": 25,
+            "train_seconds": 109.21548473462462,
+            "last5_train_return_mean": 23.47742722141923,
+            "last_losses": {
+              "loss_cons": 0.0009930329397320747,
+              "loss_semi": 0.0,
+              "loss_rew": 0.10862984508275986,
+              "loss_val": 0.7914361357688904,
+              "loss_adv": 0.026339540258049965,
+              "loss_pi": 0.0004506322438828647
+            }
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 6.374325988107157,
+              "return_std": 7.565888093479431,
+              "returns": [
+                2.1190451524126,
+                2.726962759988842e-09,
+                17.003932809181908
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 0.5987435579299927,
+              "mppi_mean_ms_per_episode": 1439.1596615314484
+            },
+            "dt_2": {
+              "return_mean": 6.326381936814119,
+              "return_std": 7.561724688875644,
+              "returns": [
+                2.0228340492064167,
+                2.7263842967205605e-09,
+                16.956311758509557
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 4.464128986001015,
+              "mppi_mean_ms_per_episode": 1696.7348841329415
+            },
+            "dt_3": {
+              "return_mean": 6.283151854087852,
+              "return_std": 7.554711298307193,
+              "returns": [
+                1.9412796232904839,
+                2.7258075093962433e-09,
+                16.908175936247265
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 0.8580479770898819,
+              "mppi_mean_ms_per_episode": 556.5612353384495
+            },
+            "dt_4": {
+              "return_mean": 6.245757764995577,
+              "return_std": 7.547568398005477,
+              "returns": [
+                1.872533287375867,
+                2.7252324795170018e-09,
+                16.864740004885633
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 4.359351471066475,
+              "mppi_mean_ms_per_episode": 874.2348663508892
+            },
+            "dt_6": {
+              "return_mean": 6.1807120168512455,
+              "return_std": 7.543906872937719,
+              "returns": [
+                1.7401387578711114,
+                2.724094536677135e-09,
+                16.801997289958532
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 4.263762384653091,
+              "mppi_mean_ms_per_episode": 559.1752479473749
+            },
+            "dt_8": {
+              "return_mean": 6.182780759384596,
+              "return_std": 7.523806352435504,
+              "returns": [
+                1.7747438509344557,
+                2.722997881452989e-09,
+                16.773598424496335
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 0.9193159639835358,
+              "mppi_mean_ms_per_episode": 234.02419810493788
+            },
+            "jitter_1246": {
+              "return_mean": 6.3165908085391775,
+              "return_std": 7.540789060565711,
+              "returns": [
+                2.0337330798509896,
+                2.725064422922591e-09,
+                16.91603934304148
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 1.7242133617401123,
+              "mppi_mean_ms_per_episode": 700.783787916104
+            },
+            "latency_tau1": {
+              "return_mean": 5.632002431162942,
+              "return_std": 7.90793746735018,
+              "returns": [
+                0.0805892318730409,
+                2.817950812604821e-09,
+                16.815418058797835
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 2.9435139149427414,
+              "mppi_mean_ms_per_episode": 1756.2231284876664
+            }
+          },
+          "summary": {
+            "fas_all_123468": 6.265518386706758,
+            "fas_ood_168_jitter": 6.263602393220544,
+            "fas_ood_1368_jitter": 6.267512285394005,
+            "fas_ood_extrap_168": 6.245939588114332,
+            "fas_coarse_68": 6.18174638811792,
+            "fas_subdt_13": 6.3287389210975045,
+            "fas_indist_234": 6.285097185299183,
+            "latency_tau1_return": 5.632002431162942
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 3.6788736081403184e-10,
+                "norm_latent_mse_h3": 0.09552436643778603
+              },
+              "dt_3": {
+                "reward_mse_h3": 0.00010208282372947955,
+                "norm_latent_mse_h3": 0.14091459213936053
+              },
+              "dt_6": {
+                "reward_mse_h3": 0.0028654702315585746,
+                "norm_latent_mse_h3": 0.22221236932138913
+              },
+              "dt_8": {
+                "reward_mse_h3": 1.3486365217178312e-07,
+                "norm_latent_mse_h3": 0.3601600754264699
+              }
+            },
+            "extrap_168_reward_mse": 0.0009552018210327024,
+            "extrap_168_norm_latent_mse": 0.22596560372854835,
+            "coarse_68_reward_mse": 0.001432802547605373,
+            "subdt_13_reward_mse": 5.104159580842019e-05
+          }
+        },
+        "rateflow_wm_split2": {
+          "train": {
+            "reused_weights_from": "rateflow_wm",
+            "train_seconds": 0.0
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 47.833341553989136,
+              "return_std": 61.49679096994321,
+              "returns": [
+                8.766078909046367,
+                0.0758539121081252,
+                134.65809184081292
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 8.278241381049156,
+              "mppi_mean_ms_per_episode": 14846.10028192401
+            },
+            "dt_2": {
+              "return_mean": 64.44699895761813,
+              "return_std": 21.701791363352214,
+              "returns": [
+                88.28187146682902,
+                35.785137901904996,
+                69.27398750412038
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 8.237270638346672,
+              "mppi_mean_ms_per_episode": 7148.863926529884
+            },
+            "dt_3": {
+              "return_mean": 52.007486179518956,
+              "return_std": 54.95434209516325,
+              "returns": [
+                22.51757078082747,
+                4.481035993689479,
+                129.0238517640399
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 16.02238044142723,
+              "mppi_mean_ms_per_episode": 6649.72032358249
+            },
+            "dt_4": {
+              "return_mean": 24.359883232191105,
+              "return_std": 17.180766545272707,
+              "returns": [
+                36.40051356809098,
+                0.06292930159122237,
+                36.6162068268911
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 12.829665094614029,
+              "mppi_mean_ms_per_episode": 4946.494601666927
+            },
+            "dt_6": {
+              "return_mean": 32.73199573645561,
+              "return_std": 23.2648129663883,
+              "returns": [
+                52.52986591277036,
+                0.07541279306319386,
+                45.590708503533264
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 12.69952580332756,
+              "mppi_mean_ms_per_episode": 2874.302290380001
+            },
+            "dt_8": {
+              "return_mean": 45.05477912048096,
+              "return_std": 40.55654181475725,
+              "returns": [
+                0.11094086112214713,
+                36.667531413616054,
+                98.38586508670468
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 10.14692708849907,
+              "mppi_mean_ms_per_episode": 2243.767950683832
+            },
+            "jitter_1246": {
+              "return_mean": 35.54452734180038,
+              "return_std": 26.45297648303361,
+              "returns": [
+                38.760560025108994,
+                1.6583016701226505,
+                66.21472033016951
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 8.360344916582108,
+              "mppi_mean_ms_per_episode": 4705.2442121009035
+            },
+            "latency_tau1": {
+              "return_mean": 45.155987599071445,
+              "return_std": 26.67324862197655,
+              "returns": [
+                52.61440905874176,
+                9.403781224354661,
+                73.44977251411792
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 8.579922839999199,
+              "mppi_mean_ms_per_episode": 7443.288608143727
+            }
+          },
+          "summary": {
+            "fas_all_123468": 44.405747463375654,
+            "fas_ood_168_jitter": 40.29116093818152,
+            "fas_ood_1368_jitter": 42.63442598644901,
+            "fas_ood_extrap_168": 41.873372136975235,
+            "fas_coarse_68": 38.89338742846829,
+            "fas_subdt_13": 49.920413866754046,
+            "fas_indist_234": 46.93812278977606,
+            "latency_tau1_return": 45.155987599071445
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 3.360231031502662e-11,
+                "norm_latent_mse_h3": 0.5308282867323388
+              },
+              "dt_3": {
+                "reward_mse_h3": 0.0001783377038077381,
+                "norm_latent_mse_h3": 0.39554332757112215
+              },
+              "dt_6": {
+                "reward_mse_h3": 0.007638880021877033,
+                "norm_latent_mse_h3": 0.40749746974674583
+              },
+              "dt_8": {
+                "reward_mse_h3": 2.0521481632525726e-07,
+                "norm_latent_mse_h3": 0.4667914423944096
+              }
+            },
+            "extrap_168_reward_mse": 0.0025463617567652226,
+            "extrap_168_norm_latent_mse": 0.4683723996244981,
+            "coarse_68_reward_mse": 0.003819542618346679,
+            "subdt_13_reward_mse": 8.91688687050242e-05
+          }
+        },
+        "veto1h_substep_chained": {
+          "train": {
+            "reused_weights_from": "veto1a_fixed_mrsq",
+            "train_seconds": 0.0
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 81.25053110974235,
+              "return_std": 53.49164136060833,
+              "returns": [
+                107.92332715376392,
+                6.6078935474251095,
+                129.22037262803804
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 9.28688794374466,
+              "mppi_mean_ms_per_episode": 9586.3853978614
+            },
+            "dt_2": {
+              "return_mean": 54.98072425430987,
+              "return_std": 34.35711079875859,
+              "returns": [
+                87.05006163651312,
+                7.334589390993497,
+                70.55752173542297
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.10303895175457,
+              "mppi_mean_ms_per_episode": 4409.235303600629
+            },
+            "dt_3": {
+              "return_mean": 19.197901842500098,
+              "return_std": 13.899272460679168,
+              "returns": [
+                33.13979631408148,
+                0.22685684411772644,
+                24.22705236930109
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 14.046447351574898,
+              "mppi_mean_ms_per_episode": 4023.3099249502025
+            },
+            "dt_4": {
+              "return_mean": 34.07481805417148,
+              "return_std": 24.13113994905121,
+              "returns": [
+                53.800388326632344,
+                0.09473039608551906,
+                48.32933543979657
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 12.046650052070618,
+              "mppi_mean_ms_per_episode": 2886.3900850216546
+            },
+            "dt_6": {
+              "return_mean": 28.841133607208082,
+              "return_std": 23.239087628985818,
+              "returns": [
+                57.4219488484785,
+                0.49955020481724105,
+                28.601901768328506
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 14.824986457824707,
+              "mppi_mean_ms_per_episode": 2326.5819611648717
+            },
+            "dt_8": {
+              "return_mean": 36.469835322291274,
+              "return_std": 42.67128926604923,
+              "returns": [
+                12.15664793830354,
+                0.7943259781066392,
+                96.45853205046365
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 15.805259346961975,
+              "mppi_mean_ms_per_episode": 2008.2569407920043
+            },
+            "jitter_1246": {
+              "return_mean": 38.040936989785244,
+              "return_std": 26.186229551548216,
+              "returns": [
+                2.531005749231042,
+                64.89873264571061,
+                46.69307257441408
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 12.96902820467949,
+              "mppi_mean_ms_per_episode": 3522.7288169165454
+            },
+            "latency_tau1": {
+              "return_mean": 90.34540153939145,
+              "return_std": 104.77869844166813,
+              "returns": [
+                9.403189924514999,
+                23.32635777551099,
+                238.30665691814835
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.300373166799545,
+              "mppi_mean_ms_per_episode": 4564.131447424491
+            }
+          },
+          "summary": {
+            "fas_all_123468": 42.4691573650372,
+            "fas_ood_168_jitter": 46.15060925725674,
+            "fas_ood_1368_jitter": 40.76006777430542,
+            "fas_ood_extrap_168": 48.8538333464139,
+            "fas_coarse_68": 32.65548446474968,
+            "fas_subdt_13": 50.22421647612123,
+            "fas_indist_234": 36.08448138366048,
+            "latency_tau1_return": 90.34540153939145
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 1.0872289649884829e-11,
+                "norm_latent_mse_h3": 1.87451733270458
+              },
+              "dt_3": {
+                "reward_mse_h3": 6.873082760811e-05,
+                "norm_latent_mse_h3": 0.4084228052160586
+              },
+              "dt_6": {
+                "reward_mse_h3": 0.008709265837104309,
+                "norm_latent_mse_h3": 0.32760770935977257
+              },
+              "dt_8": {
+                "reward_mse_h3": 2.3795464220278795e-06,
+                "norm_latent_mse_h3": 0.41113453860790283
+              }
+            },
+            "extrap_168_reward_mse": 0.002903881798132875,
+            "extrap_168_norm_latent_mse": 0.8710865268907518,
+            "coarse_68_reward_mse": 0.004355822691763168,
+            "subdt_13_reward_mse": 3.436541924019983e-05
+          }
+        },
+        "veto1g_indexshift_warmstart": {
+          "train": {
+            "reused_weights_from": "rateflow_wm",
+            "train_seconds": 0.0
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 58.419222076581775,
+              "return_std": 43.78100134550951,
+              "returns": [
+                69.6909259529031,
+                0.05884418496516162,
+                105.50789609187706
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 9.242530912160873,
+              "mppi_mean_ms_per_episode": 9593.47635259231
+            },
+            "dt_2": {
+              "return_mean": 75.52012752084345,
+              "return_std": 55.4954275180975,
+              "returns": [
+                43.105487168273854,
+                29.827673616483995,
+                153.62722177777246
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.794864311814308,
+              "mppi_mean_ms_per_episode": 4592.689411093791
+            },
+            "dt_3": {
+              "return_mean": 71.77282470887505,
+              "return_std": 34.565960832562354,
+              "returns": [
+                32.64940613668087,
+                65.9529055634467,
+                116.71616242649758
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.906360551714897,
+              "mppi_mean_ms_per_episode": 2978.575629492601
+            },
+            "dt_4": {
+              "return_mean": 27.167726865446756,
+              "return_std": 19.756381201331873,
+              "returns": [
+                34.71111220312907,
+                0.09807504791751606,
+                46.693993345293684
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.421785965561867,
+              "mppi_mean_ms_per_episode": 2306.8678428729377
+            },
+            "dt_6": {
+              "return_mean": 42.853051306400694,
+              "return_std": 34.85845648855321,
+              "returns": [
+                43.041065988543835,
+                0.0666386570543252,
+                85.45144927360393
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 5.985073745250702,
+              "mppi_mean_ms_per_episode": 1257.0327706634998
+            },
+            "dt_8": {
+              "return_mean": 18.16757537958148,
+              "return_std": 17.309339992250393,
+              "returns": [
+                0.28821880648389825,
+                12.627394107073671,
+                41.58711322518686
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 11.577341705560684,
+              "mppi_mean_ms_per_episode": 1216.7855761945248
+            },
+            "jitter_1246": {
+              "return_mean": 27.471721755995635,
+              "return_std": 20.43176013410212,
+              "returns": [
+                33.267096944694366,
+                0.0588255538679474,
+                49.089242769424594
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 7.888097316026688,
+              "mppi_mean_ms_per_episode": 2811.8425396581492
+            },
+            "latency_tau1": {
+              "return_mean": 12.567521798256726,
+              "return_std": 11.305001615781379,
+              "returns": [
+                2.609510811071509,
+                6.714486616909394,
+                28.37856796678927
+              ],
+              "any_substep_success_pct": 0.0,
+              "terminal_success_pct": 0.0,
+              "mppi_median_ms_per_decision": 6.420960649847984,
+              "mppi_mean_ms_per_episode": 4984.578472872575
+            }
+          },
+          "summary": {
+            "fas_all_123468": 48.98342130962154,
+            "fas_ood_168_jitter": 36.727892629639896,
+            "fas_ood_1368_jitter": 43.73687904548693,
+            "fas_ood_extrap_168": 39.81328292085465,
+            "fas_coarse_68": 30.510313342991086,
+            "fas_subdt_13": 65.09602339272841,
+            "fas_indist_234": 58.15355969838841,
+            "latency_tau1_return": 12.567521798256726
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 3.360231031502662e-11,
+                "norm_latent_mse_h3": 0.5308282867323388
+              },
+              "dt_3": {
+                "reward_mse_h3": 0.0001783377038077381,
+                "norm_latent_mse_h3": 0.39554332757112215
+              },
+              "dt_6": {
+                "reward_mse_h3": 0.007078876145992514,
+                "norm_latent_mse_h3": 0.40158742927036706
+              },
+              "dt_8": {
+                "reward_mse_h3": 1.9807347882859636e-07,
+                "norm_latent_mse_h3": 0.45998903822744963
+              }
+            },
+            "extrap_168_reward_mse": 0.0023596914176912177,
+            "extrap_168_norm_latent_mse": 0.46413491807671853,
+            "coarse_68_reward_mse": 0.0035395371097356712,
+            "subdt_13_reward_mse": 8.91688687050242e-05
+          }
+        }
+      }
+    },
+    "drawer-close-v3": {
+      "arms": {
+        "rateflow_wm": {
+          "train": {
+            "task": "drawer-close-v3",
+            "arm": "rateflow_wm",
+            "seed": 101,
+            "prim_steps": 25000,
+            "macro_steps": 8904,
+            "grad_steps": 2750,
+            "episodes": 125,
+            "train_seconds": 251.72773928940296,
+            "last5_train_return_mean": 1449.4507453086678,
+            "last_losses": {
+              "loss_cons": 0.008763697929680347,
+              "loss_semi": 0.0006226816913112998,
+              "loss_rew": 0.9046242237091064,
+              "loss_val": 1.5868655443191528,
+              "loss_adv": 54.91909408569336,
+              "loss_pi": 0.0020986837334930897
+            }
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 1786.0652877564232,
+              "return_std": 8.697117237012042,
+              "returns": [
+                1786.60035020113,
+                1796.4394224509597,
+                1775.1560906171799
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 10.51313616335392,
+              "mppi_mean_ms_per_episode": 1943.162119636933
+            },
+            "dt_2": {
+              "return_mean": 1798.5062504607038,
+              "return_std": 21.22836459922167,
+              "returns": [
+                1770.876127535975,
+                1822.4897643967495,
+                1802.1528594493866
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 12.516051530838013,
+              "mppi_mean_ms_per_episode": 1035.840171078841
+            },
+            "dt_3": {
+              "return_mean": 1776.6668427709312,
+              "return_std": 52.49329632032658,
+              "returns": [
+                1850.0,
+                1730.000000361229,
+                1750.0005279515653
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 6.952602416276932,
+              "mppi_mean_ms_per_episode": 506.5982329348723
+            },
+            "dt_4": {
+              "return_mean": 1778.3187561563275,
+              "return_std": 41.4167188538277,
+              "returns": [
+                1812.2233260057988,
+                1802.7292202748704,
+                1720.003722188313
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 12.312371283769608,
+              "mppi_mean_ms_per_episode": 514.3014788627625
+            },
+            "dt_6": {
+              "return_mean": 1150.0006340671794,
+              "return_std": 813.6752482402796,
+              "returns": [
+                1760.001876095961,
+                1690.0000000000246,
+                2.610555267779091e-05
+              ],
+              "any_substep_success_pct": 66.66666666666666,
+              "terminal_success_pct": 66.66666666666666,
+              "mppi_median_ms_per_decision": 11.87250204384327,
+              "mppi_mean_ms_per_episode": 339.0088478724162
+            },
+            "dt_8": {
+              "return_mean": 1580.414101160236,
+              "return_std": 339.131674307962,
+              "returns": [
+                1830.2897342489596,
+                1100.9525692317484,
+                1810.0
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 6.159286946058273,
+              "mppi_mean_ms_per_episode": 164.24968590339026
+            },
+            "jitter_1246": {
+              "return_mean": 1824.4795295642234,
+              "return_std": 25.557373340743297,
+              "returns": [
+                1860.1512388885021,
+                1811.685089736267,
+                1801.6022600679007
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 12.348907068371773,
+              "mppi_mean_ms_per_episode": 736.6099047164122
+            },
+            "latency_tau1": {
+              "return_mean": 1769.5978528905155,
+              "return_std": 33.581875466828144,
+              "returns": [
+                1813.5357451885939,
+                1763.2401128161582,
+                1732.0177006667946
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 6.8580470979213715,
+              "mppi_mean_ms_per_episode": 778.0445069074631
+            }
+          },
+          "summary": {
+            "fas_all_123468": 1644.9953120619666,
+            "fas_ood_168_jitter": 1585.2398881370154,
+            "fas_ood_1368_jitter": 1623.5252790637985,
+            "fas_ood_extrap_168": 1505.4933409946127,
+            "fas_coarse_68": 1365.2073676137077,
+            "fas_subdt_13": 1781.3660652636772,
+            "fas_indist_234": 1784.4972831293207,
+            "latency_tau1_return": 1769.5978528905155
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 12.256448003980848,
+                "norm_latent_mse_h3": 2.836068490776661
+              },
+              "dt_3": {
+                "reward_mse_h3": 356.5897405942281,
+                "norm_latent_mse_h3": 3.1372537119443145
+              },
+              "dt_6": {
+                "reward_mse_h3": 1699.6264400482178,
+                "norm_latent_mse_h3": 3.6760356464411306
+              },
+              "dt_8": {
+                "reward_mse_h3": 4766.364040798611,
+                "norm_latent_mse_h3": 4.515276350862574
+              }
+            },
+            "extrap_168_reward_mse": 2159.41564295027,
+            "extrap_168_norm_latent_mse": 3.675793496026788,
+            "coarse_68_reward_mse": 3232.9952404234145,
+            "subdt_13_reward_mse": 184.42309429910446
+          },
+          "checkpoint_path": "/root/qll/ar-exp/AR104-15/ckpts/drawer-close-v3_rateflow_wm_s101.pt"
+        },
+        "veto1a_fixed_mrsq": {
+          "train": {
+            "task": "drawer-close-v3",
+            "arm": "veto1a_fixed_mrsq",
+            "seed": 101,
+            "prim_steps": 25000,
+            "macro_steps": 12500,
+            "grad_steps": 2750,
+            "episodes": 125,
+            "train_seconds": 236.551888179034,
+            "last5_train_return_mean": 1858.9564758807421,
+            "last_losses": {
+              "loss_cons": 0.0007852230337448418,
+              "loss_semi": 0.0,
+              "loss_rew": 0.7696508169174194,
+              "loss_val": 1.0496686697006226,
+              "loss_adv": 0.0,
+              "loss_pi": -0.9377135038375854
+            }
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 1861.9030924638112,
+              "return_std": 4.234470210678035,
+              "returns": [
+                1860.5853130817413,
+                1867.621003806591,
+                1857.5029605031013
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 8.126456290483475,
+              "mppi_mean_ms_per_episode": 2103.789279858271
+            },
+            "dt_2": {
+              "return_mean": 1855.8384828368823,
+              "return_std": 9.740522037149399,
+              "returns": [
+                1855.0651084780693,
+                1868.1360085010529,
+                1844.3143315315247
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 17.12428405880928,
+              "mppi_mean_ms_per_episode": 1303.549208988746
+            },
+            "dt_3": {
+              "return_mean": 1855.7192732890446,
+              "return_std": 15.17221541526493,
+              "returns": [
+                1863.30448448658,
+                1869.3089175224304,
+                1834.5444178581238
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 5.264244973659515,
+              "mppi_mean_ms_per_episode": 394.02758826812106
+            },
+            "dt_4": {
+              "return_mean": 1858.0807693600655,
+              "return_std": 11.041463299560599,
+              "returns": [
+                1863.4936522841454,
+                1868.0588220357895,
+                1842.6898337602615
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 16.66419208049774,
+              "mppi_mean_ms_per_episode": 768.9702001710733
+            },
+            "dt_6": {
+              "return_mean": 1852.812693844239,
+              "return_std": 13.309196348668483,
+              "returns": [
+                1861.822628736496,
+                1862.6191856563091,
+                1833.9962671399117
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 6.281249225139618,
+              "mppi_mean_ms_per_episode": 235.84048822522163
+            },
+            "dt_8": {
+              "return_mean": 1854.3110242187977,
+              "return_std": 10.230556661350825,
+              "returns": [
+                1863.3083761036396,
+                1859.6246965527534,
+                1840.0
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 16.132600605487823,
+              "mppi_mean_ms_per_episode": 363.78387237588566
+            },
+            "jitter_1246": {
+              "return_mean": 1859.9870911041896,
+              "return_std": 4.488552165333213,
+              "returns": [
+                1865.477956533432,
+                1860.0,
+                1854.4833167791367
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 6.308590993285179,
+              "mppi_mean_ms_per_episode": 633.7376038233439
+            },
+            "latency_tau1": {
+              "return_mean": 1845.1347146431606,
+              "return_std": 8.704351717110164,
+              "returns": [
+                1844.4326120615005,
+                1856.1290218830109,
+                1834.84250998497
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 6.243811920285225,
+              "mppi_mean_ms_per_episode": 614.1811149815718
+            }
+          },
+          "summary": {
+            "fas_all_123468": 1856.4442226688068,
+            "fas_ood_168_jitter": 1857.2534754077594,
+            "fas_ood_1368_jitter": 1856.9466349840163,
+            "fas_ood_extrap_168": 1856.342270175616,
+            "fas_coarse_68": 1853.5618590315185,
+            "fas_subdt_13": 1858.811182876428,
+            "fas_indist_234": 1856.5461751619976,
+            "latency_tau1_return": 1845.1347146431606
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 2.934976408878962,
+                "norm_latent_mse_h3": 0.24861718329258467
+              },
+              "dt_3": {
+                "reward_mse_h3": 123.1460189819336,
+                "norm_latent_mse_h3": 0.2914750736233178
+              },
+              "dt_6": {
+                "reward_mse_h3": 1550.393771701389,
+                "norm_latent_mse_h3": 0.5370852855599988
+              },
+              "dt_8": {
+                "reward_mse_h3": 3484.715033637153,
+                "norm_latent_mse_h3": 0.6492739592595937
+              }
+            },
+            "extrap_168_reward_mse": 1679.3479272491404,
+            "extrap_168_norm_latent_mse": 0.47832547603739234,
+            "coarse_68_reward_mse": 2517.554402669271,
+            "subdt_13_reward_mse": 63.04049769540628
+          },
+          "checkpoint_path": "/root/qll/ar-exp/AR104-15/ckpts/drawer-close-v3_veto1a_fixed_mrsq_s101.pt"
+        },
+        "veto1b_tawm_dau": {
+          "train": {
+            "task": "drawer-close-v3",
+            "arm": "veto1b_tawm_dau",
+            "seed": 101,
+            "prim_steps": 25000,
+            "macro_steps": 8904,
+            "grad_steps": 2750,
+            "episodes": 125,
+            "train_seconds": 262.1335865072906,
+            "last5_train_return_mean": 1757.8897735117366,
+            "last_losses": {
+              "loss_cons": 0.010122941806912422,
+              "loss_semi": 0.0,
+              "loss_rew": 0.8444726467132568,
+              "loss_val": 2.4238498210906982,
+              "loss_adv": 35.12055969238281,
+              "loss_pi": 0.0027304659597575665
+            }
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 1860.5620529651642,
+              "return_std": 12.590269852660635,
+              "returns": [
+                1865.1150096356869,
+                1873.1927970945835,
+                1843.3783521652222
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 7.084468379616737,
+              "mppi_mean_ms_per_episode": 2418.8953563570976
+            },
+            "dt_2": {
+              "return_mean": 1806.1121777486696,
+              "return_std": 15.025862039076792,
+              "returns": [
+                1785.0196906337515,
+                1814.423463698855,
+                1818.8933789134026
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 9.60436463356018,
+              "mppi_mean_ms_per_episode": 1627.0628919204075
+            },
+            "dt_3": {
+              "return_mean": 1845.4704836631815,
+              "return_std": 20.898822056677975,
+              "returns": [
+                1864.3172498941422,
+                1855.7636087834835,
+                1816.3305923119187
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 9.517956525087357,
+              "mppi_mean_ms_per_episode": 1256.2669987479846
+            },
+            "dt_4": {
+              "return_mean": 1830.0383431753435,
+              "return_std": 31.533853714561214,
+              "returns": [
+                1795.2481394782662,
+                1823.271342669701,
+                1871.5955473780632
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 5.645172670483589,
+              "mppi_mean_ms_per_episode": 313.4642044703166
+            },
+            "dt_6": {
+              "return_mean": 1228.9291584209398,
+              "return_std": 867.5876837231546,
+              "returns": [
+                1836.136127218604,
+                1.9961790936573607,
+                1848.6551689505577
+              ],
+              "any_substep_success_pct": 66.66666666666666,
+              "terminal_success_pct": 66.66666666666666,
+              "mppi_median_ms_per_decision": 34.852391108870506,
+              "mppi_mean_ms_per_episode": 1023.6606237788995
+            },
+            "dt_8": {
+              "return_mean": 1846.5862860033133,
+              "return_std": 14.417663620788726,
+              "returns": [
+                1865.5312609618995,
+                1843.642158140894,
+                1830.5854389071465
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 12.368839234113693,
+              "mppi_mean_ms_per_episode": 295.75280596812564
+            },
+            "jitter_1246": {
+              "return_mean": 1836.2027698531747,
+              "return_std": 14.37532170808765,
+              "returns": [
+                1836.503679677844,
+                1853.6564877778292,
+                1818.4481421038508
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 21.542517468333244,
+              "mppi_mean_ms_per_episode": 1322.1210067470868
+            },
+            "latency_tau1": {
+              "return_mean": 1857.6247040828068,
+              "return_std": 4.036463834656689,
+              "returns": [
+                1860.9323911964893,
+                1860.0,
+                1851.9417210519314
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 5.7141464203596115,
+              "mppi_mean_ms_per_episode": 655.1962507267793
+            }
+          },
+          "summary": {
+            "fas_all_123468": 1736.2830836627688,
+            "fas_ood_168_jitter": 1693.0700668106479,
+            "fas_ood_1368_jitter": 1723.5501501811545,
+            "fas_ood_extrap_168": 1645.3591657964723,
+            "fas_coarse_68": 1537.7577222121265,
+            "fas_subdt_13": 1853.016268314173,
+            "fas_indist_234": 1827.2070015290649,
+            "latency_tau1_return": 1857.6247040828068
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 7.643940107689963,
+                "norm_latent_mse_h3": 4.063094964111239
+              },
+              "dt_3": {
+                "reward_mse_h3": 46.70449345641666,
+                "norm_latent_mse_h3": 1.7848067818804705
+              },
+              "dt_6": {
+                "reward_mse_h3": 91.39875427881877,
+                "norm_latent_mse_h3": 1.9760206285562403
+              },
+              "dt_8": {
+                "reward_mse_h3": 118.91410366694133,
+                "norm_latent_mse_h3": 1.9378668512854753
+              }
+            },
+            "extrap_168_reward_mse": 72.65226601781669,
+            "extrap_168_norm_latent_mse": 2.6589941479843184,
+            "coarse_68_reward_mse": 105.15642897288005,
+            "subdt_13_reward_mse": 27.17421678205331
+          },
+          "checkpoint_path": "/root/qll/ar-exp/AR104-15/ckpts/drawer-close-v3_veto1b_tawm_dau_s101.pt"
+        },
+        "veto1c_tawm_res_dau": {
+          "train": {
+            "task": "drawer-close-v3",
+            "arm": "veto1c_tawm_res_dau",
+            "seed": 101,
+            "prim_steps": 25000,
+            "macro_steps": 8904,
+            "grad_steps": 2750,
+            "episodes": 125,
+            "train_seconds": 252.84976514056325,
+            "last5_train_return_mean": 1855.2107655346394,
+            "last_losses": {
+              "loss_cons": 0.006062345579266548,
+              "loss_semi": 0.0011579080019146204,
+              "loss_rew": 0.8446027040481567,
+              "loss_val": 1.615849494934082,
+              "loss_adv": 29.047414779663086,
+              "loss_pi": 0.003004121594130993
+            }
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 1863.0472767253716,
+              "return_std": 13.72983688858989,
+              "returns": [
+                1873.0856405198574,
+                1872.4220543503761,
+                1843.6341353058815
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 8.567605167627335,
+              "mppi_mean_ms_per_episode": 3539.3363485733666
+            },
+            "dt_2": {
+              "return_mean": 1870.6687815785408,
+              "return_std": 7.361085021614794,
+              "returns": [
+                1870.0,
+                1880.0,
+                1862.0063447356224
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 7.463665679097176,
+              "mppi_mean_ms_per_episode": 987.9968414704005
+            },
+            "dt_3": {
+              "return_mean": 1866.6666666666667,
+              "return_std": 4.714045207910316,
+              "returns": [
+                1870.0,
+                1870.0,
+                1860.0
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 7.756393402814865,
+              "mppi_mean_ms_per_episode": 1016.8386064469814
+            },
+            "dt_4": {
+              "return_mean": 759.5703122886229,
+              "return_std": 672.5891995181427,
+              "returns": [
+                640.0,
+                2.139736647817031,
+                1636.5712002180517
+              ],
+              "any_substep_success_pct": 66.66666666666666,
+              "terminal_success_pct": 33.33333333333333,
+              "mppi_median_ms_per_decision": 8.751867339015007,
+              "mppi_mean_ms_per_episode": 842.6427394151688
+            },
+            "dt_6": {
+              "return_mean": 1766.6459671771154,
+              "return_std": 78.84822000263041,
+              "returns": [
+                1766.7863964438438,
+                1863.1446290314198,
+                1670.0068760560825
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 7.983565330505371,
+              "mppi_mean_ms_per_episode": 559.5075202484926
+            },
+            "dt_8": {
+              "return_mean": 1806.8406284082694,
+              "return_std": 31.24928271141107,
+              "returns": [
+                1777.0312410490587,
+                1793.4906441757494,
+                1850.0
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 6.509620696306229,
+              "mppi_mean_ms_per_episode": 168.63951335350671
+            },
+            "jitter_1246": {
+              "return_mean": 1864.4154743949573,
+              "return_std": 7.897711850071308,
+              "returns": [
+                1870.0,
+                1870.0,
+                1853.2464231848717
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 27.22337655723095,
+              "mppi_mean_ms_per_episode": 1405.4382642110188
+            },
+            "latency_tau1": {
+              "return_mean": 1794.5028080524255,
+              "return_std": 92.62701714961361,
+              "returns": [
+                1860.0,
+                1860.0,
+                1663.5084241572767
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 8.216507732868195,
+              "mppi_mean_ms_per_episode": 1937.5482648611069
+            }
+          },
+          "summary": {
+            "fas_all_123468": 1655.5732721407646,
+            "fas_ood_168_jitter": 1825.2373366764284,
+            "fas_ood_1368_jitter": 1833.5232026744761,
+            "fas_ood_extrap_168": 1812.1779574369186,
+            "fas_coarse_68": 1786.7432977926924,
+            "fas_subdt_13": 1864.8569716960192,
+            "fas_indist_234": 1498.9685868446102,
+            "latency_tau1_return": 1794.5028080524255
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 4.367955923132184,
+                "norm_latent_mse_h3": 0.23925289072735229
+              },
+              "dt_3": {
+                "reward_mse_h3": 94.82000711229112,
+                "norm_latent_mse_h3": 1.2832160018247887
+              },
+              "dt_6": {
+                "reward_mse_h3": 816.551500108507,
+                "norm_latent_mse_h3": 3.334425109785335
+              },
+              "dt_8": {
+                "reward_mse_h3": 2888.5621541341147,
+                "norm_latent_mse_h3": 4.940929497286823
+              }
+            },
+            "extrap_168_reward_mse": 1236.4938700552514,
+            "extrap_168_norm_latent_mse": 2.838202499266503,
+            "coarse_68_reward_mse": 1852.5568271213108,
+            "subdt_13_reward_mse": 49.593981517711654
+          }
+        },
+        "veto1d_cesi_omega0": {
+          "train": {
+            "task": "drawer-close-v3",
+            "arm": "veto1d_cesi_omega0",
+            "seed": 101,
+            "prim_steps": 25000,
+            "macro_steps": 8904,
+            "grad_steps": 2750,
+            "episodes": 125,
+            "train_seconds": 227.65984392538667,
+            "last5_train_return_mean": 1825.7614120745661,
+            "last_losses": {
+              "loss_cons": 0.006808700039982796,
+              "loss_semi": 0.0003535439900588244,
+              "loss_rew": 0.9025672674179077,
+              "loss_val": 1.749976634979248,
+              "loss_adv": 54.92640686035156,
+              "loss_pi": 0.002932169009000063
+            }
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 1827.936992436028,
+              "return_std": 38.98191253844376,
+              "returns": [
+                1864.5118504166603,
+                1773.92710439675,
+                1845.3720224946737
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 6.344400346279144,
+              "mppi_mean_ms_per_episode": 1517.9691364367802
+            },
+            "dt_2": {
+              "return_mean": 1841.6634266376495,
+              "return_std": 4.248340319428283,
+              "returns": [
+                1845.35675740242,
+                1843.9206708669662,
+                1835.7128516435623
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 6.565919145941734,
+              "mppi_mean_ms_per_episode": 753.6997149387995
+            },
+            "dt_3": {
+              "return_mean": 1849.7451962629955,
+              "return_std": 3.0132029746934315,
+              "returns": [
+                1850.1431661844254,
+                1853.220487177372,
+                1845.8719354271889
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 9.955130517482758,
+              "mppi_mean_ms_per_episode": 629.7258399426937
+            },
+            "dt_4": {
+              "return_mean": 1851.374961187442,
+              "return_std": 5.232634096214124,
+              "returns": [
+                1855.0271688699722,
+                1843.9751042425632,
+                1855.122610449791
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 11.898854747414589,
+              "mppi_mean_ms_per_episode": 545.3190257151922
+            },
+            "dt_6": {
+              "return_mean": 1373.3237474635243,
+              "return_std": 656.7280629505226,
+              "returns": [
+                1837.2892216444016,
+                444.57013549655676,
+                1838.1118852496147
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 66.66666666666666,
+              "mppi_median_ms_per_decision": 9.636549279093742,
+              "mppi_mean_ms_per_episode": 321.2316147983074
+            },
+            "dt_8": {
+              "return_mean": 1846.1344891985257,
+              "return_std": 2.351085519746275,
+              "returns": [
+                1849.3785967826843,
+                1843.881381392479,
+                1845.143489420414
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 11.24737411737442,
+              "mppi_mean_ms_per_episode": 265.78278715411824
+            },
+            "jitter_1246": {
+              "return_mean": 1842.3490913702797,
+              "return_std": 5.897860398922886,
+              "returns": [
+                1848.2515824437141,
+                1844.501529334113,
+                1834.2941623330116
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 10.236924514174461,
+              "mppi_mean_ms_per_episode": 651.072001705567
+            },
+            "latency_tau1": {
+              "return_mean": 1840.8224113583565,
+              "return_std": 4.099621725978146,
+              "returns": [
+                1843.7658690810204,
+                1843.676464498043,
+                1835.024900496006
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 10.540202260017395,
+              "mppi_mean_ms_per_episode": 1140.6070267160733
+            }
+          },
+          "summary": {
+            "fas_all_123468": 1765.0298021976944,
+            "fas_ood_168_jitter": 1722.4360801170894,
+            "fas_ood_1368_jitter": 1747.8979033462706,
+            "fas_ood_extrap_168": 1682.4650763660259,
+            "fas_coarse_68": 1609.729118331025,
+            "fas_subdt_13": 1838.8410943495119,
+            "fas_indist_234": 1847.5945280293624,
+            "latency_tau1_return": 1840.8224113583565
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 7.253494951460096,
+                "norm_latent_mse_h3": 2.0951017153664564
+              },
+              "dt_3": {
+                "reward_mse_h3": 20.36167864004771,
+                "norm_latent_mse_h3": 1.18360057495073
+              },
+              "dt_6": {
+                "reward_mse_h3": 14.6952469613817,
+                "norm_latent_mse_h3": 1.5214304014703732
+              },
+              "dt_8": {
+                "reward_mse_h3": 112.11626489957173,
+                "norm_latent_mse_h3": 2.0921738214478784
+              }
+            },
+            "extrap_168_reward_mse": 44.68833560413784,
+            "extrap_168_norm_latent_mse": 1.902901979428236,
+            "coarse_68_reward_mse": 63.405755930476715,
+            "subdt_13_reward_mse": 13.807586795753902
+          }
+        },
+        "veto1f_dau_sac": {
+          "train": {
+            "task": "drawer-close-v3",
+            "arm": "veto1f_dau_sac",
+            "seed": 101,
+            "prim_steps": 25000,
+            "macro_steps": 8904,
+            "grad_steps": 2750,
+            "episodes": 125,
+            "train_seconds": 152.57802464812994,
+            "last5_train_return_mean": 1494.478099907602,
+            "last_losses": {
+              "loss_cons": 0.010306142270565033,
+              "loss_semi": 0.0,
+              "loss_rew": 0.905798077583313,
+              "loss_val": 1.6101638078689575,
+              "loss_adv": 24.2663631439209,
+              "loss_pi": 0.0041243210434913635
+            }
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 1841.151041960654,
+              "return_std": 17.188369288013917,
+              "returns": [
+                1853.9527876395732,
+                1852.6456025848165,
+                1816.8547356575727
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 4.25843708217144,
+              "mppi_mean_ms_per_episode": 613.0662299692631
+            },
+            "dt_2": {
+              "return_mean": 1841.0959878685244,
+              "return_std": 17.200146028555306,
+              "returns": [
+                1853.8811537101865,
+                1852.6246824107075,
+                1816.7821274846792
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 1.7658621072769165,
+              "mppi_mean_ms_per_episode": 214.7175297141075
+            },
+            "dt_3": {
+              "return_mean": 1841.0464292625838,
+              "return_std": 17.208674428640972,
+              "returns": [
+                1853.8114141188562,
+                1852.6082697727543,
+                1816.719603896141
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 3.811083734035492,
+              "mppi_mean_ms_per_episode": 252.66385450959206
+            },
+            "dt_4": {
+              "return_mean": 1841.002342742088,
+              "return_std": 17.216134687081347,
+              "returns": [
+                1853.7462283913046,
+                1852.5967009910273,
+                1816.6640988439322
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 3.5173818469047546,
+              "mppi_mean_ms_per_episode": 158.35451210538545
+            },
+            "dt_6": {
+              "return_mean": 1840.9480608517372,
+              "return_std": 17.234063539564673,
+              "returns": [
+                1853.6828316323808,
+                1852.5775815566858,
+                1816.5837693661451
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 2.7348455041646957,
+              "mppi_mean_ms_per_episode": 86.30117028951645
+            },
+            "dt_8": {
+              "return_mean": 1840.9305050918438,
+              "return_std": 17.249227247617508,
+              "returns": [
+                1853.6746144206263,
+                1852.5721818294123,
+                1816.5447190254927
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 2.9405057430267334,
+              "mppi_mean_ms_per_episode": 76.49076854189236
+            },
+            "jitter_1246": {
+              "return_mean": 1840.9973402316962,
+              "return_std": 17.204758036600982,
+              "returns": [
+                1853.7289651143365,
+                1852.5879986165928,
+                1816.675056964159
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 3.7905126810073853,
+              "mppi_mean_ms_per_episode": 234.4370906551679
+            },
+            "latency_tau1": {
+              "return_mean": 1834.1828198930198,
+              "return_std": 19.997486287409046,
+              "returns": [
+                1843.6068619617345,
+                1852.5627836161057,
+                1806.3788141012192
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 0.7514618337154388,
+              "mppi_mean_ms_per_episode": 248.55399752656618
+            }
+          },
+          "summary": {
+            "fas_all_123468": 1841.0290612962388,
+            "fas_ood_168_jitter": 1841.0067370339827,
+            "fas_ood_1368_jitter": 1841.0146754797029,
+            "fas_ood_extrap_168": 1841.0098693014115,
+            "fas_coarse_68": 1840.9392829717904,
+            "fas_subdt_13": 1841.0987356116188,
+            "fas_indist_234": 1841.0482532910655,
+            "latency_tau1_return": 1834.1828198930198
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 13.53573825624254,
+                "norm_latent_mse_h3": 3.3734591421389415
+              },
+              "dt_3": {
+                "reward_mse_h3": 169.06264286571079,
+                "norm_latent_mse_h3": 3.664976553322506
+              },
+              "dt_6": {
+                "reward_mse_h3": 1089.6519286632538,
+                "norm_latent_mse_h3": 4.55933232229583
+              },
+              "dt_8": {
+                "reward_mse_h3": 2832.4277547200522,
+                "norm_latent_mse_h3": 5.873643821516751
+              }
+            },
+            "extrap_168_reward_mse": 1311.8718072131828,
+            "extrap_168_norm_latent_mse": 4.602145095317174,
+            "coarse_68_reward_mse": 1961.039841691653,
+            "subdt_13_reward_mse": 91.29919056097667
+          }
+        },
+        "rateflow_wm_split2": {
+          "train": {
+            "reused_weights_from": "rateflow_wm",
+            "train_seconds": 0.0
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 1786.371895680825,
+              "return_std": 9.001173059387824,
+              "returns": [
+                1787.167267858982,
+                1796.9768098294735,
+                1774.9716093540192
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 8.173847571015358,
+              "mppi_mean_ms_per_episode": 2455.0468238691487
+            },
+            "dt_2": {
+              "return_mean": 1798.802442211904,
+              "return_std": 3.9312003138473197,
+              "returns": [
+                1801.0695101944418,
+                1802.065134549352,
+                1793.2726818919182
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 8.489873260259628,
+              "mppi_mean_ms_per_episode": 1697.7951663235824
+            },
+            "dt_3": {
+              "return_mean": 1781.1091072749732,
+              "return_std": 37.495003957200055,
+              "returns": [
+                1821.9311527164566,
+                1731.389665335417,
+                1790.0065037730456
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 21.69635146856308,
+              "mppi_mean_ms_per_episode": 1446.3265786568325
+            },
+            "dt_4": {
+              "return_mean": 1791.5470981584015,
+              "return_std": 22.699215670585293,
+              "returns": [
+                1760.0014365383051,
+                1812.4711436603843,
+                1802.168714276515
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 7.953479886054993,
+              "mppi_mean_ms_per_episode": 381.7760894695918
+            },
+            "dt_6": {
+              "return_mean": 1224.286180319097,
+              "return_std": 865.7846877984914,
+              "returns": [
+                1820.8854614967956,
+                1851.959898803383,
+                0.013180657111433902
+              ],
+              "any_substep_success_pct": 66.66666666666666,
+              "terminal_success_pct": 66.66666666666666,
+              "mppi_median_ms_per_decision": 35.304345190525055,
+              "mppi_mean_ms_per_episode": 1035.9768494963646
+            },
+            "dt_8": {
+              "return_mean": 596.6808629723481,
+              "return_std": 843.8299908834914,
+              "returns": [
+                1790.0366804120713,
+                0.0,
+                0.005908504973240802
+              ],
+              "any_substep_success_pct": 33.33333333333333,
+              "terminal_success_pct": 33.33333333333333,
+              "mppi_median_ms_per_decision": 10.270427912473679,
+              "mppi_mean_ms_per_episode": 252.37091009815535
+            },
+            "jitter_1246": {
+              "return_mean": 1791.301432211683,
+              "return_std": 36.6785936461306,
+              "returns": [
+                1830.1791381911128,
+                1742.1241893677793,
+                1801.6009690761566
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 10.893022641539574,
+              "mppi_mean_ms_per_episode": 1304.3010731538136
+            },
+            "latency_tau1": {
+              "return_mean": 1773.9509857782607,
+              "return_std": 0.9966216730424009,
+              "returns": [
+                1775.2420150339603,
+                1773.795179976616,
+                1772.8157623242064
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 8.735768496990204,
+              "mppi_mean_ms_per_episode": 1813.5547364751499
+            }
+          },
+          "summary": {
+            "fas_all_123468": 1496.466264436258,
+            "fas_ood_168_jitter": 1349.6600927959882,
+            "fas_ood_1368_jitter": 1435.9498956917855,
+            "fas_ood_extrap_168": 1202.4463129907567,
+            "fas_coarse_68": 910.4835216457225,
+            "fas_subdt_13": 1783.7405014778992,
+            "fas_indist_234": 1790.4862158817596,
+            "latency_tau1_return": 1773.9509857782607
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 12.256447898017036,
+                "norm_latent_mse_h3": 2.8360686510395463
+              },
+              "dt_3": {
+                "reward_mse_h3": 356.5897405942281,
+                "norm_latent_mse_h3": 3.1372537119443145
+              },
+              "dt_6": {
+                "reward_mse_h3": 1775.874532699585,
+                "norm_latent_mse_h3": 4.0372649623186305
+              },
+              "dt_8": {
+                "reward_mse_h3": 4812.725857204861,
+                "norm_latent_mse_h3": 5.298753735829536
+              }
+            },
+            "extrap_168_reward_mse": 2200.285612600821,
+            "extrap_168_norm_latent_mse": 4.057362449729237,
+            "coarse_68_reward_mse": 3294.300194952223,
+            "subdt_13_reward_mse": 184.42309424612256
+          }
+        },
+        "veto1h_substep_chained": {
+          "train": {
+            "reused_weights_from": "veto1a_fixed_mrsq",
+            "train_seconds": 0.0
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 1859.276321152846,
+              "return_std": 9.585259782357387,
+              "returns": [
+                1866.9031355381012,
+                1865.1680458188057,
+                1845.7577821016312
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 7.328901439905167,
+              "mppi_mean_ms_per_episode": 1786.6232804954052
+            },
+            "dt_2": {
+              "return_mean": 1853.9627411166828,
+              "return_std": 3.896393839074226,
+              "returns": [
+                1848.578892827034,
+                1857.6712579131126,
+                1855.6380726099014
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 5.879703909158707,
+              "mppi_mean_ms_per_episode": 665.2642637491226
+            },
+            "dt_3": {
+              "return_mean": 1857.4227566234767,
+              "return_std": 17.03366048635074,
+              "returns": [
+                1862.07320785895,
+                1875.5669804811478,
+                1834.6280815303326
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 13.882741332054138,
+              "mppi_mean_ms_per_episode": 948.3196623623371
+            },
+            "dt_4": {
+              "return_mean": 1857.0784303018202,
+              "return_std": 15.305232935533295,
+              "returns": [
+                1871.3666367828846,
+                1864.014831295237,
+                1835.8538228273392
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 13.604026287794113,
+              "mppi_mean_ms_per_episode": 631.2658973038197
+            },
+            "dt_6": {
+              "return_mean": 1336.7406279444695,
+              "return_std": 748.3077767616722,
+              "returns": [
+                1872.9771178364754,
+                278.5055477619171,
+                1858.7392182350159
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 66.66666666666666,
+              "mppi_median_ms_per_decision": 15.703059732913971,
+              "mppi_mean_ms_per_episode": 505.9118370215098
+            },
+            "dt_8": {
+              "return_mean": 1335.4837105025847,
+              "return_std": 737.1491731373236,
+              "returns": [
+                1873.276728913188,
+                293.17440259456635,
+                1840.0
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 66.66666666666666,
+              "mppi_median_ms_per_decision": 17.3947811126709,
+              "mppi_mean_ms_per_episode": 433.2422576844692
+            },
+            "jitter_1246": {
+              "return_mean": 1863.315315529704,
+              "return_std": 6.928574146911441,
+              "returns": [
+                1870.7726080417633,
+                1865.0911493450403,
+                1854.0821892023087
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 11.373834684491158,
+              "mppi_mean_ms_per_episode": 726.8694502611955
+            },
+            "latency_tau1": {
+              "return_mean": 1836.6564103364944,
+              "return_std": 7.5137211237264845,
+              "returns": [
+                1828.5258769989014,
+                1846.6466097831726,
+                1834.7967442274094
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 15.163492411375046,
+              "mppi_mean_ms_per_episode": 1356.0853948195775
+            }
+          },
+          "summary": {
+            "fas_all_123468": 1683.3274312736469,
+            "fas_ood_168_jitter": 1598.703993782401,
+            "fas_ood_1368_jitter": 1650.4477463506162,
+            "fas_ood_extrap_168": 1510.5002198666334,
+            "fas_coarse_68": 1336.112169223527,
+            "fas_subdt_13": 1858.3495388881615,
+            "fas_indist_234": 1856.15464268066,
+            "latency_tau1_return": 1836.6564103364944
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 4.474863522582584,
+                "norm_latent_mse_h3": 0.24861718329258467
+              },
+              "dt_3": {
+                "reward_mse_h3": 20.75893015331692,
+                "norm_latent_mse_h3": 0.31937520891575444
+              },
+              "dt_6": {
+                "reward_mse_h3": 51.85567198859321,
+                "norm_latent_mse_h3": 0.5784789494318651
+              },
+              "dt_8": {
+                "reward_mse_h3": 66.69422234429254,
+                "norm_latent_mse_h3": 0.8939760422572172
+              }
+            },
+            "extrap_168_reward_mse": 41.00825261848944,
+            "extrap_168_norm_latent_mse": 0.573690724993889,
+            "coarse_68_reward_mse": 59.27494716644287,
+            "subdt_13_reward_mse": 12.616896837949753
+          }
+        },
+        "veto1g_indexshift_warmstart": {
+          "train": {
+            "reused_weights_from": "rateflow_wm",
+            "train_seconds": 0.0
+          },
+          "eval_regimes": {
+            "dt_1": {
+              "return_mean": 1802.530056151251,
+              "return_std": 10.469844913271409,
+              "returns": [
+                1817.2360981702805,
+                1796.6689214855433,
+                1793.6851487979293
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 11.055221781134605,
+              "mppi_mean_ms_per_episode": 2161.149390041828
+            },
+            "dt_2": {
+              "return_mean": 1789.156314380564,
+              "return_std": 11.517851633767581,
+              "returns": [
+                1774.0995227807102,
+                1791.3031556257956,
+                1802.0662647351855
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 11.094516143202782,
+              "mppi_mean_ms_per_episode": 1077.2348741690319
+            },
+            "dt_3": {
+              "return_mean": 1787.4900754389084,
+              "return_std": 13.326665394973482,
+              "returns": [
+                1802.3161677773146,
+                1790.1537477486634,
+                1770.0003107907478
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 12.41767406463623,
+              "mppi_mean_ms_per_episode": 746.1785264313221
+            },
+            "dt_4": {
+              "return_mean": 1794.4399544714215,
+              "return_std": 9.873660674916186,
+              "returns": [
+                1800.219374350609,
+                1802.5585365010716,
+                1780.541952562584
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 11.359928175807,
+              "mppi_mean_ms_per_episode": 478.4541353583336
+            },
+            "dt_6": {
+              "return_mean": 600.1903893633204,
+              "return_std": 848.3935437595926,
+              "returns": [
+                0.00043963615357195645,
+                0.5707284538075328,
+                1800.0
+              ],
+              "any_substep_success_pct": 33.33333333333333,
+              "terminal_success_pct": 33.33333333333333,
+              "mppi_median_ms_per_decision": 6.077306345105171,
+              "mppi_mean_ms_per_episode": 218.82033596436182
+            },
+            "dt_8": {
+              "return_mean": 1813.4500595494148,
+              "return_std": 17.043253458655013,
+              "returns": [
+                1830.0000000000418,
+                1820.3501786482034,
+                1790.0
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 11.74866408109665,
+              "mppi_mean_ms_per_episode": 287.5160910189152
+            },
+            "jitter_1246": {
+              "return_mean": 1797.730499764557,
+              "return_std": 49.35081344462405,
+              "returns": [
+                1850.0685051232576,
+                1731.576448907499,
+                1811.5465452629142
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 7.105620577931404,
+              "mppi_mean_ms_per_episode": 543.2276402910551
+            },
+            "latency_tau1": {
+              "return_mean": 1813.8176768023986,
+              "return_std": 16.54188970652106,
+              "returns": [
+                1834.1445891708136,
+                1813.6823634058237,
+                1793.6260778305586
+              ],
+              "any_substep_success_pct": 100.0,
+              "terminal_success_pct": 100.0,
+              "mppi_median_ms_per_decision": 16.978435218334198,
+              "mppi_mean_ms_per_episode": 1313.1345435976982
+            }
+          },
+          "summary": {
+            "fas_all_123468": 1597.8761415591468,
+            "fas_ood_168_jitter": 1503.475251207136,
+            "fas_ood_1368_jitter": 1560.2782160534903,
+            "fas_ood_extrap_168": 1405.3901683546621,
+            "fas_coarse_68": 1206.8202244563677,
+            "fas_subdt_13": 1795.0100657950798,
+            "fas_indist_234": 1790.3621147636313,
+            "latency_tau1_return": 1813.8176768023986
+          },
+          "ood_rollout_mse": {
+            "per_dt": {
+              "dt_1": {
+                "reward_mse_h3": 12.256447898017036,
+                "norm_latent_mse_h3": 2.8360686510395463
+              },
+              "dt_3": {
+                "reward_mse_h3": 356.5897405942281,
+                "norm_latent_mse_h3": 3.1372537119443145
+              },
+              "dt_6": {
+                "reward_mse_h3": 1699.6264400482178,
+                "norm_latent_mse_h3": 3.6760356464411306
+              },
+              "dt_8": {
+                "reward_mse_h3": 4766.364040798611,
+                "norm_latent_mse_h3": 4.515276350862574
+              }
+            },
+            "extrap_168_reward_mse": 2159.4156429149484,
+            "extrap_168_norm_latent_mse": 3.67579354944775,
+            "coarse_68_reward_mse": 3232.9952404234145,
+            "subdt_13_reward_mse": 184.42309424612256
+          }
+        }
+      }
+    }
+  },
+  "g27_fixed_rate_anchor_cheetah_run": {
+    "veto1a_fixed_mrsq": {
+      "train": {
+        "task": "cheetah-run",
+        "arm": "veto1a_fixed_mrsq",
+        "seed": 101,
+        "prim_steps": 25000,
+        "macro_steps": 12500,
+        "grad_steps": 2750,
+        "episodes": 25,
+        "train_seconds": 210.06926717609167,
+        "last5_train_return_mean": 65.05951714253308,
+        "last_losses": {
+          "loss_cons": 0.003158052684739232,
+          "loss_semi": 0.0,
+          "loss_rew": 0.7055401802062988,
+          "loss_val": 1.0887647867202759,
+          "loss_adv": 0.0,
+          "loss_pi": -1.3131117820739746
+        }
+      },
+      "eval_dt2": {
+        "return_mean": 79.53198473495293,
+        "return_std": 17.961830067178465,
+        "returns": [
+          54.16598309605924,
+          93.3835229671628,
+          91.04644814163672
+        ],
+        "any_substep_success_pct": 0.0,
+        "terminal_success_pct": 0.0,
+        "mppi_median_ms_per_decision": 7.046142593026161,
+        "mppi_mean_ms_per_episode": 4957.860416422288
+      }
+    },
+    "rateflow_wm": {
+      "train": {
+        "task": "cheetah-run",
+        "arm": "rateflow_wm",
+        "seed": 101,
+        "prim_steps": 25000,
+        "macro_steps": 12500,
+        "grad_steps": 2750,
+        "episodes": 25,
+        "train_seconds": 204.94820605963469,
+        "last5_train_return_mean": 31.21668724762759,
+        "last_losses": {
+          "loss_cons": 0.0031595700420439243,
+          "loss_semi": 0.0,
+          "loss_rew": 0.5295650362968445,
+          "loss_val": 1.1265578269958496,
+          "loss_adv": 0.012640811502933502,
+          "loss_pi": 0.002978193573653698
+        }
+      },
+      "eval_dt2": {
+        "return_mean": 37.35409303422708,
+        "return_std": 7.13936545109022,
+        "returns": [
+          28.997288103172245,
+          46.4394973414654,
+          36.625493658043574
+        ],
+        "any_substep_success_pct": 0.0,
+        "terminal_success_pct": 0.0,
+        "mppi_median_ms_per_decision": 7.903942838311195,
+        "mppi_mean_ms_per_episode": 4779.2159753541155
+      }
+    }
+  },
+  "gate_metrics": {
+    "ood_fas_delta_pct_vs_veto1a_per_task": {
+      "acrobot-swingup": -51.157973958935536,
+      "drawer-close-v3": -14.646013097971105
+    },
+    "ood_fas_delta_pct_vs_veto1a_mean": -32.90199352845332,
+    "extrap168_ret_delta_pct_vs_veto1b_per_task": {
+      "acrobot-swingup": 22.39567441028553,
+      "drawer-close-v3": -8.500625742353007
+    },
+    "extrap168_ret_delta_pct_vs_veto1b_mean": 6.947524333966261,
+    "extrap168_ret_delta_pct_vs_veto1c_per_task": {
+      "acrobot-swingup": 99.00825087454368,
+      "drawer-close-v3": -16.923537513725748
+    },
+    "extrap168_ret_delta_pct_vs_veto1c_mean": 41.042356680408965,
+    "extrap168_rew_mse_improve_pct_vs_veto1b_per_task": {
+      "acrobot-swingup": -5.260970844564348,
+      "drawer-close-v3": -96.63555896452819
+    },
+    "extrap168_rew_mse_improve_pct_vs_veto1b_mean": -50.948264904546264,
+    "extrap168_rew_mse_improve_pct_vs_veto1c_per_task": {
+      "acrobot-swingup": 61.89536153783832,
+      "drawer-close-v3": -42.73942239457385
+    },
+    "extrap168_rew_mse_improve_pct_vs_veto1c_mean": 9.577969571632234,
+    "acrobot_vs_veto1d_omega0_ood_fas_pct": 6.9498774623263015,
+    "pareto_singlepass_split2_vs_veto1h": {
+      "acrobot-swingup": {
+        "singlepass_vs_1h_ood168j_pct": -27.283227522566857,
+        "split2_vs_1h_ood168j_pct": -12.69636178888338,
+        "singlepass_vs_1h_coarse68_pct": 2.9129804372609636,
+        "split2_vs_1h_coarse68_pct": 19.102160221974916,
+        "singlepass_vs_1h_subdt13_pct": 7.591153741386278,
+        "dt8_decision_ms": {
+          "rateflow_wm": 6.248414516448975,
+          "rateflow_wm_split2": 10.14692708849907,
+          "veto1h_substep_chained": 15.805259346961975
+        },
+        "dt8_episode_ms": {
+          "rateflow_wm": 1017.1613171696663,
+          "rateflow_wm_split2": 2243.767950683832,
+          "veto1h_substep_chained": 2008.2569407920043
+        }
+      },
+      "drawer-close-v3": {
+        "singlepass_vs_1h_ood168j_pct": -0.8421887790203543,
+        "split2_vs_1h_ood168j_pct": -15.577861940358053,
+        "singlepass_vs_1h_coarse68_pct": 2.177601481400263,
+        "split2_vs_1h_coarse68_pct": -31.855757127424106,
+        "singlepass_vs_1h_subdt13_pct": -4.142572320950074,
+        "dt8_decision_ms": {
+          "rateflow_wm": 6.159286946058273,
+          "rateflow_wm_split2": 10.270427912473679,
+          "veto1h_substep_chained": 17.3947811126709
+        },
+        "dt8_episode_ms": {
+          "rateflow_wm": 164.24968590339026,
+          "rateflow_wm_split2": 252.37091009815535,
+          "veto1h_substep_chained": 433.2422576844692
+        }
+      }
+    },
+    "cheetah_g27_delta_pct": -53.03261554616956
+  },
+  "gates": {
+    "beat_veto1a_ood_fas_ge_25pct": false,
+    "beat_veto1b_extrap168_ge_10pct": false,
+    "beat_veto1c_extrap168_ge_10pct": true,
+    "beat_veto1d_oscillatory_gt_3pct": true,
+    "cheetah_g27_non_regression_le_1p5pct": false,
+    "part0b_micro_all_hard_gates_passed": false
+  },
+  "verdict": "STOP_FALSIFIED_PART0B_PROPOSAL"
+}
