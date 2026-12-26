@@ -142,7 +142,8 @@ def train_arm(
             obs = next_obs
 
             if len(buf.episodes) >= 2 and prim_done >= seed_prim_steps:
-                target_grads = int(macro_done * utd)
+                # Equalize gradient updates per primitive step across fixed-rate (dt=2) and multi-rate ({2,3,4}) arms!
+                target_grads = int(prim_done * utd)
                 while grad_steps < target_grads:
                     batch = buf.sample(batch_size, cfg.horizon, torch.device(device))
                     last_losses = agent.update(batch)
@@ -409,8 +410,10 @@ def main() -> int:
     ap.add_argument("--mw_prim_steps", type=int, default=25000)
     ap.add_argument("--cheetah_prim_steps", type=int, default=25000)
     ap.add_argument("--batch_size", type=int, default=128)
-    ap.add_argument("--utd", type=float, default=0.30)
+    ap.add_argument("--utd", type=float, default=0.11, help="Gradient updates per primitive step (equalized across all arms)")
     ap.add_argument("--eval_episodes", type=int, default=3)
+    ap.add_argument("--save_ckpt_dir", type=str, default="")
+    ap.add_argument("--resume_json", type=str, default="")
     ap.add_argument("--run_cheetah_g27", action="store_true", default=True)
     ap.add_argument(
         "--out_json",
@@ -444,7 +447,17 @@ def main() -> int:
     parity_meta = tier1_harness.assert_arm_parity(arm_parity_cfgs)
 
     tasks_out: dict[str, Any] = {}
+    if args.resume_json and Path(args.resume_json).exists():
+        import json as _json
+        prev = _json.loads(Path(args.resume_json).read_text(encoding="utf-8"))
+        for k_t, v_t in prev.get("tasks", {}).items():
+            tasks_out[k_t] = v_t
+        print(f"[Part 0B-micro] Resumed completed tasks from {args.resume_json}: {list(tasks_out.keys())}", flush=True)
+
     for task in core_tasks:
+        if task in tasks_out:
+            print(f"\n[Part 0B-micro] === Skipping already-completed task: {task} ===", flush=True)
+            continue
         prim_budget = args.mw_prim_steps if task.endswith("-v3") else args.dmc_prim_steps
         print(f"\n[Part 0B-micro] === Task: {task} (prim_steps={prim_budget}, utd={args.utd}, coprime_train={{2,3,4}}) ===", flush=True)
         task_arms: dict[str, Any] = {}
@@ -493,9 +506,26 @@ def main() -> int:
                 flush=True,
             )
 
+        # Save key checkpoints for HF inventory if requested
+        if args.save_ckpt_dir:
+            ck_dir = Path(args.save_ckpt_dir)
+            ck_dir.mkdir(parents=True, exist_ok=True)
+            for ck_arm in ("rateflow_wm", "veto1a_fixed_mrsq", "veto1b_tawm_dau"):
+                if ck_arm in trained_agents:
+                    ck_path = ck_dir / f"{task}_{ck_arm}_s{args.seed}.pt"
+                    torch.save({"arm": ck_arm, "task": task, "seed": args.seed, "state_dict": trained_agents[ck_arm].state_dict()}, ck_path)
+                    task_arms[ck_arm]["checkpoint_path"] = str(ck_path)
+
         trained_agents.clear()
         torch.cuda.empty_cache()
         tasks_out[task] = {"arms": task_arms}
+        # Incremental atomic checkpoint of JSON after each task
+        tier1_harness.atomic_write_json_no_bom(args.out_json, {
+            "stage": "part0b_micro_in_progress",
+            "idea_id": "AR104-15",
+            "tasks_completed": list(tasks_out.keys()),
+            "tasks": tasks_out,
+        })
 
     # G27 Fixed-Rate Anchor on cheetah-run (dt = 2 only)
     cheetah_res: dict[str, Any] = {}
