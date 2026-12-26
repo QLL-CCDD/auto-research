@@ -1,0 +1,58 @@
+{
+  "id": "AR104-13",
+  "slug": "dualrepair_wm",
+  "lane": "AR104",
+  "track": "wm_rl_planning",
+  "title": "DualRepair-WM: Trust-Anchored Residual Dynamics and Value Repair for Few-Shot Adaptation in Latent World Models",
+  "brief": {
+    "loss": "Single-environment pretrained decoder-free latent-MPC world models (TD-MPC2, arXiv:2310.16828; MRS.Q, arXiv:2601.21306) suffer severe performance collapse when deployed under abrupt, previously unseen physical or actuation shifts (actuator locking/crippling, 2.5-3.0x payload jumps, 0.25x friction drops) with <= 1k-5k online target steps and zero multi-environment meta-pretraining or offline target datasets. Prevailing cross-domain adaptation methods (SimDist, arXiv:2603.15759; DomainADEPT, ICLR 2027 OpenReview:vs7XUUjf4i) freeze the source value function Q_src and adapt only latent dynamics, yet short-horizon H=3 MPPI exhibits horizon-value inversion even when supplied with exact Oracle shifted dynamics because stale Q_src steers into dynamically infeasible source capture basins. Conversely, high-UTD full online fine-tuning on 1k-5k target steps destabilizes the shared latent encoder h_theta, while naive unweighted Dyna updates (ReDRAW, arXiv:2504.02252) inflate target Q-values on out-of-distribution imagined branches.",
+    "prior": "SimDist: Simulation Distillation: Pretraining World Models in Simulation for Rapid Real-World Adaptation (Levy et al., arXiv:2603.15759); DomainADEPT: Demystifying Cross-Domain Policy Adaptation with World Models (Cao et al., ICLR 2027, OpenReview:vs7XUUjf4i); CAWM: Changepoint-Aware World Models (Yang, arXiv:2609.18950); Characterizing Replay Retention Under Dynamics Shift in MBRL (Yang et al., arXiv:2609.18167); Few-Shot Residual Adaptation of Pretrained Latent World Models (Suliga et al., arXiv:2611.13592); ReDRAW: Adapting World Models with Latent-State Dynamics Residuals (Lanier et al., arXiv:2504.02252); CLAW: Amortized Low-Rank Adaptation for Model-Based RL (Palafox & Fridovich-Keil, arXiv:2609.12278); Sandwich-Residuals (Soni et al., arXiv:2609.21740); JEPA-TTT (Zhang et al., arXiv:2610.00722); sft-JEPA (Niu et al., arXiv:2611.29453); LeMemoire (Pinon et al., arXiv:2611.38780); AdaJEPA (Wang et al., arXiv:2606.32026); DALI (Roder et al., arXiv:2508.20294); AdaWM (Wang et al., ICLR 2025, arXiv:2501.13072); MACR (Shen et al., arXiv:2611.38492); eps-WM (Zhang et al., arXiv:2611.15215); MRS.Q (Chang et al., ICML 2026, arXiv:2601.21306); TD-M(PC)^2 (Lin et al., arXiv:2502.03550); TD-MPC2 (Hansen et al., ICLR 2024, arXiv:2310.16828); M2AC (Pan et al., NeurIPS 2020, arXiv:2010.04893); MACURA (Frauenknecht et al., arXiv:2405.19014); PEX (Zhang et al., ICLR 2023, arXiv:2302.00935); MOBODY (Guo et al., ICLR 2026, arXiv:2506.08460); ROMBRL (Chen et al., ICML 2026, arXiv:2505.13709); RLPD (Ball et al., ICML 2023, arXiv:2302.02948).",
+    "gap": "No prior pre-Dec-2026 latent world-model adaptation method jointly repairs latent dynamics and stale terminal value functions on a single pretrained checkpoint within 1k-5k online target steps while keeping the shared encoder frozen and avoiding both meta-pretraining and OOD Dyna blowup. DualRepair-WM couples: (1) a zero-initialized M-member pre-SimNorm residual dynamics ensemble Delta d_xi^(m) (<2% params) trained on CUSUM-isolated target transitions (crediting CAWM for shift detection) providing calibrated residual epistemic spread sigma_res; (2) zero-initialized L2-SP anchored residual value repair Q_tgt = Q_src + Delta Q_omega trained on real target TD backups (weight 1) plus exponentially trust-weighted imagined Bellman backups w_h = exp(-eta * sum_{u=0}^h sigma_res) in (0, 1] without reward-subtraction exploration starvation; and (3) dual-seeded epistemic-conservative MPPI jointly proposed by frozen pi_src and adapted pi_tgt. We prove a lower bound on Oracle-dynamics stale-critic horizon-value inversion (Theorem 1), strict Bellman contraction with O(1/eta) bounded OOD imagined error for trust-weighted residual repair (Theorem 2), and exact 0.00% zero-shift non-regression (Theorem 3).",
+    "baseline": "Veto-1a (SimDist arXiv:2603.15759 / DomainADEPT OpenReview:vs7XUUjf4i frozen-Q_src dynamics ensemble + tethered proposal policy, plus unadapted Frozen Source); Veto-1b (1-line Buffer-Flush + High-UTD Full Online Fine-Tuning UTD in {10, 20} + CAWM arXiv:2609.18950 CUSUM flush UTD=1); Veto-1c (1-line Drop-Q_src / Extended-Horizon H in {8, 12} MPPI with adapted residual dynamics); Veto-1d (1-line ReDRAW-Online arXiv:2504.02252 frozen-h_theta residual dynamics + unweighted naive Dyna Q-updates w_h=1, mu=0); Veto-1e (1-line ALRA action-space residual keeping d_theta^pre and Q_src frozen); Veto-1f (1-line Full Critic Reset + Residual Dynamics and 1-line RLPD 50/50 Source-Target Replay Mix arXiv:2302.02948); Veto-1g (Internal ablations: No-L2SP mu=0, No-TrustWeight w_h=1, No-DualSeed, Unfrozen-Encoder).",
+    "falsifier": "Part 0A STOP (<= 0.10 GPUh) if on real pretrained TD-MPC2 checkpoints across 3 abrupt shifts (walker-walk right-knee 0.0x/0.15x fault, cheetah-run rear-thigh fault + 2.5x mass, Meta-World-v3 push-v3 3.0x mass + 0.25x friction), exact Oracle shifted MuJoCo dynamics + frozen Q_src (H=3) OR Oracle dynamics + dropped Q_src (H=12) already achieves >= 85% of Oracle return on >= 2/3 shifts, OR frozen-encoder 2-layer probe R^2 to shifted target states/rewards is < 0.70 on >= 2/3 shifts; Stage-0a STOP (<= 1.50 GPUh) if at 3k/5k target steps across 3 probe seeds [101, 102, 103], DualRepair-WM fails to beat ALL 6 external steelmen (Veto-1a..1f) by >= +15% normalized return recovery on DMControl AND >= +12 pp success rate on Meta-World-v3 push-v3 (immediate STOP_FALSIFIED if Veto-1a, Veto-1b, Veto-1c, or Veto-1d reaches >= 85% Oracle return or ties DualRepair-WM within 5% on >= 2/3 shifts), OR No-TrustWeight/No-L2SP ties DualRepair-WM without OOD Q-divergence, OR planning latency > 1.35x vanilla, OR G27 zero-shift nominal return regresses > 0.5%.",
+    "covered": false,
+    "crowding": 3,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.243,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (ICML 2026 accepted peers, top-10 mean_sim=0.243, position_anchors=0/10)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261226_AR104_13_dualrepair_wm",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "few_shot_single_checkpoint_mbrl_recovery_under_abrupt_unseen_dynamics_and_actuator_shifts",
+    "unit": "pct",
+    "target": 25.0,
+    "minimum": 15.0,
+    "cost_cap": 18.0,
+    "guard": "Identical single-environment pretrained TD-MPC2/MRS.Q checkpoint, target shift parameters, target interaction budgets (1k, 3k, 5k environment steps), and seed splits across all arms; zero multi-environment meta-pretraining and zero offline target datasets; strictly frozen source encoder h_theta, base dynamics d_theta^pre, and reward head R_theta^pre (<3% trainable residual adapter params); zero matrix inversion; planning latency <= 1.35x vanilla TD-MPC2; mandatory Part 0A Oracle-dynamics horizon-value inversion check and frozen-encoder state-aliasing probe (R^2 >= 0.70); mandatory G27 zero-shift nominal non-regression check (<= 0.5% delta); strictly online RL on Meta-World-v3 (metaworld 3.1.2, zero non-existent offline datasets); strict zero maps/navigation/mazes/dexterous-hands/VLA/BC/action-chunks/flow-diffusion/post-Nov-2026 preprints; strict torch.float32 (allow_tf32=False); zero t=0 leakage (atol=1e-6); exact 5-key arm parity; all arms on same physical GPU.",
+    "stop": "Halt immediately in Part 0A (<= 0.10 GPUh) if exact Oracle shifted MuJoCo dynamics + frozen Q_src (H=3) OR Oracle dynamics + dropped Q_src (H=12) already achieves >= 85% of Oracle return on >= 2/3 Part-0 shifts (walker-walk right-knee fault, cheetah-run rear-thigh fault + 2.5x mass, Meta-World-v3 push-v3 3.0x mass + 0.25x friction), OR if frozen-encoder state/reward probe R^2 < 0.70 on >= 2/3 shifts; halt after Stage-0a (<= 1.50 GPUh) if at 3k/5k target steps (probe seeds [101, 102, 103]), DualRepair-WM fails to beat ALL 6 external steelmen (Veto-1a SimDist/DomainADEPT frozen-Q_src ensemble + tethered policy, Veto-1b Buffer-Flush High-UTD 10/20 + CAWM CUSUM flush, Veto-1c Drop-Q_src H=8/12 MPPI, Veto-1d ReDRAW-Online naive unweighted Dyna, Veto-1e ALRA action-space residual, Veto-1f Full Critic Reset + RLPD 50/50 mix) by >= +15% normalized return recovery on DMControl AND >= +12 pp success rate on Meta-World-v3 push-v3 (immediate STOP_FALSIFIED if any 1-line steelman reaches >= 85% Oracle return or ties within 5% on >= 2/3 shifts), OR if No-TrustWeight/No-L2SP ties DualRepair-WM without Q-divergence, OR planning latency > 1.35x vanilla, OR G27 nominal return regresses > 0.5%; halt after Stage-0b (<= 3.50 GPUh) if >= +12% recovery gains fail to transfer onto pretrained MRS.Q checkpoints and remaining DMControl/Meta-World-v3 shifts.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b selection of trust-decay eta in {1.0, 3.0, 10.0}, L2-SP anchor mu in {1e-4, 1e-3, 1e-2}, and planning risk beta_plan in {0.0, 0.25, 0.5}; locked holdout_seeds=[201, 202, 203, 204, 205] across full DMControl and Meta-World-v3 shift suites on both TD-MPC2 and MRS.Q verified via SHA-256 checkpoint, shift-parameter, and seed fingerprinting.",
+    "ml_models": [
+      "DualRepair-WM on Pretrained TD-MPC2 and MRS.Q (Frozen Encoder + Zero-Init Pre-SimNorm Ensemble Residual Dynamics + L2-SP Trust-Weighted Residual Value Repair + Dual-Seeded Conservative MPPI)",
+      "Frozen-Critic & Extended-Horizon Planning Steelmen on Identical Checkpoint (Veto-1a SimDist arXiv:2603.15759 / DomainADEPT OpenReview:vs7XUUjf4i Dynamics Ensemble + Tethered Policy + Frozen Source; Veto-1c Drop-Q_src Extended-Horizon H=8/12 MPPI)",
+      "Full Fine-Tuning, Replay-Flush, Action-Residual & Critic-Reset Steelmen (Veto-1b High-UTD 10/20 Flush + CAWM arXiv:2609.18950; Veto-1e ALRA Action-Space Residual; Veto-1f Full Critic Reset + RLPD 50/50 Mix)",
+      "Naive Dyna & Internal Mechanism Ablations on Identical Checkpoint (Veto-1d ReDRAW-Online Unweighted Dyna arXiv:2504.02252; Veto-1g No-L2SP, No-TrustWeight, No-DualSeed, Unfrozen-Encoder)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "DMControl Continuous-Control Abrupt Dynamics & Actuator-Fault Shift Suite (single-environment pretrained TD-MPC2 and MRS.Q on walker-walk, cheetah-run, quadruped-walk, humanoid-walk under locked/crippled actuator torque faults, 2.5x mass + 0.25x friction drop, 1.6x gravity jump, plus G27 zero-shift nominal check)",
+      "Meta-World-v3 (metaworld 3.1.2) Online Manipulation Abrupt Shift Suite (single-environment online-RL pretrained TD-MPC2 and MRS.Q on push-v3, pick-place-v3, peg-insert-side-v3, drawer-open-v3 under 3.0x object mass + 0.25x friction drop, 0.20x actuator torque fault, and 2.5x payload + joint damping shift; zero mazes/hands/VLA/BC)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "part0a_oracle_inversion_and_encoder_probe": 0.1,
+      "stage0a_part0b_7steelman_tdmpc2_duel": 1.4,
+      "stage0b_mrsq_and_expanded_shift_transfer": 3.5,
+      "tier1_and_tier2_5seed_holdout_confirm": 13.0
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
