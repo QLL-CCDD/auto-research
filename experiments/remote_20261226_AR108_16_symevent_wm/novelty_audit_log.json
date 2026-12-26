@@ -1,0 +1,340 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-26",
+      "idea_id": "AR108-16",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "g2_dual_searcher_A_marl_wm_entity_event",
+          "model": "g2_arxiv_and_paccept_66663_corpus",
+          "queries": [
+            "A01: \"multi-agent world model\" AND (\"entity\" OR \"bipartite\" OR \"graph\") [2016-01..2026-11]",
+            "A02: \"multi-agent\" AND \"world model\" AND (\"correlated\" OR \"joint distribution\" OR \"covariance\") [2016-01..2026-11]",
+            "A03: \"multi-agent\" AND \"world model\" AND (\"pointer\" OR \"target selection\" OR \"event latent\") [2016-01..2026-11]",
+            "A04: \"multi-agent\" AND \"world model\" AND (\"permutation equivariant\" OR \"variable number\" OR \"zero-shot\") [2016-01..2026-11]",
+            "A05: \"multi-agent\" AND \"world model\" AND (\"stochastic opponent\" OR \"opponent modeling\" OR \"adversary\") [2016-01..2026-11]",
+            "A06: \"multi-agent\" AND \"world model\" AND (\"DIMA\" OR \"MAMBA\" OR \"MARIE\" OR \"MA-JEPA\") [2016-01..2026-11]",
+            "A07: \"multi-agent\" AND \"world model\" AND (\"SMAX\" OR \"SMAC\" OR \"MPE\") [2016-01..2026-11]",
+            "A08: \"multi-agent\" AND \"latent dynamics\" AND (\"stochastic\" OR \"factorized\" OR \"correlated\") [2016-01..2026-11]",
+            "A09: \"world model\" AND \"bipartite\" AND (\"multi-agent\" OR \"entity\" OR \"graph\") [2016-01..2026-11]",
+            "A10: \"world model\" AND (\"de Finetti\" OR \"exchangeable\") AND \"reinforcement learning\" [2016-01..2026-11]",
+            "A11: \"world model\" AND \"multi-agent\" AND (\"compositional\" OR \"skirmish\" OR \"scaling\") [2016-01..2026-11]",
+            "A12: \"world model\" AND \"multi-agent\" AND \"imagination\" AND (\"parallel\" OR \"sequential\") [2016-01..2026-11]"
+          ]
+        },
+        {
+          "name": "g2_dual_searcher_B_relational_graph_opponent_marl",
+          "model": "g2_arxiv_and_paccept_66663_corpus",
+          "queries": [
+            "B01: \"neural relational inference\" AND (\"world model\" OR \"multi-agent reinforcement learning\") [2016-01..2026-11]",
+            "B02: \"multi-agent reinforcement learning\" AND (\"latent opponent\" OR \"opponent intent\") AND \"world model\" [2016-01..2026-11]",
+            "B03: \"entity\" AND \"latent variable\" AND \"multi-agent\" AND \"dynamics\" [2016-01..2026-11]",
+            "B04: \"graph world model\" AND (\"multi-agent\" OR \"stochastic\") [2016-01..2026-11]",
+            "B05: \"object-centric world model\" AND \"multi-agent\" [2016-01..2026-11]",
+            "B06: \"model-based multi-agent\" AND (\"stochastic\" OR \"uncertainty\" OR \"partial observability\") [2016-01..2026-11]",
+            "B07: \"model-based multi-agent\" AND (\"generalization\" OR \"scalability\" OR \"transfer\") [2016-01..2026-11]",
+            "B08: \"multi-agent\" AND \"world model\" AND (\"disentangled\" OR \"factorized\") [2016-01..2026-11]",
+            "B09: \"categorical latent\" AND \"edge\" AND (\"dynamics\" OR \"world model\" OR \"multi-agent\") [2016-01..2026-11]",
+            "B10: \"shared latent\" AND \"multi-agent\" AND (\"transition\" OR \"dynamics\" OR \"world model\") [2016-01..2026-11]",
+            "B11: \"multi-agent\" AND \"imagination\" AND (\"non-stationary\" OR \"opponent\" OR \"stochastic\") [2016-01..2026-11]",
+            "B12: \"diffusion\" AND \"multi-agent world model\" [2016-01..2026-11]"
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2205.15023",
+          "title": "Scalable Multi-Agent Model-Based Reinforcement Learning",
+          "published": "2022-05-25",
+          "primary_category": "cs.LG",
+          "collision": "YELLOW",
+          "relation": "MAMBA: foundational CTDE multi-agent RSSM with attention communication; predicts per-agent transitions independently (zero conditional cross-ally covariance); core factorized baseline (Veto1a proxy)."
+        },
+        {
+          "arxiv_id": "2304.06011",
+          "title": "MABL: Bi-Level Latent-Variable World Model for Sample-Efficient Multi-Agent Reinforcement Learning",
+          "published": "2023-04-12",
+          "primary_category": "cs.LG",
+          "collision": "YELLOW",
+          "relation": "Bi-level centralized-decentralized multi-agent VAE world model; relies on fixed centralized state aggregation without entity-attached variable-arity edge-pointer latents."
+        },
+        {
+          "arxiv_id": "2406.15836",
+          "title": "Decentralized Transformers with Centralized Aggregation are Sample-Efficient Multi-Agent World Models",
+          "published": "2024-06-22",
+          "primary_category": "cs.LG",
+          "collision": "YELLOW",
+          "relation": "MARIE: decentralized autoregressive Transformer with fixed-slot Perceiver centralized aggregation; mixes spatially disjoint skirmishes under zero-shot variable-N scaling; direct baseline (Veto1d_MARIE_Perceiver)."
+        },
+        {
+          "arxiv_id": "2505.20922",
+          "title": "Revisiting Multi-Agent World Modeling from a Diffusion-Inspired Perspective",
+          "published": "2025-05-27",
+          "primary_category": "cs.MA",
+          "collision": "YELLOW",
+          "relation": "DIMA (NeurIPS 2025): restores multi-agent transition correlation via random-permutation sequential agent rollouts incurring O(N H) serial network passes per rollout; primary serial baseline (Veto1c_DIMA_Serial)."
+        },
+        {
+          "arxiv_id": "2609.33563",
+          "title": "MA-JEPA: Joint-Embedding World Models for Multi-Agent Reinforcement Learning",
+          "published": "2026-09-27",
+          "primary_category": "cs.LG",
+          "collision": "YELLOW",
+          "relation": "Deterministic joint-embedding CTDE multi-agent world model on SMAC without stochastic entity-event latents; direct baseline (Veto1e_MA_JEPA)."
+        },
+        {
+          "arxiv_id": "2611.40255",
+          "title": "MATCHA: Bridging the Gap between Sample and Wall-Clock Efficiency in Model-Based Multi-Agent Reinforcement Learning",
+          "published": "2026-11-30",
+          "primary_category": "cs.MA",
+          "collision": "GREEN",
+          "relation": "GPU-native vectorized frontier tree search on SMAX/Overcooked/MPE; orthogonal search-based MBMARL system setting the accelerator-native wall-clock bar."
+        },
+        {
+          "arxiv_id": "2501.10116",
+          "title": "GAWM: Global-Aware World Model for Multi-Agent Reinforcement Learning",
+          "published": "2025-01-17",
+          "primary_category": "cs.MA",
+          "collision": "YELLOW",
+          "relation": "Global-aware Transformer fusing local agent observations into a monolithic global representation on SMAC; directly illustrates the global-bottleneck class tested by Abl_GlobalOnly_GBar and Veto1d."
+        },
+        {
+          "arxiv_id": "2506.18537",
+          "title": "Transformer World Model for Sample Efficient Multi-Agent Reinforcement Learning",
+          "published": "2025-06-23",
+          "primary_category": "cs.LG",
+          "collision": "YELLOW",
+          "relation": "MATWM: decentralized Transformer world model using a supervised teammate action predictor; requires logged teammate actions and lacks unsupervised entity-attached edge-pointer latents."
+        },
+        {
+          "arxiv_id": "2602.12520",
+          "title": "Multi-Agent Model-Based Reinforcement Learning with Joint State-Action Learned Embeddings",
+          "published": "2026-02-13",
+          "primary_category": "cs.LG",
+          "collision": "GREEN",
+          "relation": "Augments VAE multi-agent world model and mixing critic with SALE embeddings; does not model parallel entity-attached mutually-exclusive stochastic events."
+        },
+        {
+          "arxiv_id": "2605.31361",
+          "title": "Dreaming Of Others: Latent Teammate Modeling In World Models For Multi-Agent Reinforcement Learning",
+          "published": "2026-05-29",
+          "primary_category": "cs.MA",
+          "collision": "YELLOW",
+          "relation": "Splits single-agent Dreamer RSSM into [z^env, z^team] with a supervised teammate-policy decoder; distinct from O(1)-depth bipartite variable-arity entity-pointer transitions for N=5..20 teams."
+        },
+        {
+          "arxiv_id": "2607.19809",
+          "title": "Dreamer-CPC: Message Learning with World Models for Decentralized Multi-agent Reinforcement Learning",
+          "published": "2026-07-22",
+          "primary_category": "cs.MA",
+          "collision": "GREEN",
+          "relation": "Decentralized inter-agent communication via Collective Predictive Coding inside DreamerV3; orthogonal communication protocol."
+        },
+        {
+          "arxiv_id": "2610.07704",
+          "title": "Independent Multi-Agent Reinforcement Learning with Counterfactual Semantic-Social World Models",
+          "published": "2026-10-06",
+          "primary_category": "cs.MA",
+          "collision": "GREEN",
+          "relation": "CASTLE: offline-pretrained frozen local + semantic-social world models for independent MPE PPO; requires offline counterfactual simulator rollouts and is distinct from online bipartite SymEvent-WM."
+        },
+        {
+          "arxiv_id": "2610.21319",
+          "title": "Constrained Multi-Agent Reinforcement Learning in Imagination",
+          "published": "2026-10-15",
+          "primary_category": "cs.AI",
+          "collision": "GREEN",
+          "relation": "CA-MAMBA: adds cost-prediction heads to MAMBA for constrained safe MARL; orthogonal safety objective."
+        },
+        {
+          "arxiv_id": "2610.39576",
+          "title": "Bayesian Offline Multi-Agent Reinforcement Learning with Latent World Models",
+          "published": "2026-10-29",
+          "primary_category": "cs.MA",
+          "collision": "GREEN",
+          "relation": "Offline multi-agent posterior information loss refinement on D4RL MuJoCo; orthogonal offline setting."
+        },
+        {
+          "arxiv_id": "2609.31281",
+          "title": "MA-WAM: Multi-Agent World-Action Model for Test-Time Planning",
+          "published": "2026-09-25",
+          "primary_category": "cs.AI",
+          "collision": "GREEN",
+          "relation": "Test-time candidate scoring planner for frozen offline multi-agent policies; orthogonal to online bipartite stochastic dynamics modeling."
+        },
+        {
+          "arxiv_id": "2411.19639",
+          "title": "RMIO: A Model-Based MARL Framework for Scenarios with Observation Loss in Some Agents",
+          "published": "2024-11-29",
+          "primary_category": "cs.MA",
+          "collision": "GREEN",
+          "relation": "Addresses sensor observation dropouts in MARL world models; orthogonal to coupled opponent-induced stochastic correlation."
+        },
+        {
+          "arxiv_id": "2309.04615",
+          "title": "VDFD: Multi-Agent Value Decomposition Framework with Disentangled World Model",
+          "published": "2023-09-08",
+          "primary_category": "cs.LG",
+          "collision": "YELLOW",
+          "relation": "Modular action-conditioned/action-free/static VAE+VGAE multi-agent world model; factorized transitions lack entity-attached variable-arity pointer latents."
+        },
+        {
+          "arxiv_id": "2204.04687",
+          "title": "MA-Dreamer: Coordination and communication through shared imagination",
+          "published": "2022-04-10",
+          "primary_category": "cs.LG",
+          "collision": "GREEN",
+          "relation": "Early shared-imagination multi-agent Dreamer extension with explicit communication."
+        },
+        {
+          "arxiv_id": "2610.08033",
+          "title": "Learning in Dreams, Winning in Reality: A Continuous Dyna Loop for a Ten-Hero MOBA",
+          "published": "2026-10-06",
+          "primary_category": "cs.AI",
+          "collision": "GREEN",
+          "relation": "Large-scale 10-hero MOBA Dyna loop empirically demonstrating that monolithic multi-agent world models miss local combat lethality and coordinated fighting."
+        },
+        {
+          "arxiv_id": "2603.00808",
+          "title": "MetaMind: General and Cognitive World Models in Multi-Agent Systems by Meta-Theory of Mind",
+          "published": "2026-02-28",
+          "primary_category": "cs.AI",
+          "collision": "GREEN",
+          "relation": "Meta-Theory-of-Mind inverse goal reasoning; orthogonal cognitive modeling without bipartite entity-pointer stochastic transitions."
+        },
+        {
+          "arxiv_id": "1802.04687",
+          "title": "Neural Relational Inference for Interacting Systems",
+          "published": "2018-02-13",
+          "primary_category": "stat.ML",
+          "collision": "YELLOW",
+          "relation": "NRI: infers static latent edge types in passive physical trajectory VAEs; does not model dynamic per-step mutually-exclusive entity-to-ally categorical pointers in action-conditioned MARL imagination."
+        },
+        {
+          "arxiv_id": "2609.28670",
+          "title": "Beyond Static Graph World Models: Learning Stochastic Latent Dynamics over Evolving Topologies",
+          "published": "2026-09-23",
+          "primary_category": "cs.LG",
+          "collision": "YELLOW",
+          "relation": "GDM: recurrent sparse adjacency matrix dynamics + Graph Distribution Distance MMD for evolving graphs; does not attach variable-arity mutually-exclusive edge-pointer event latents to uncontrolled opponents in simultaneous MARL."
+        },
+        {
+          "arxiv_id": "2507.10539",
+          "title": "Graph World Model",
+          "published": "2025-07-14",
+          "primary_category": "cs.LG",
+          "collision": "GREEN",
+          "relation": "Graph foundation world model for structured digital graphs; orthogonal non-MARL domain."
+        },
+        {
+          "arxiv_id": "2108.01843",
+          "title": "Model-Based Opponent Modeling",
+          "published": "2021-08-04",
+          "primary_category": "cs.LG",
+          "collision": "GREEN",
+          "relation": "MBOM: simulates recursive opponent reasoning in two-player settings using explicit opponent action predictions."
+        },
+        {
+          "arxiv_id": "2301.04104",
+          "title": "Mastering Diverse Domains through World Models",
+          "published": "2023-01-10",
+          "primary_category": "cs.AI",
+          "collision": "GREEN",
+          "relation": "DreamerV3: canonical single-agent discrete-latent RSSM baseline and KL-balancing / unimix reference."
+        },
+        {
+          "arxiv_id": "2603.18202",
+          "title": "R2-Dreamer: Redundancy-Reduced World Models without Decoders or Augmentation",
+          "published": "2026-03-18",
+          "primary_category": "cs.LG",
+          "collision": "GREEN",
+          "relation": "Decoder-free single-agent RSSM world model (ICLR 2026)."
+        },
+        {
+          "arxiv_id": "2310.09615",
+          "title": "STORM: Efficient Stochastic Transformer based World Models for Reinforcement Learning",
+          "published": "2023-10-14",
+          "primary_category": "cs.LG",
+          "collision": "GREEN",
+          "relation": "Single-agent Transformer world model (NeurIPS 2023)."
+        },
+        {
+          "arxiv_id": "2602.01780",
+          "title": "DDP-WM: Disentangled Dynamics Prediction for Efficient World Models",
+          "published": "2026-02-02",
+          "primary_category": "cs.CV",
+          "collision": "GREEN",
+          "relation": "ICML 2026 single-agent disentangled visual dynamics Transformer (top ICML 2026 peer anchor)."
+        },
+        {
+          "arxiv_id": "1703.06114",
+          "title": "Deep Sets",
+          "published": "2017-03-10",
+          "primary_category": "cs.LG",
+          "collision": "GREEN",
+          "relation": "Foundational permutation-invariant / permutation-equivariant set aggregation operator."
+        },
+        {
+          "arxiv_id": "1611.01144",
+          "title": "Categorical Reparameterization with Gumbel-Softmax",
+          "published": "2016-11-03",
+          "primary_category": "stat.ML",
+          "collision": "GREEN",
+          "relation": "Gumbel-Softmax straight-through estimator used for variable-arity categorical edge-pointer training."
+        },
+        {
+          "arxiv_id": "1806.01261",
+          "title": "Relational inductive biases, deep learning, and graph networks",
+          "published": "2018-06-04",
+          "primary_category": "cs.LG",
+          "collision": "GREEN",
+          "relation": "Foundational entity-edge graph network formulation for compositional multi-entity dynamics."
+        },
+        {
+          "arxiv_id": "2311.10090",
+          "title": "JaxMARL: Multi-Agent RL Environments and Algorithms in JAX",
+          "published": "2023-11-16",
+          "primary_category": "cs.LG",
+          "collision": "GREEN",
+          "relation": "Primary GPU-native pure-JAX multi-agent benchmark suite (SMAX and MPE)."
+        },
+        {
+          "arxiv_id": "2212.07489",
+          "title": "SMACv2: An Improved Benchmark for Cooperative Multi-Agent Reinforcement Learning",
+          "published": "2022-12-14",
+          "primary_category": "cs.LG",
+          "collision": "GREEN",
+          "relation": "Procedural multi-agent combat benchmark motivating stochastic and partial-observability evaluation in SMAX."
+        },
+        {
+          "arxiv_id": "1706.02275",
+          "title": "Multi-Agent Actor-Critic for Mixed Cooperative-Competitive Environments",
+          "published": "2017-06-07",
+          "primary_category": "cs.LG",
+          "collision": "GREEN",
+          "relation": "Multi-Particle Environments (MPE SimpleTag / SimpleAdversary) benchmark reference."
+        },
+        {
+          "arxiv_id": "2103.01955",
+          "title": "The Surprising Effectiveness of PPO in Cooperative, Multi-Agent Games",
+          "published": "2021-03-02",
+          "primary_category": "cs.LG",
+          "collision": "GREEN",
+          "relation": "MAPPO model-free multi-agent baseline (Veto1f) and standard CTDE actor-critic reference."
+        },
+        {
+          "arxiv_id": "1803.11485",
+          "title": "QMIX: Monotonic Value Function Factorisation for Deep Multi-Agent Reinforcement Learning",
+          "published": "2018-03-30",
+          "primary_category": "cs.LG",
+          "collision": "GREEN",
+          "relation": "QMIX model-free multi-agent value-factorization baseline (Veto1f)."
+        }
+      ],
+      "decision": "PROCEED_WITH_DIFFERENTIATION: 0 RED across 66,663 conference presets (ICML 2026 6,341; ICLR 2027 10,876; ICLR 2026; NeurIPS 2025) and 24 dual pre-2612 arXiv queries (36/36 live-verified arXiv IDs, zero Dec-2026 preprints). Closest YELLOW neighbors (DIMA 2505.20922, DMAWM ICML 2026, MA-JEPA 2609.33563, MARIE 2406.15836, MAMBA 2205.15023, GAWM 2501.10116, MATWM 2506.18537, Dreaming Of Others 2605.31361, GDM 2609.28670, NRI 1802.04687) either force zero conditional cross-ally covariance, pay O(N H) serial agent depth, bottleneck through monolithic global slots, or require supervised opponent/teammate action labels; MULTICS and OverSeer (ICLR 2027) target multi-camera video generation. SymEvent-WM introduces unsupervised entity-attached variable-arity categorical edge-pointer latents realizing exact negative cross-ally covariance in O(1) serial depth and exact multi-skirmish 5v5-to-20v20 compositional factorization."
+    }
+  ]
+}
