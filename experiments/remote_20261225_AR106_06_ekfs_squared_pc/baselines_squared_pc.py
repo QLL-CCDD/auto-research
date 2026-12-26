@@ -130,21 +130,25 @@ class SphereAdamWCosine:
 
 
 class SphereEmpSOAPOptimizer:
-    """Veto-1c-1: Empirical SOAP (Vyas et al., ICLR 2025, 2409.11321) + Identical Frobenius Sphere Retraction.
+    """Veto-1c-1: Empirical SOAP (Vyas et al., ICLR 2025, 2409.11321, Algorithm 1) + Sphere Retraction.
 
     Maintains Shampoo empirical gradient Kronecker statistics L = EMA(G G^T), R = EMA(G^T G),
-    refreshes eigenbases every t_eig steps (with sign alignment), runs Adam in the empirical
-    eigenbasis, and applies identical tangent projection + Frobenius unit-sphere retraction.
+    refreshes eigenbases every t_eig steps (with sign alignment), accumulates first-moment m1
+    strictly in ORIGINAL coordinates (per Vyas et al. Alg. 1, avoiding stale-frame momentum
+    mixing across eigenbasis rotations), rotates m1 into the current eigenbasis at step time,
+    accumulates second-moment v2 in the rotated eigenbasis, and applies identical grad clipping,
+    tangent projection, and Frobenius unit-sphere retraction.
     """
 
     def __init__(
         self,
         model: SquaredTreePC,
-        lr: float = 0.03,
-        betas: Tuple[float, float] = (0.9, 0.99),
+        lr: float = 1e-3,
+        betas: Tuple[float, float] = (0.9, 0.999),
         shampoo_beta: float = 0.95,
         eps: float = 1e-8,
         t_eig: int = 5,
+        grad_clip_norm: float = 1.0,
     ) -> None:
         self.model = model
         self.lr = lr
@@ -152,6 +156,7 @@ class SphereEmpSOAPOptimizer:
         self.shampoo_beta = shampoo_beta
         self.eps = eps
         self.t_eig = t_eig
+        self.grad_clip_norm = grad_clip_norm
         self.step_count = 0
 
         params = model.all_weight_params()
@@ -196,17 +201,20 @@ class SphereEmpSOAPOptimizer:
     @torch.no_grad()
     def step(self) -> None:
         params = self.model.all_weight_params()
+        # Tangent-project gradients first for manifold consistency, then clip identically to Sphere-AdamW
+        for p in params:
+            if p.grad is not None:
+                w = p.data
+                dot = (p.grad * w).flatten(1).sum(dim=1).view(-1, 1, 1)
+                p.grad.sub_(dot * w)
+        if self.grad_clip_norm > 0.0:
+            torch.nn.utils.clip_grad_norm_(params, self.grad_clip_norm)
+
         # Update empirical L = EMA(G G^T) and R = EMA(G^T G)
         for l, p in enumerate(params):
             g = p.grad
             if g is None:
                 continue
-            # Tangent-project gradient first for manifold consistency
-            w = p.data
-            dot = (g * w).flatten(1).sum(dim=1).view(-1, 1, 1)
-            g = g - dot * w
-            p.grad = g
-
             ggT = torch.bmm(g, g.transpose(1, 2))
             gTg = torch.bmm(g.transpose(1, 2), g)
             if self.L_ema[l] is None:
@@ -228,15 +236,19 @@ class SphereEmpSOAPOptimizer:
             if g is None:
                 continue
             Q_L, Q_R = self.Q_L[l], self.Q_R[l]
-            G_rot = torch.bmm(Q_L.transpose(1, 2), torch.bmm(g, Q_R))  # type: ignore
-
+            # Vyas et al. ICLR 2025 Algorithm 1:
+            # (1) Accumulate first moment m1 strictly in ORIGINAL coordinates
             if self.m1[l] is None:
-                self.m1[l] = torch.zeros_like(G_rot)
-                self.v2[l] = torch.zeros_like(G_rot)
-            self.m1[l].mul_(self.beta1).add_(G_rot, alpha=1.0 - self.beta1)  # type: ignore
+                self.m1[l] = torch.zeros_like(g)
+                self.v2[l] = torch.zeros_like(g)
+            self.m1[l].mul_(self.beta1).add_(g, alpha=1.0 - self.beta1)  # type: ignore
+            # (2) Rotate current grad and m1 into current Shampoo eigenbasis
+            G_rot = torch.bmm(Q_L.transpose(1, 2), torch.bmm(g, Q_R))  # type: ignore
+            M_rot = torch.bmm(Q_L.transpose(1, 2), torch.bmm(self.m1[l], Q_R))  # type: ignore
+            # (3) Accumulate second moment v2 in rotated eigenbasis
             self.v2[l].mul_(self.beta2).addcmul_(G_rot, G_rot, value=1.0 - self.beta2)  # type: ignore
 
-            step_rot = (self.m1[l] / bc1) / ((self.v2[l] / bc2).sqrt() + self.eps)  # type: ignore
+            step_rot = (M_rot / bc1) / ((self.v2[l] / bc2).sqrt() + self.eps)  # type: ignore
             d_l = torch.bmm(Q_L, torch.bmm(step_rot, Q_R.transpose(1, 2)))  # type: ignore
             w = p.data
             dot = (d_l * w).flatten(1).sum(dim=1).view(-1, 1, 1)
@@ -333,14 +345,17 @@ class UnitaryLandingAdamOptimizer:
         self.safe_step = safe_step
         self.step_count = 0
 
+        # Support both SquaredTreePC (model.layers) and HCLTSquaredPC (model.level_W)
+        self.stiefel_layers = list(getattr(model, "layers", getattr(model, "level_W", [])))
+
         # Project internal K x K layers onto exact orthogonal manifold O(K) at initialization
         with torch.no_grad():
-            for W in model.layers:
+            for W in self.stiefel_layers:
                 Q, _ = torch.linalg.qr(W.data)
                 W.data.copy_(Q)
 
-        self.exp_avg: List[Optional[torch.Tensor]] = [None] * len(model.layers)
-        self.exp_avg_sq: List[Optional[torch.Tensor]] = [None] * len(model.layers)
+        self.exp_avg: List[Optional[torch.Tensor]] = [None] * len(self.stiefel_layers)
+        self.exp_avg_sq: List[Optional[torch.Tensor]] = [None] * len(self.stiefel_layers)
         self.non_stiefel_opt = torch.optim.AdamW([model.leaf_W, model.root_W], lr=lr, betas=betas, eps=eps)
 
     @torch.no_grad()
@@ -354,8 +369,12 @@ class UnitaryLandingAdamOptimizer:
         rho_t = rho_inf - 2.0 * self.step_count * (beta2 ** self.step_count) / bc2
         step_size = 1.0 / bc1
 
+        # Keep non-stiefel AdamW LR synchronized with external cosine scheduler
+        for pg in self.non_stiefel_opt.param_groups:
+            pg["lr"] = self.lr
+
         # Exact LandingStiefelAdam update on each internal K x K layer
-        for idx, W in enumerate(self.model.layers):
+        for idx, W in enumerate(self.stiefel_layers):
             if W.grad is None:
                 continue
             point = W.data.transpose(-1, -2)  # (N, K, K)
@@ -446,52 +465,107 @@ class SphereEmpKFACOptimizer:
         x: torch.Tensor,
         pole_eps_rel: float = 1e-12,
     ) -> float:
-        """Forward/backward pass capturing empirical K-FAC (p_l, g_{u,l}) covariances + exact grad_log_Z."""
+        """Forward/backward pass capturing empirical K-FAC (p_l, g_{u,l}) covariances + exact grad_log_Z.
+        Supports both SquaredTreePC (balanced binary tree) and HCLTSquaredPC (true Chow-Liu HCLT).
+        """
         model = self.model
         model.zero_grad(set_to_none=True)
-        x_use = x[:, model.var_order] if model.var_order is not None else x
-        B = x_use.shape[0]
-        x_long = x_use.long()
         dtype = model.leaf_W.dtype
-        eps_norm = 1e-30 if dtype == torch.float32 else 1e-300
+        eps_norm = 1e-10 if dtype == torch.float32 else 1e-300
+        B = x.shape[0]
 
-        # Leaf activations
-        E_t = model.leaf_W.transpose(1, 2)  # (D, V, K)
-        idx = x_long.transpose(0, 1).unsqueeze(-1).expand(model.D, B, model.K)
-        u_active = torch.gather(E_t, 1, idx).transpose(0, 1)  # (B, D, K)
-        u_active.retain_grad()
+        if hasattr(model, "depth_nodes"):
+            # True Chow-Liu HCLT (HCLTSquaredPC)
+            x_long = x.long()
+            e_all = model._eval_leaves(x)  # (B, D, K)
+            e_all.retain_grad()
+            p_acts: List[Optional[torch.Tensor]] = [None] * (model.L + 1)
+            u_pre_list: List[Optional[torch.Tensor]] = [None] * (model.L + 1)
+            if getattr(model, "leaf_type", "categorical") == "categorical":
+                p_acts[0] = torch.nn.functional.one_hot(x_long, num_classes=model.V).to(dtype)
+            else:
+                diff = x.unsqueeze(-1) - model.rbf_centers.unsqueeze(0)
+                sig = model.rbf_sigmas.view(1, model.D, 1)
+                p_acts[0] = (1.0 / (math.sqrt(2.0 * math.pi) * sig)) * torch.exp(-0.5 * (diff / sig) ** 2)
+            u_pre_list[0] = e_all
 
-        # One-hot leaf inputs for empirical B_0: (B, D, V)
-        p_acts: List[torch.Tensor] = [torch.nn.functional.one_hot(x_long, num_classes=model.V).to(dtype)]
-        u_pre_list: List[torch.Tensor] = [u_active]
+            s_leaf = e_all.detach().abs().amax(dim=-1).clamp_min(eps_norm)
+            e_norm = e_all / s_leaf.unsqueeze(-1)
+            m_leaf = torch.log(s_leaf)
+            u_child: Optional[torch.Tensor] = None
+            m_child: Optional[torch.Tensor] = None
 
-        if model.pad_leaf_vec is not None:
-            u = torch.cat([u_active, model.pad_leaf_vec.unsqueeze(0).expand(B, -1, -1)], dim=1)
+            for d in range(model.H, -1, -1):
+                nodes_d: torch.Tensor = getattr(model, f"nodes_d{d}")
+                p_cur = e_norm[:, nodes_d, :]
+                m_cur = m_leaf[:, nodes_d]
+                if d < model.H and u_child is not None and m_child is not None:
+                    for slot in range(model.max_arity_per_depth[d]):
+                        p_idx = getattr(model, f"p_idx_d{d}_s{slot}")
+                        c_idx = getattr(model, f"c_idx_d{d}_s{slot}")
+                        p_prod = p_cur[:, p_idx, :] * u_child[:, c_idx, :]
+                        m_sum = m_cur[:, p_idx] + m_child[:, c_idx]
+                        s_p = p_prod.detach().abs().amax(dim=-1).clamp_min(eps_norm)
+                        p_prod = p_prod / s_p.unsqueeze(-1)
+                        m_sum = m_sum + torch.log(s_p)
+                        p_cur = p_cur.index_copy(1, p_idx, p_prod)
+                        m_cur = m_cur.index_copy(1, p_idx, m_sum)
+                if d > 0:
+                    p_acts[d] = p_cur.detach()
+                    W_d = model.level_W[d - 1]
+                    u_next = torch.bmm(p_cur.transpose(0, 1), W_d.transpose(1, 2)).transpose(0, 1)
+                    u_next.retain_grad()
+                    u_pre_list[d] = u_next
+                    s_u = u_next.detach().abs().amax(dim=-1).clamp_min(eps_norm)
+                    u_child = u_next / s_u.unsqueeze(-1)
+                    m_child = m_cur + torch.log(s_u)
+                else:
+                    p_root = p_cur[:, 0, :].unsqueeze(1)
+                    m_root = m_cur[:, 0]
+
+            p_acts[model.L] = p_root.detach()
+            c_tilde = torch.matmul(p_root[:, 0, :], model.root_W[0].transpose(0, 1))
+            c_tilde_3d = c_tilde.unsqueeze(1)
+            c_tilde_3d.retain_grad()
+            u_pre_list[model.L] = c_tilde_3d
         else:
-            u = u_active
+            # Balanced binary tree (SquaredTreePC)
+            x_use = x[:, model.var_order] if model.var_order is not None else x
+            x_long = x_use.long()
+            E_t = model.leaf_W.transpose(1, 2)
+            idx = x_long.transpose(0, 1).unsqueeze(-1).expand(model.D, B, model.K)
+            u_active = torch.gather(E_t, 1, idx).transpose(0, 1)
+            u_active.retain_grad()
+            p_acts = [torch.nn.functional.one_hot(x_long, num_classes=model.V).to(dtype)]
+            u_pre_list = [u_active]
 
-        s = u.detach().abs().amax(dim=-1).clamp_min(eps_norm)
-        u = u / s.unsqueeze(-1)
-        m = torch.log(s)
+            if model.pad_leaf_vec is not None:
+                u = torch.cat([u_active, model.pad_leaf_vec.unsqueeze(0).expand(B, -1, -1)], dim=1)
+            else:
+                u = u_active
 
-        for W in model.layers:
-            p = u[:, 0::2, :] * u[:, 1::2, :]  # (B, N_l, K)
-            m_p = m[:, 0::2] + m[:, 1::2]
-            p_acts.append(p.detach())
-            u_pre = torch.bmm(p.transpose(0, 1), W.transpose(1, 2)).transpose(0, 1)  # (B, N_l, K)
-            u_pre.retain_grad()
-            u_pre_list.append(u_pre)
-            s = u_pre.detach().abs().amax(dim=-1).clamp_min(eps_norm)
-            u = u_pre / s.unsqueeze(-1)
-            m = m_p + torch.log(s)
+            s = u.detach().abs().amax(dim=-1).clamp_min(eps_norm)
+            u = u / s.unsqueeze(-1)
+            m = torch.log(s)
 
-        p_root = (u[:, 0, :] * u[:, 1, :]).unsqueeze(1)  # (B, 1, K)
-        m_root = m[:, 0] + m[:, 1]
-        p_acts.append(p_root.detach())
-        c_tilde = torch.matmul(p_root[:, 0, :], model.root_W[0].transpose(0, 1))  # (B, M)
-        c_tilde_3d = c_tilde.unsqueeze(1)
-        c_tilde_3d.retain_grad()
-        u_pre_list.append(c_tilde_3d)
+            for W in model.layers:
+                p = u[:, 0::2, :] * u[:, 1::2, :]
+                m_p = m[:, 0::2] + m[:, 1::2]
+                p_acts.append(p.detach())
+                u_pre = torch.bmm(p.transpose(0, 1), W.transpose(1, 2)).transpose(0, 1)
+                u_pre.retain_grad()
+                u_pre_list.append(u_pre)
+                s = u_pre.detach().abs().amax(dim=-1).clamp_min(eps_norm)
+                u = u_pre / s.unsqueeze(-1)
+                m = m_p + torch.log(s)
+
+            p_root = (u[:, 0, :] * u[:, 1, :]).unsqueeze(1)
+            m_root = m[:, 0] + m[:, 1]
+            p_acts.append(p_root.detach())
+            c_tilde = torch.matmul(p_root[:, 0, :], model.root_W[0].transpose(0, 1))
+            c_tilde_3d = c_tilde.unsqueeze(1)
+            c_tilde_3d.retain_grad()
+            u_pre_list.append(c_tilde_3d)
 
         c2_tilde = (c_tilde_3d[:, 0, :] ** 2).sum(dim=-1)
         with torch.no_grad():
@@ -503,16 +577,16 @@ class SphereEmpKFACOptimizer:
         data_loss = -log_c2.mean()
         data_loss.backward()
 
-        # Accumulate empirical K-FAC covariances: B_hat = (1/B) sum p p^T, A_hat = B * sum (g_u g_u^T)
-        # (since data_loss = -(1/B) sum log c^2, per-sample score grad w.r.t. u is B * u.grad!)
+        # Accumulate empirical K-FAC covariances: B_hat = (1/B) sum p p^T, A_hat = (1/B) sum (g_u g_u^T)
         with torch.no_grad():
             for l in range(model.L + 1):
-                p_l = p_acts[l]  # (B, N_l, C_in)
-                g_u = u_pre_list[l].grad * float(B)  # (B, N_l, C_out)
-                # Normalize scale per-sample to prevent single near-zero-crossing outlier from blowing up A_hat
+                p_l = p_acts[l]  # type: ignore
+                g_u = u_pre_list[l].grad * float(B)  # type: ignore
+                # Clip extreme per-sample score norms near zero-crossings to prevent FP32 overflow in A_cov
+                g_norm = g_u.norm(dim=-1, keepdim=True).clamp_min(1e-12)
+                g_u = g_u * torch.clamp(100.0 / g_norm, max=1.0)
                 B_cov = torch.einsum("bni,bnj->nij", p_l, p_l) / float(B)
                 A_cov = torch.einsum("bni,bnj->nij", g_u, g_u) / float(B)
-                # Symmetrize
                 B_cov = 0.5 * (B_cov + B_cov.transpose(-1, -2))
                 A_cov = 0.5 * (A_cov + A_cov.transpose(-1, -2))
                 if self.A_ema[l] is None:
@@ -524,7 +598,10 @@ class SphereEmpKFACOptimizer:
 
             gram_info = model.forward_gram_and_adjoints(use_autograd=False)
             for p, g_z in zip(model.all_weight_params(), gram_info["grad_log_Z"]):  # type: ignore
-                p.grad.add_(g_z)
+                if p.grad is None:
+                    p.grad = g_z.clone()
+                else:
+                    p.grad.add_(g_z)
             nll_val = float((gram_info["log_Z"] + data_loss.detach()).item())  # type: ignore
         return nll_val
 
@@ -536,7 +613,7 @@ class SphereEmpKFACOptimizer:
             ("B", l, self.B_ema[l].shape[0]) for l in range(1, L + 1)  # type: ignore
         ]
         stacked = torch.cat(kk_mats, dim=0)  # type: ignore
-        lams_all, Qs_all = torch.linalg.eigh(stacked)
+        lams_all, Qs_all = _safe_eigh(stacked)
         lams_all = lams_all.clamp_min(0.0)
         off = 0
         for kind, l, cnt in kk_meta:
@@ -546,9 +623,9 @@ class SphereEmpKFACOptimizer:
                 self.lam_A[l], self.Q_A[l] = ls, Qs
             else:
                 self.lam_B[l], self.Q_B[l] = ls, Qs
-        self.lam_B[0], self.Q_B[0] = torch.linalg.eigh(self.B_ema[0])  # type: ignore
+        self.lam_B[0], self.Q_B[0] = _safe_eigh(self.B_ema[0])  # type: ignore
         self.lam_B[0] = self.lam_B[0].clamp_min(0.0)
-        self.lam_A[L], self.Q_A[L] = torch.linalg.eigh(self.A_ema[L])  # type: ignore
+        self.lam_A[L], self.Q_A[L] = _safe_eigh(self.A_ema[L])  # type: ignore
         self.lam_A[L] = self.lam_A[L].clamp_min(0.0)
 
     @torch.no_grad()
