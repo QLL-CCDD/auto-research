@@ -46,11 +46,13 @@ class BasePolyLib:
         csz = ctypes.c_size_t
         cd = ctypes.c_double
 
-        # Tier 1/2/3 projection signatures
+        # Tier 1/2/3a/3b projection signatures
         proj_sig = [ci, vp, vp, vp, vp, vp, vp, vp, vp, vp, ci, vp, vp, vp, vp]
         for name in [
             "launch_proj_tier1_f64", "launch_proj_tier1_f32",
             "launch_proj_tier2_f64", "launch_proj_tier2_f32",
+            "launch_proj_tier3a_f64", "launch_proj_tier3a_f32",
+            "launch_proj_tier3b_f64", "launch_proj_tier3b_f32",
             "launch_proj_tier3_f64", "launch_proj_tier3_f32",
         ]:
             fn = getattr(self.lib, name)
@@ -70,14 +72,14 @@ class BasePolyLib:
             ci, ci64, ci64, vp, vp, vp, vp, vp,
             vp, vp, vp, vp, vp, vp, vp, ci,
             vp, vp, vp, vp, csz,
-            vp, vp, vp, vp, vp, vp, vp, vp,
+            vp, vp, vp, vp, vp, vp, vp, vp, vp,
         ]
         for name in ["launch_proj_tier4_f64", "launch_proj_tier4_f32"]:
             fn = getattr(self.lib, name)
             fn.argtypes = proj4_sig
             fn.restype = None
 
-        # Lovasz evaluation
+        # Lovasz evaluation (5-tier v2 + legacy v1)
         fn = self.lib.launch_lovasz_tiers_f64
         fn.argtypes = [
             ci, ci, ci, ci, ci64, ci64,
@@ -85,6 +87,13 @@ class BasePolyLib:
             vp, vp, csz, vp, vp, vp,
         ]
         fn.restype = None
+        fn2 = self.lib.launch_lovasz_tiers_v2_f64
+        fn2.argtypes = [
+            ci, ci, ci, ci, ci, ci64, ci64,
+            vp, vp, vp, vp, vp, vp, vp, ci,
+            vp, vp, csz, vp, vp, vp,
+        ]
+        fn2.restype = None
 
         # Zero-atomic K^T y
         kt_sig = [ci, vp, ci, vp, vp, vp, vp, vp, vp, vp]
@@ -97,6 +106,11 @@ class BasePolyLib:
         fn = self.lib.launch_mnp_warp_f64
         fn.argtypes = [ci, vp, vp, vp, vp, ci, ci, cd, vp, vp, vp]
         fn.restype = None
+
+        # Single-pass fused Halpern update
+        fn_h = self.lib.launch_halpern_update_f64
+        fn_h.argtypes = [ci64, vp, vp, vp, cd, cd, cd, vp]
+        fn_h.restype = None
 
     @classmethod
     def get(cls, so_path: Optional[str] = None) -> "BasePolyLib":
@@ -136,7 +150,7 @@ class CSRHypergraph:
         dtype: torch.dtype = torch.float64,
         device: str = "cuda",
         hub_thresh: int = 64,
-        t3_max: int = 32,
+        t3_max: int = 512,
     ):
         self.N = int(num_nodes)
         self.R = len(edges)
@@ -146,16 +160,21 @@ class CSRHypergraph:
         self.lib = BasePolyLib.get()
 
         sizes = np.array([len(e) for e in edges], dtype=np.int64)
-        # Partition edges into buckets: k<=8 (reg), 9..32 (warp), 33..t3_max (CTA), >t3_max (CUB seg-sort + 1-thr/edge PAVA)
+        # 5-Tier bucket partition: <=8 (reg), 9..32 (warp), 33..128 (64-thr CTA), 129..512 (128-thr CTA), >512 (CUB+256-thr CTA)
+        eff_t3 = min(512, max(32, int(t3_max)))
+        t3a_lim = min(128, eff_t3)
         t1 = np.where(sizes <= 8)[0]
         t2 = np.where((sizes > 8) & (sizes <= 32))[0]
-        t3 = np.where((sizes > 32) & (sizes <= t3_max))[0]
-        t4 = np.where(sizes > max(32, t3_max))[0]
-        perm = np.concatenate([t1, t2, t3, t4])
+        t3a = np.where((sizes > 32) & (sizes <= t3a_lim))[0]
+        t3b = np.where((sizes > t3a_lim) & (sizes <= eff_t3))[0]
+        t4 = np.where(sizes > eff_t3)[0]
+        perm = np.concatenate([t1, t2, t3a, t3b, t4])
         self.edge_perm = perm
         self.n_t1 = len(t1)
         self.n_t2 = len(t2)
-        self.n_t3 = len(t3)
+        self.n_t3a = len(t3a)
+        self.n_t3b = len(t3b)
+        self.n_t3 = self.n_t3a + self.n_t3b
         self.n_t4 = len(t4)
 
         ordered_edges = [np.asarray(edges[i], dtype=np.int32) for i in perm]
@@ -226,7 +245,9 @@ class CSRHypergraph:
         # Tier-4 CUB workspace
         self.off2 = self.n_t1
         self.off3 = self.n_t1 + self.n_t2
-        self.off4 = self.n_t1 + self.n_t2 + self.n_t3
+        self.off3a = self.off3
+        self.off3b = self.off3 + self.n_t3a
+        self.off4 = self.off3b + self.n_t3b
         if self.n_t4 > 0:
             self.base_offset_t4 = int(ptr_np[self.off4])
             self.nnz_t4 = int(self.nnz - self.base_offset_t4)
@@ -248,6 +269,7 @@ class CSRHypergraph:
             self.t4_idxs_out = torch.empty(self.nnz_t4, dtype=torch.int32, device=self.device)
             self.t4_scratch_sum = torch.empty(self.nnz_t4, dtype=dtype, device=self.device)
             self.t4_scratch_cnt = torch.empty(self.nnz_t4, dtype=torch.int32, device=self.device)
+            self.t4_scratch_next = torch.empty(self.nnz_t4, dtype=torch.int32, device=self.device)
             self.t4_x_pava = torch.empty(self.nnz_t4, dtype=dtype, device=self.device)
         else:
             self.base_offset_t4 = self.nnz
@@ -257,6 +279,7 @@ class CSRHypergraph:
             self.t4_d_temp = None
             self.t4_keys_in = None
             self.t4_keys_out = None
+            self.t4_scratch_next = None
 
         # Preallocated buffer for Lovasz per-edge sums
         self._lovasz_buf = torch.empty(self.R, dtype=torch.float64, device=self.device)
@@ -272,7 +295,7 @@ class CSRHypergraph:
         dtype: torch.dtype = torch.float64,
         device: str = "cuda",
         hub_thresh: int = 64,
-        t3_max: int = 32,
+        t3_max: int = 512,
     ) -> "CSRHypergraph":
         """Vectorized zero-Python-loop CSR constructor for million-scale hypergraphs (e.g., amazon-reviews)."""
         obj = cls.__new__(cls)
@@ -285,13 +308,17 @@ class CSRHypergraph:
         obj.lib = BasePolyLib.get()
 
         sizes = np.diff(ptr_raw).astype(np.int64)
+        eff_t3 = min(512, max(32, int(t3_max)))
+        t3a_lim = min(128, eff_t3)
         t1 = np.where(sizes <= 8)[0]
         t2 = np.where((sizes > 8) & (sizes <= 32))[0]
-        t3 = np.where((sizes > 32) & (sizes <= t3_max))[0]
-        t4 = np.where(sizes > max(32, t3_max))[0]
-        perm = np.concatenate([t1, t2, t3, t4])
+        t3a = np.where((sizes > 32) & (sizes <= t3a_lim))[0]
+        t3b = np.where((sizes > t3a_lim) & (sizes <= eff_t3))[0]
+        t4 = np.where(sizes > eff_t3)[0]
+        perm = np.concatenate([t1, t2, t3a, t3b, t4])
         obj.edge_perm = perm
-        obj.n_t1, obj.n_t2, obj.n_t3, obj.n_t4 = len(t1), len(t2), len(t3), len(t4)
+        obj.n_t1, obj.n_t2, obj.n_t3a, obj.n_t3b, obj.n_t4 = len(t1), len(t2), len(t3a), len(t3b), len(t4)
+        obj.n_t3 = obj.n_t3a + obj.n_t3b
 
         ordered_sizes = sizes[perm]
         ptr_np = np.zeros(R + 1, dtype=np.int64)
@@ -348,7 +375,9 @@ class CSRHypergraph:
 
         obj.off2 = obj.n_t1
         obj.off3 = obj.n_t1 + obj.n_t2
-        obj.off4 = obj.n_t1 + obj.n_t2 + obj.n_t3
+        obj.off3a = obj.off3
+        obj.off3b = obj.off3 + obj.n_t3a
+        obj.off4 = obj.off3b + obj.n_t3b
         if obj.n_t4 > 0:
             obj.base_offset_t4 = int(ptr_np[obj.off4])
             obj.nnz_t4 = int(obj.nnz - obj.base_offset_t4)
@@ -370,6 +399,7 @@ class CSRHypergraph:
             obj.t4_idxs_out = torch.empty(obj.nnz_t4, dtype=torch.int32, device=obj.device)
             obj.t4_scratch_sum = torch.empty(obj.nnz_t4, dtype=dtype, device=obj.device)
             obj.t4_scratch_cnt = torch.empty(obj.nnz_t4, dtype=torch.int32, device=obj.device)
+            obj.t4_scratch_next = torch.empty(obj.nnz_t4, dtype=torch.int32, device=obj.device)
             obj.t4_x_pava = torch.empty(obj.nnz_t4, dtype=dtype, device=obj.device)
         else:
             obj.base_offset_t4 = obj.nnz
@@ -379,6 +409,7 @@ class CSRHypergraph:
             obj.t4_d_temp = None
             obj.t4_keys_in = None
             obj.t4_keys_out = None
+            obj.t4_scratch_next = None
 
         obj._lovasz_buf = torch.empty(R, dtype=torch.float64, device=obj.device)
         return obj
@@ -440,13 +471,21 @@ class CSRHypergraph:
                 slice_ptr(self.weights, self.off2), _ptr(self.c_shift), _ptr(self.delta_csr),
                 self.cut_type, _ptr(y_out), _ptr(u_out), slice_ptr(drs_inv_a, self.off2), stream,
             )
-        if self.n_t3 > 0:
-            fn = self.lib.lib.launch_proj_tier3_f64 if is_f64 else self.lib.lib.launch_proj_tier3_f32
+        if self.n_t3a > 0:
+            fn = self.lib.lib.launch_proj_tier3a_f64 if is_f64 else self.lib.lib.launch_proj_tier3a_f32
             fn(
-                self.n_t3, slice_ptr(self.ptr, self.off3, 8), _ptr(self.node_idx),
-                _ptr(y_in), _ptr(x_bar), slice_ptr(a_y, self.off3), slice_ptr(a_x, self.off3),
-                slice_ptr(self.weights, self.off3), _ptr(self.c_shift), _ptr(self.delta_csr),
-                self.cut_type, _ptr(y_out), _ptr(u_out), slice_ptr(drs_inv_a, self.off3), stream,
+                self.n_t3a, slice_ptr(self.ptr, self.off3a, 8), _ptr(self.node_idx),
+                _ptr(y_in), _ptr(x_bar), slice_ptr(a_y, self.off3a), slice_ptr(a_x, self.off3a),
+                slice_ptr(self.weights, self.off3a), _ptr(self.c_shift), _ptr(self.delta_csr),
+                self.cut_type, _ptr(y_out), _ptr(u_out), slice_ptr(drs_inv_a, self.off3a), stream,
+            )
+        if self.n_t3b > 0:
+            fn = self.lib.lib.launch_proj_tier3b_f64 if is_f64 else self.lib.lib.launch_proj_tier3b_f32
+            fn(
+                self.n_t3b, slice_ptr(self.ptr, self.off3b, 8), _ptr(self.node_idx),
+                _ptr(y_in), _ptr(x_bar), slice_ptr(a_y, self.off3b), slice_ptr(a_x, self.off3b),
+                slice_ptr(self.weights, self.off3b), _ptr(self.c_shift), _ptr(self.delta_csr),
+                self.cut_type, _ptr(y_out), _ptr(u_out), slice_ptr(drs_inv_a, self.off3b), stream,
             )
         if self.n_t4 > 0:
             fn = self.lib.lib.launch_proj_tier4_f64 if is_f64 else self.lib.lib.launch_proj_tier4_f32
@@ -460,7 +499,7 @@ class CSRHypergraph:
                 _ptr(self.t4_d_temp), self.t4_temp_bytes,
                 _ptr(self.t4_keys_in), _ptr(self.t4_keys_out),
                 _ptr(self.t4_idxs_in), _ptr(self.t4_idxs_out),
-                _ptr(self.t4_scratch_sum), _ptr(self.t4_scratch_cnt), _ptr(self.t4_x_pava),
+                _ptr(self.t4_scratch_sum), _ptr(self.t4_scratch_cnt), _ptr(self.t4_scratch_next), _ptr(self.t4_x_pava),
                 stream,
             )
         return y_out
@@ -468,8 +507,8 @@ class CSRHypergraph:
     def lovasz_eval_f64(self, x_f64: torch.Tensor) -> float:
         """Exact FP64 Lovasz extension sum_r hat_f_r(x_{S_r})."""
         assert self.dtype == torch.float64, "Use FP64 CSRHypergraph for exact FP64 certificate"
-        self.lib.lib.launch_lovasz_tiers_f64(
-            self.n_t1, self.n_t2, self.n_t3, self.n_t4, self.nnz_t4, self.base_offset_t4,
+        self.lib.lib.launch_lovasz_tiers_v2_f64(
+            self.n_t1, self.n_t2, self.n_t3a, self.n_t3b, self.n_t4, self.nnz_t4, self.base_offset_t4,
             _ptr(self.ptr), _ptr(self.rel_offsets_t4), _ptr(self.node_idx),
             _ptr(x_f64), _ptr(self.weights), _ptr(self.c_shift), _ptr(self.delta_csr),
             self.cut_type, _ptr(self._lovasz_buf),

@@ -59,6 +59,8 @@ def _bind_newton_pava(lib_obj: BasePolyLib) -> None:
     for name in [
         "launch_newton_pava_tier1_f64",
         "launch_newton_pava_tier2_f64",
+        "launch_newton_pava_tier3a_f64",
+        "launch_newton_pava_tier3b_f64",
         "launch_newton_pava_tier3_f64",
     ]:
         fn = getattr(lib_obj.lib, name)
@@ -70,7 +72,7 @@ def _bind_newton_pava(lib_obj: BasePolyLib) -> None:
         ci, ci64, ci64, vp, vp, vp, vp, vp,
         vp, vp, vp, vp, vp, vp, ci,
         vp, vp, vp, csz,
-        vp, vp, vp, vp, vp, vp, vp, vp, vp,
+        vp, vp, vp, vp, vp, vp, vp, vp, vp, vp,
     ]
     fn4.restype = None
     lib_obj._newton_bound = True
@@ -118,12 +120,19 @@ def newton_pava_prox_gpu(
             sptr(alpha_r, hg.off2), _ptr(hg.delta_csr), hg.cut_type,
             _ptr(y_out), sptr(t_out, hg.off2), stream,
         )
-    if hg.n_t3 > 0:
-        hg.lib.lib.launch_newton_pava_tier3_f64(
-            hg.n_t3, sptr(hg.ptr, hg.off3, 8), _ptr(hg.node_idx),
-            _ptr(y_in), _ptr(x_bar), sptr(a_y, hg.off3), sptr(a_x, hg.off3),
-            sptr(alpha_r, hg.off3), _ptr(hg.delta_csr), hg.cut_type,
-            _ptr(y_out), sptr(t_out, hg.off3), stream,
+    if hg.n_t3a > 0:
+        hg.lib.lib.launch_newton_pava_tier3a_f64(
+            hg.n_t3a, sptr(hg.ptr, hg.off3a, 8), _ptr(hg.node_idx),
+            _ptr(y_in), _ptr(x_bar), sptr(a_y, hg.off3a), sptr(a_x, hg.off3a),
+            sptr(alpha_r, hg.off3a), _ptr(hg.delta_csr), hg.cut_type,
+            _ptr(y_out), sptr(t_out, hg.off3a), stream,
+        )
+    if hg.n_t3b > 0:
+        hg.lib.lib.launch_newton_pava_tier3b_f64(
+            hg.n_t3b, sptr(hg.ptr, hg.off3b, 8), _ptr(hg.node_idx),
+            _ptr(y_in), _ptr(x_bar), sptr(a_y, hg.off3b), sptr(a_x, hg.off3b),
+            sptr(alpha_r, hg.off3b), _ptr(hg.delta_csr), hg.cut_type,
+            _ptr(y_out), sptr(t_out, hg.off3b), stream,
         )
     if hg.n_t4 > 0:
         if not hasattr(hg, "t4_scratch_sd"):
@@ -139,7 +148,7 @@ def newton_pava_prox_gpu(
             _ptr(hg.t4_keys_in), _ptr(hg.t4_keys_out),
             _ptr(hg.t4_idxs_in), _ptr(hg.t4_idxs_out),
             _ptr(hg.t4_scratch_sum), _ptr(hg.t4_scratch_sd), _ptr(hg.t4_scratch_cnt),
-            _ptr(hg.t4_x_pava), stream,
+            _ptr(hg.t4_scratch_next), _ptr(hg.t4_x_pava), stream,
         )
     return y_out, t_out
 
@@ -150,8 +159,8 @@ def newton_pava_prox_gpu(
 
 def lovasz_per_edge_unit_f64(hg: CSRHypergraph, x_f64: torch.Tensor) -> torch.Tensor:
     """Per-edge unit-weight Lovasz extension hat_f_r(x_{S_r}) (ignoring hg.weights)."""
-    hg.lib.lib.launch_lovasz_tiers_f64(
-        hg.n_t1, hg.n_t2, hg.n_t3, hg.n_t4, hg.nnz_t4, hg.base_offset_t4,
+    hg.lib.lib.launch_lovasz_tiers_v2_f64(
+        hg.n_t1, hg.n_t2, hg.n_t3a, hg.n_t3b, hg.n_t4, hg.nnz_t4, hg.base_offset_t4,
         _ptr(hg.ptr), _ptr(hg.rel_offsets_t4), _ptr(hg.node_idx),
         _ptr(x_f64), ctypes.c_void_p(0), ctypes.c_void_p(0), _ptr(hg.delta_csr),
         hg.cut_type, _ptr(hg._lovasz_buf),
@@ -269,6 +278,7 @@ def solve_pdhg_unified(
     eta: float = 0.99,
     max_iters: int = 4000,
     tol_gap: float = 1e-8,
+    tol_rel_gap: Optional[float] = None,
     check_every: int = 25,
     time_limit_s: float = 15.0,
 ) -> Dict:
@@ -367,12 +377,11 @@ def solve_pdhg_unified(
             inner_t += 1
             wt_anch = 1.0 / (inner_t + 1.0)
             wt_ref = 1.0 - wt_anch
-            if reflection_rho == 1.0:
-                x = wt_anch * x_anchor + wt_ref * x_next
-                y = wt_anch * y_anchor + wt_ref * y_next
-            else:
-                x = wt_anch * x_anchor + wt_ref * ((1.0 - reflection_rho) * x + reflection_rho * x_next)
-                y = wt_anch * y_anchor + wt_ref * ((1.0 - reflection_rho) * y + reflection_rho * y_next)
+            c_v = 0.0 if reflection_rho == 1.0 else wt_ref * (1.0 - reflection_rho)
+            c_vn = wt_ref * reflection_rho
+            stream = hg._stream()
+            hg.lib.lib.launch_halpern_update_f64(N, _ptr(x), _ptr(x_next), _ptr(x_anchor), c_v, c_vn, wt_anch, stream)
+            hg.lib.lib.launch_halpern_update_f64(nnz, _ptr(y), _ptr(y_next), _ptr(y_anchor), c_v, c_vn, wt_anch, stream)
         else:
             x, x_next = x_next, x
             y, y_next = y_next, y
@@ -397,7 +406,7 @@ def solve_pdhg_unified(
             elapsed = time.perf_counter() - t_start
             history.append({"iter": it, "time_s": elapsed, "gap": cur_gap, "rel_gap": cur_rel, "sigma0": sigma0})
 
-            if cur_gap <= tol_gap:
+            if cur_gap <= tol_gap or (tol_rel_gap is not None and cur_rel <= tol_rel_gap):
                 converged = True
                 break
             if elapsed >= time_limit_s:
@@ -464,6 +473,7 @@ def solve_overrelaxed_admm(
     adaptive_rho: bool = True,
     max_iters: int = 4000,
     tol_gap: float = 1e-8,
+    tol_rel_gap: Optional[float] = None,
     check_every: int = 25,
     time_limit_s: float = 15.0,
 ) -> Dict:
@@ -549,7 +559,7 @@ def solve_overrelaxed_admm(
             elapsed = time.perf_counter() - t_start
             history.append({"iter": it, "time_s": elapsed, "gap": cur_gap, "rel_gap": cur_rel, "rho": rho})
 
-            if cur_gap <= tol_gap:
+            if cur_gap <= tol_gap or (tol_rel_gap is not None and cur_rel <= tol_rel_gap):
                 converged = True
                 break
             if elapsed >= time_limit_s:
@@ -601,6 +611,7 @@ def solve_dual_fista_unified(
     restart: bool = True,
     max_iters: int = 4000,
     tol_gap: float = 1e-8,
+    tol_rel_gap: Optional[float] = None,
     check_every: int = 25,
     time_limit_s: float = 15.0,
 ) -> Dict:
@@ -709,7 +720,7 @@ def solve_dual_fista_unified(
             torch.cuda.synchronize(device)
             elapsed = time.perf_counter() - t_start
             history.append({"iter": it, "time_s": elapsed, "gap": cur_gap, "rel_gap": cur_rel, "L": L})
-            if cur_gap <= tol_gap:
+            if cur_gap <= tol_gap or (tol_rel_gap is not None and cur_rel <= tol_rel_gap):
                 converged = True
                 break
             if elapsed >= time_limit_s:
@@ -742,6 +753,7 @@ def solve_dual_bb_spg(
     M_gll: int = 10,
     max_iters: int = 4000,
     tol_gap: float = 1e-8,
+    tol_rel_gap: Optional[float] = None,
     check_every: int = 25,
     time_limit_s: float = 15.0,
 ) -> Dict:
@@ -889,7 +901,7 @@ def solve_dual_bb_spg(
             torch.cuda.synchronize(device)
             elapsed = time.perf_counter() - t_start
             history.append({"iter": it, "time_s": elapsed, "gap": cur_gap, "rel_gap": cur_rel, "alpha_bb": alpha_bb})
-            if cur_gap <= tol_gap:
+            if cur_gap <= tol_gap or (tol_rel_gap is not None and cur_rel <= tol_rel_gap):
                 converged = True
                 break
             if elapsed >= time_limit_s:
@@ -1134,7 +1146,9 @@ def vbk_maxflow_stats_and_solve(
 
     # Build exact VBK integer-scaled capacity network and solve via scipy.sparse.csgraph.maximum_flow
     t0 = time.perf_counter()
-    SCALE = 10_000  # integer scaling for exact Dinic
+    # scipy.sparse.csgraph.maximum_flow uses int32 capacities internally (max 2.14e9);
+    # SCALE=10^8 gives ~1e-9 relative parity without int32 overflow.
+    SCALE = 10**8
     src = N + n_aux_nodes
     snk = src + 1
     n_tot = snk + 1
