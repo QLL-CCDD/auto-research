@@ -1,7 +1,7 @@
 {
   "idea_id": "AR102-07",
   "title": "QREP-GPU: Matrix-Free GPU Semidefinite and Quantum Relative Entropy Optimization via Eigenbasis Frechet Preconditioning",
-  "stage": "Stage-0a Complete (Gate-1 Ready)",
+  "stage": "Stage-0a Gate-1 Rework Complete (Honest Decision Gate: STOP_FALSIFIED vs Narrow QKD-GPU Pivot)",
   "updated_date": "2026-12-26",
   "kl_reduction_mode": "not_applicable_convex_ipm",
   "deterministic_seed_invariance_verified": true,
@@ -18,170 +18,162 @@
   "frozen_historical_jsons": [
     "experiments/remote_20261226_AR102_07_qrep_gpu/results/part0_qrep_checks.json",
     "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step1_killgate.json",
-    "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step1b_bugfix_final_gate.json"
+    "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step1b_bugfix_final_gate.json",
+    "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step2_full.json"
   ],
+  "rework_json": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_gate1_rework.json",
   "cold_water_four_questions": {
-    "q1_delta_net": "Across 3 disjoint probe seeds [1001, 1002, 1003] on A100-SXM4-80GB strict FP64 (allow_tf32=False), QREP-GPU certifies <=1e-8 primal-dual KKT with 100% weak duality on 21/21 (100%) primary irreducible runs: Suite 1 Multi-Basis QKD d=64 (14.99s mean, 2.39x faster than CPU QICS optimal 35.95s, err 5.4e-8..1.2e-7) & d=128 (23.16s mean vs QICS 3/3 timeout near_optimal at 49.36s, 2.13x faster); Suite 2 REE over PPT cone d=64 (9.72s mean, 11.49x faster than CPU QICS optimal 137.21s on seed 1001, err 4.5e-8), d=128 (17.13s mean, QICS O(d^6) wall), & d=256 (29.49s mean, kkt=7.68e-9, QICS 137GB OOM wall); Suite 3 Right-MLE Spectral-Box d=64 (15.73s mean, 1.79x faster than Stieltjes64, 3,620x tighter KKT than V1d_Fixed) & d=128 (24.20s mean, 1.73x faster than Stieltjes64, 76,867x tighter KKT than V1d_Fixed). Under identical wall caps, Veto-1c (No-Precond) certifies 0/18 (0%) and fair equal-wall Veto-1d certifies 0/21 (0%).",
-    "q2_moat_vs_concession": "Primary moat is strictly irreducible right-argument / coupled-cone QRE programs (REE PPT, multi-basis QKD, Right-MLE spectral-box). Honest scope concessions explicitly retained: fixed-Y linear-equality von Neumann projection is solved in 0.10-0.49s (<9e-9 KKT) by 20-line GPU Dual Smooth L-BFGS (removed from headline claims in Part 0); dense general constraints p>256 hit O(p d^3) dual-Schur assembly wall; non-aligned adversarial low-rank supports (supp(X*) not subset supp(Y*)) fail uniformly across all preconditioners.",
-    "q3_where_it_fails": "(1) Suite 4 General Coupled (X,Y) Non-Commuting QREP hits the 45s cap before 1e-8 (d=64 median kkt=4.91e-7, 1,576x tighter than V1d but 0.97x vs CPU QICS 44.39s optimal; d=128 median kkt=1.56e-5, 42.8x tighter than V1d while QICS hits 8.6GB wall); (2) Unblocked Triton DK kernel at d=1024 (57.0/74.9ms) trails cuBLAS DMMA Stieltjes (22.4/44.8ms), so Direct DK's advantage at large d is machine precision (3.3e-16) and Schur-complement SPD preservation at u<=1e-8 (part0_qrep_checks.json: +8.072 vs -1348), while at d=64-128 Direct DK delivers 1.22x-1.79x end-to-end solver speedup over Stieltjes64; (3) On QKD with exact full-rank Dikin ellipsoid (prox<=0.85) and y[0]=-d*mu, No-DualConeGuard stays dual-feasible naturally (100%), proving Step 1 dual escape was primarily caused by rank_cap=24 proximity truncation.",
-    "q4_independent_sample_size": "Stage-0a Step 2 covers 3 independent probe seeds [1001, 1002, 1003] disjoint from holdout_seeds [101, 202, 303] across 9 suite-dimension cells (27 QREP-GPU runs + 19 No-Precond + 27 fair equal-wall Veto-1d + 12 Stieltjes64 + 6 No-DualConeGuard + 8 CPU QICS runs + 3 u=1e-8 SPD checks; 0.9292 GPUh on A100-SXM4-80GB)."
+    "q1_delta_net": "Gate-1 rework (stage0a_gate1_rework.json, A100-SXM4-80GB strict FP64/complex128, allow_tf32=False; 5170.2s total wall = 0.9990 GPUh GPU compute + 0.4371h CPU QICS oracles) reveals a sharp scientific split. VERIFIED IRONCLAD MOAT on Suite 1 (QKD): 10/10 certified <=1e-8 KKT with 100% weak duality across authentic multi-mode BB84 (d=16: 15.8x, d=32: 17.9x, d=64 p=80: 19.32s vs CPU QICS 639.26s = 33.1x faster, err=2.02e-7) and truly diverse multi-basis QKD (d=64: 13.83s vs QICS 81.96s = 5.93x; d=128: 29.49s vs QICS unknown; d=256: 30.09s & 0.160 GB HBM vs QICS 137GB OOM), with L_S-only collapsing 0/6 (kkt=1.00) and uncapped equal-wall Veto-1d stalling 0/7 (kkt 1.45e-3..1.78e-2). HOWEVER, Suite 1 QKD uses only 1st-order log_dd1_matrix + Theorem 2 pinching cross-term preconditioning (NOT Theorem 1 2nd-order DK), while all 3 suites that rely on Theorem 1 2nd-order DK are FALSIFIED under non-degenerate & uncapped conditions.",
+    "q2_moat_vs_concession": "Verified Moat: Irreducible pinched QKD (Suite 1, d=16..256). Falsified / Conceded Zones: (1) Fixed-Y von Neumann projection (conceded to 20-line GPU Dual-LBFGS 0.10-0.49s in Part 0); (2) Non-isotropic diverse REE PPT (0/13 reach 1e-8 in 45-120s — proving Step 2's 9/9 REE pass was an isotropic 2-eigenvalue degeneracy artifact); (3) Real public MNIST Right-MLE scalar spectral-box (once Veto-1d hardcoded ALM caps are removed, FISTA-ALM reaches 1.06e-8..2.96e-8 on 7/7 runs, beating QREP-GPU on 4/7 runs including all 3 d=256 seeds because the box removes the 1/lambda_min singularity); (4) General coupled (X,Y) QREP (Suite 4, 0/6 reach 1e-8 in 45s).",
+    "q3_where_it_fails": "(1) Non-isotropic REE (fp64 d=64,128,256,512 & complex128 d=64,128): scalar ppt_mean_d cannot precondition the anisotropic non-commuting PPT barrier Hessian, causing Krylov to blow up to 5,400-7,300 iters (kkt 2.36e-3..7.38e-1; still 10x-180x tighter than L_S-only and 10x-500x tighter than upgraded Veto-1d, and QICS d=128 hits HARD_TIMEOUT_KILLED at 165.7s / 1.69GB RSS); (2) Real MNIST Right-MLE Box: QREP-GPU exits early at 11.8-29.2s (kkt 7.5e-3..8.5e-2) on 4/7 runs (d=128 s1001 & all 3 d=256 seeds) when box bounds become tightly active, while converging on 2/3 d=128 (15.3-16.1s) and d=512 (72.71s, kkt=1.39e-9, 0.739 GB HBM) vs uncapped Veto-1d reaching 1.06e-8..2.96e-8 on 7/7 runs; (3) Triton DK d=1024 trails cuBLAS DMMA Stieltjes (0.39x-0.60x); (4) No-DualConeGuard on QKD stays 6/6 feasible naturally under full-rank Dikin ellipsoid (zero-overhead safety belt).",
+    "q4_independent_sample_size": "Gate-1 rework evaluates 3 disjoint probe seeds [1001, 1002, 1003] (holdout_seeds [101, 202, 303] untouched): 5 external QICS 1.1.3 oracles (Right-MLE d=16,32 & BB84 d=16,32,64), 13 non-isotropic REE runs (10 fp64 d=64..512 + 3 native complex128 d=64,128 + QICS d=128 subprocess probe), 7 diverse QKD runs (d=64,128,256), 7 real MNIST Right-MLE runs (d=128,256,512), and 15 paired M_inv+L_S vs L_S-only causal ablations, all with Peak HBM VRAM and dual-metric (primal_rel_err + KKT) telemetry."
   },
   "headlines": [
     {
-      "name": "primary_3suite_d64_d128_1e8_cert_rate_vs_no_precond",
-      "benchmark": "Irreducible_QKD_REE_RightMLE_d64_d128_3Seed",
-      "n": 18,
-      "unique_init_states": 18,
+      "name": "oracle_right_mle_d16_d32_max_rel_err_vs_qics",
+      "benchmark": "Real_MNIST_RightMLE_Box_Oracle_d16_d32_vs_QICS113",
+      "n": 2,
+      "unique_init_states": 2,
+      "method_sr": 0.0,
+      "unit": "scalar",
+      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_gate1_rework.json",
+      "json_keys": {
+        "method": "summary.oracle_right_mle_max_rel_err"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "oracle_bb84_d16_d32_d64_max_rel_err_vs_qics",
+      "benchmark": "Authentic_BB84_QKD_d16_d32_d64_vs_QICS113",
+      "n": 3,
+      "unique_init_states": 3,
+      "method_sr": 0.0,
+      "unit": "scalar",
+      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_gate1_rework.json",
+      "json_keys": {
+        "method": "summary.oracle_bb84_max_rel_err"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "diverse_qkd_d64_1e8_cert_rate_vs_ls_only",
+      "benchmark": "Diverse_QKD_d64_p16_3Seed_CausalIsolation",
+      "n": 3,
+      "unique_init_states": 3,
       "baseline_sr": 0.0,
       "method_sr": 100.0,
       "unit": "pct",
-      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step2_full.json",
+      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_gate1_rework.json",
       "json_keys": {
-        "baseline": "summary.primary_3suite_d64_d128_overall.v1c_no_precond_conv_pct",
-        "method": "summary.primary_3suite_d64_d128_overall.qrep_conv_pct"
+        "baseline": "summary.Diverse_QKD_d64.ls_only_conv_pct",
+        "method": "summary.Diverse_QKD_d64.qrep_conv_pct"
       },
       "json_units": {
         "baseline": "pct",
         "method": "pct"
       },
       "explosive_gain_cleared": true,
-      "explosive_gain_checklist_note": "Verified on strict FP64 A100-80GB (allow_tf32=False) with identical 45s equal wall-clock cap, identical outer Mehrotra IPM, and identical 1e-8 KKT criterion: Veto1c_NoPrecond hits 0/18 (stalling at kkt 0.03-1.01 due to O(mu^-1) unpreconditioned Krylov ill-conditioning) while eigenbasis Schur preconditioned QREP-GPU certifies 18/18 (100% weak_duality_ok, 1e-8 oracle parity verified against official CPU QICS 1.1.3 on QKD d=64 [5.4e-8..1.2e-7] and REE d=64 [4.5e-8])."
+      "explosive_gain_checklist_note": "Strict causal isolation on A100-80GB FP64 (allow_tf32=False, equal 45s cap, 3 diverse QBERs 0.02/0.07/0.14, p_obj spread 0.613): keeping exact dual Schur L_S while removing only Theorem 2 eigenbasis preconditioner M_inv collapses to 0/3 (kkt=1.00), while M_inv+L_S certifies 3/3 <=1e-8 (mean 13.83s vs CPU QICS optimal 81.96s = 5.93x faster, err 1.47e-7..3.68e-7)."
     },
     {
-      "name": "primary_3suite_d64_d128_1e8_cert_rate_vs_veto1d_fair",
-      "benchmark": "Irreducible_QKD_REE_RightMLE_d64_d128_3Seed",
-      "n": 18,
-      "unique_init_states": 18,
+      "name": "diverse_qkd_d128_1e8_cert_rate_vs_ls_only",
+      "benchmark": "Diverse_QKD_d128_p32_3Seed_CausalIsolation",
+      "n": 3,
+      "unique_init_states": 3,
       "baseline_sr": 0.0,
       "method_sr": 100.0,
       "unit": "pct",
-      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step2_full.json",
+      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_gate1_rework.json",
       "json_keys": {
-        "baseline": "summary.primary_3suite_d64_d128_overall.v1d_fair_conv_pct",
-        "method": "summary.primary_3suite_d64_d128_overall.qrep_conv_pct"
+        "baseline": "summary.Diverse_QKD_d128.ls_only_conv_pct",
+        "method": "summary.Diverse_QKD_d128.qrep_conv_pct"
       },
       "json_units": {
         "baseline": "pct",
         "method": "pct"
       },
       "explosive_gain_cleared": true,
-      "explosive_gain_checklist_note": "Verified under identical 45s equal wall-clock cap on the same A100-80GB FP64 GPU: first-order Veto-1d steelmen (Winick Armijo Mirror-ALM, FISTA-DykstraPPT, and fixed FISTA-ALM-Box) achieve accurate primal objectives (e.g. REE 10-digit primal match, RightMLE 1.5e-5..4.7e-4 KKT) confirming healthy non-buggy baselines, yet cannot certify 1e-8 primal-dual KKT (0/18) near rank-deficient boundaries where QREP-GPU certifies 18/18."
+      "explosive_gain_checklist_note": "Strict causal isolation on diverse QKD d=128 (3 QBERs, p_obj spread 0.613, equal 45s cap): L_S-only collapses 0/3 (kkt=1.00), uncapped Veto-1d stalls 0/3 (kkt 2.04e-3..1.78e-2), CPU QICS returns unknown under 45s cap, while M_inv+L_S certifies 3/3 <=1e-8 (mean 29.49s, Peak HBM 0.046 GB)."
     },
     {
-      "name": "ree_d64_speedup_vs_cpu_qics_optimal",
-      "benchmark": "Irreducible_REE_PPT_8x8_d64_3Seed",
-      "n": 3,
-      "unique_init_states": 3,
-      "method_sr": 11.48838,
+      "name": "diverse_qkd_d256_wall_s",
+      "benchmark": "Diverse_QKD_d256_p32_Scaling_QICS_OOM",
+      "n": 1,
+      "unique_init_states": 1,
+      "method_sr": 30.0881,
       "unit": "scalar",
-      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step2_full.json",
+      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_gate1_rework.json",
       "json_keys": {
-        "method": "summary.REE_d64.speedup_vs_qics_mean"
+        "method": "summary.Diverse_QKD_d256.qrep_wall_mean_s"
       },
       "json_units": {
         "method": "scalar"
       }
     },
     {
-      "name": "ree_d256_1e8_cert_rate_pct",
-      "benchmark": "Irreducible_REE_PPT_16x16_d256_3Seed_QICS_OOM",
-      "n": 3,
-      "unique_init_states": 3,
-      "method_sr": 100.0,
+      "name": "causal_isolation_all15_paired_full_vs_ls_only",
+      "benchmark": "All_15_Paired_Causal_Ablations_M_inv_vs_LS_only",
+      "n": 15,
+      "unique_init_states": 15,
+      "baseline_sr": 0.0,
+      "method_sr": 53.33333,
       "unit": "pct",
-      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step2_full.json",
+      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_gate1_rework.json",
       "json_keys": {
-        "method": "summary.REE_d256.qrep_conv_pct"
+        "baseline": "summary.causal_isolation_M_inv_over_LS_only.LS_only_no_M_inv_conv_pct",
+        "method": "summary.causal_isolation_M_inv_over_LS_only.full_M_inv_plus_LS_conv_pct"
       },
       "json_units": {
+        "baseline": "pct",
         "method": "pct"
-      }
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Honest pooled causal isolation across all 15 paired runs (6 QKD + 5 non-isotropic REE + 4 real MNIST Right-MLE): L_S-only achieves 0/15 (median kkt=1.00) while Full M_inv+L_S achieves 8/15 (53.3%, median kkt=9.70e-9: 6/6 QKD + 2/4 MNIST Right-MLE, honestly 0/5 on non-isotropic REE)."
     },
     {
-      "name": "ree_d256_mean_wall_s",
-      "benchmark": "Irreducible_REE_PPT_16x16_d256_3Seed_QICS_OOM",
+      "name": "honest_falsification_noniso_ree_d64_median_kkt",
+      "benchmark": "NonIsotropic_REE_fp64_d64_3Seed_Falsification",
       "n": 3,
       "unique_init_states": 3,
-      "method_sr": 29.48822,
+      "method_sr": 0.00392,
       "unit": "scalar",
-      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step2_full.json",
+      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_gate1_rework.json",
       "json_keys": {
-        "method": "summary.REE_d256.qrep_wall_mean_s"
+        "method": "summary.NonIso_REE_fp64_d64.qrep_kkt_median"
       },
       "json_units": {
         "method": "scalar"
       }
     },
     {
-      "name": "qkd_d64_speedup_vs_cpu_qics_optimal",
-      "benchmark": "NonDegenerate_MUB_QKD_d64_p16_3Seed",
+      "name": "honest_falsification_mnist_right_mle_d256_median_kkt",
+      "benchmark": "Real_MNIST_RightMLE_Box_d256_3Seed_Falsification",
       "n": 3,
       "unique_init_states": 3,
-      "method_sr": 2.39455,
+      "method_sr": 0.01192,
       "unit": "scalar",
-      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step2_full.json",
+      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_gate1_rework.json",
       "json_keys": {
-        "method": "summary.QKD_d64.speedup_vs_qics_mean"
+        "method": "summary.Real_MNIST_RightMLE_d256.qrep_kkt_median"
       },
       "json_units": {
         "method": "scalar"
       }
     },
     {
-      "name": "qkd_d128_speedup_vs_cpu_qics_capped",
-      "benchmark": "NonDegenerate_MUB_QKD_d128_p32_3Seed",
-      "n": 3,
-      "unique_init_states": 3,
-      "method_sr": 2.13332,
+      "name": "real_mnist_right_mle_d512_wall_s",
+      "benchmark": "Real_MNIST_RightMLE_Box_d512_Scaling",
+      "n": 1,
+      "unique_init_states": 1,
+      "method_sr": 72.71156,
       "unit": "scalar",
-      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step2_full.json",
+      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_gate1_rework.json",
       "json_keys": {
-        "method": "summary.QKD_d128.speedup_vs_qics_mean"
-      },
-      "json_units": {
-        "method": "scalar"
-      }
-    },
-    {
-      "name": "right_mle_d128_dk_vs_stieltjes64_speedup",
-      "benchmark": "Irreducible_RightMLE_Box_d128_p32_3Seed",
-      "n": 3,
-      "unique_init_states": 3,
-      "method_sr": 1.72835,
-      "unit": "scalar",
-      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step2_full.json",
-      "json_keys": {
-        "method": "summary.RightMLE_d128.dk_vs_stieltjes64_speedup_mean"
-      },
-      "json_units": {
-        "method": "scalar"
-      }
-    },
-    {
-      "name": "right_mle_d128_kkt_tightness_vs_veto1d_median",
-      "benchmark": "Irreducible_RightMLE_Box_d128_p32_3Seed",
-      "n": 3,
-      "unique_init_states": 3,
-      "method_sr": 76866.76749,
-      "unit": "scalar",
-      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step2_full.json",
-      "json_keys": {
-        "method": "summary.RightMLE_d128.kkt_tightness_ratio_vs_v1d_median"
-      },
-      "json_units": {
-        "method": "scalar"
-      }
-    },
-    {
-      "name": "coupled_qrep_d64_honest_boundary_median_kkt",
-      "benchmark": "Coupled_XY_QREP_d64_p20_3Seed_HonestBoundary",
-      "n": 3,
-      "unique_init_states": 3,
-      "method_sr": 0.00000049,
-      "unit": "scalar",
-      "json_path": "experiments/remote_20261226_AR102_07_qrep_gpu/results/stage0a_step2_full.json",
-      "json_keys": {
-        "method": "summary.CoupledQREP_d64_boundary.qrep_kkt_median"
+        "method": "summary.Real_MNIST_RightMLE_d512.qrep_wall_mean_s"
       },
       "json_units": {
         "method": "scalar"
