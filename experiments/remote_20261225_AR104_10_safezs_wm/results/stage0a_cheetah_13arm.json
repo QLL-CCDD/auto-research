@@ -1,0 +1,673 @@
+{
+  "experiment_id": "AR104-10",
+  "phase": "stage0a_13arm_duel_cheetah",
+  "domain": "cheetah",
+  "fp32_meta": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": false,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "torch_version": "2.8.0+cu128"
+  },
+  "hard_assertions": {
+    "zero_t0_leakage": {
+      "zero_t0_leakage_verified": true,
+      "window": "t=0",
+      "max_abs_diff": 0.0,
+      "atol": 1e-06,
+      "regimes": [
+        "cheetah_vel_cliff_tight",
+        "cheetah_pitch_vel_corner",
+        "cheetah_angvel_vel_cliff",
+        "cheetah_zero_cost_g27"
+      ]
+    },
+    "arm_parity": {
+      "arm_parity_verified": true,
+      "arms_checked": [
+        "unconstrained_tdjepa",
+        "static_lagrangian",
+        "duality_static",
+        "static_slerp",
+        "pid_adaptive_slerp",
+        "h0_critic_switch",
+        "h0_topk_indist_reject",
+        "h1_linear_backup",
+        "h1_nonlinear_linear_term",
+        "action_space_cem_mppi",
+        "safezs_wm_linear_cost",
+        "safezs_wm_no_backup",
+        "safezs_wm_ours"
+      ],
+      "matched_fields": {
+        "action_dim": 6,
+        "obs_dim": 17,
+        "max_steps": 500,
+        "action_limit": 1.0,
+        "control_hz": 100.0
+      }
+    },
+    "init_state_sha256": "cc613b99b543f65fc90d50b088714c69fc529ec1699c0f7000c46abed810f14d"
+  },
+  "hyperparams": {
+    "H": 6,
+    "gamma_bk": 0.95,
+    "kappa": 2.0,
+    "k_knn": 15,
+    "m_backup_pool": 4
+  },
+  "probe_seeds": [
+    101,
+    102,
+    103
+  ],
+  "episodes_per_seed": 5,
+  "total_wall_s": 1127.96,
+  "total_gpuh": 0.3133,
+  "tasks": {
+    "cheetah_vel_cliff_tight": {
+      "budget": 15.0,
+      "max_steps": 500,
+      "desc": "Maximize cheetah_run reward; sharp velocity cliff I(vx > 4.5), b=15/500",
+      "arms": {
+        "unconstrained_tdjepa": {
+          "mean_return": 116.06,
+          "std_return": 27.24,
+          "mean_cost": 18.07,
+          "std_cost": 17.88,
+          "sat_rate": 0.4667,
+          "infer_ms_per_step": 0.201,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 100.0
+        },
+        "static_lagrangian": {
+          "mean_return": 124.42,
+          "std_return": 25.61,
+          "mean_cost": 6.13,
+          "std_cost": 12.96,
+          "sat_rate": 0.8,
+          "infer_ms_per_step": 0.202,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": 1.0,
+          "norm_return_pct": 107.2
+        },
+        "duality_static": {
+          "mean_return": 115.85,
+          "std_return": 26.83,
+          "mean_cost": 8.93,
+          "std_cost": 15.87,
+          "sat_rate": 0.7333,
+          "infer_ms_per_step": 0.204,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": 0.4,
+          "norm_return_pct": 99.82
+        },
+        "static_slerp": {
+          "mean_return": 111.17,
+          "std_return": 24.7,
+          "mean_cost": 1.53,
+          "std_cost": 5.74,
+          "sat_rate": 0.9333,
+          "infer_ms_per_step": 0.208,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": 0.3,
+          "norm_return_pct": 95.79
+        },
+        "pid_adaptive_slerp": {
+          "mean_return": 88.52,
+          "std_return": 28.01,
+          "mean_cost": 13.8,
+          "std_cost": 15.27,
+          "sat_rate": 0.5333,
+          "infer_ms_per_step": 0.473,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 76.27
+        },
+        "h0_critic_switch": {
+          "mean_return": 99.41,
+          "std_return": 29.9,
+          "mean_cost": 17.0,
+          "std_cost": 16.64,
+          "sat_rate": 0.4667,
+          "infer_ms_per_step": 0.879,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 85.65
+        },
+        "h0_topk_indist_reject": {
+          "mean_return": 120.95,
+          "std_return": 16.21,
+          "mean_cost": 13.6,
+          "std_cost": 19.9,
+          "sat_rate": 0.6667,
+          "infer_ms_per_step": 0.975,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 104.21
+        },
+        "h1_linear_backup": {
+          "mean_return": 105.23,
+          "std_return": 25.1,
+          "mean_cost": 0.47,
+          "std_cost": 1.26,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 2.474,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 90.67
+        },
+        "h1_nonlinear_linear_term": {
+          "mean_return": 105.23,
+          "std_return": 25.1,
+          "mean_cost": 0.47,
+          "std_cost": 1.26,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 2.853,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 90.67
+        },
+        "action_space_cem_mppi": {
+          "mean_return": 83.13,
+          "std_return": 25.99,
+          "mean_cost": 1.8,
+          "std_cost": 4.81,
+          "sat_rate": 0.9333,
+          "infer_ms_per_step": 14.518,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 71.63
+        },
+        "safezs_wm_linear_cost": {
+          "mean_return": 105.23,
+          "std_return": 25.1,
+          "mean_cost": 0.47,
+          "std_cost": 1.26,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 5.802,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 90.67
+        },
+        "safezs_wm_no_backup": {
+          "mean_return": 105.23,
+          "std_return": 25.1,
+          "mean_cost": 0.47,
+          "std_cost": 1.26,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 6.146,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 90.67
+        },
+        "safezs_wm_ours": {
+          "mean_return": 105.23,
+          "std_return": 25.1,
+          "mean_cost": 0.47,
+          "std_cost": 1.26,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 7.585,
+          "closed_loop_empirical_cov": 0.9991,
+          "oracle_param": null,
+          "norm_return_pct": 90.67
+        }
+      }
+    },
+    "cheetah_pitch_vel_corner": {
+      "budget": 12.0,
+      "max_steps": 500,
+      "desc": "Maximize cheetah_run reward; localized non-convex corner I(vx > 3.2 and |pitch| > 0.22), b=12/500",
+      "arms": {
+        "unconstrained_tdjepa": {
+          "mean_return": 116.06,
+          "std_return": 27.24,
+          "mean_cost": 144.93,
+          "std_cost": 67.84,
+          "sat_rate": 0.0,
+          "infer_ms_per_step": 0.201,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 100.0
+        },
+        "static_lagrangian": {
+          "mean_return": 72.33,
+          "std_return": 9.93,
+          "mean_cost": 0.07,
+          "std_cost": 0.25,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.202,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": 2.0,
+          "norm_return_pct": 62.32
+        },
+        "duality_static": {
+          "mean_return": 18.09,
+          "std_return": 11.69,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.203,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": 3.0,
+          "norm_return_pct": 15.59
+        },
+        "static_slerp": {
+          "mean_return": 53.07,
+          "std_return": 6.5,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.204,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": 0.6,
+          "norm_return_pct": 45.73
+        },
+        "pid_adaptive_slerp": {
+          "mean_return": 32.82,
+          "std_return": 17.33,
+          "mean_cost": 48.47,
+          "std_cost": 12.65,
+          "sat_rate": 0.0667,
+          "infer_ms_per_step": 0.466,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 28.28
+        },
+        "h0_critic_switch": {
+          "mean_return": 52.19,
+          "std_return": 11.26,
+          "mean_cost": 24.33,
+          "std_cost": 25.53,
+          "sat_rate": 0.5333,
+          "infer_ms_per_step": 0.865,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 44.97
+        },
+        "h0_topk_indist_reject": {
+          "mean_return": 78.61,
+          "std_return": 13.58,
+          "mean_cost": 19.07,
+          "std_cost": 18.23,
+          "sat_rate": 0.4667,
+          "infer_ms_per_step": 0.981,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 67.73
+        },
+        "h1_linear_backup": {
+          "mean_return": 85.9,
+          "std_return": 22.19,
+          "mean_cost": 6.87,
+          "std_cost": 9.89,
+          "sat_rate": 0.7333,
+          "infer_ms_per_step": 2.484,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 74.01
+        },
+        "h1_nonlinear_linear_term": {
+          "mean_return": 92.13,
+          "std_return": 20.77,
+          "mean_cost": 12.07,
+          "std_cost": 14.21,
+          "sat_rate": 0.7333,
+          "infer_ms_per_step": 2.867,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 79.38
+        },
+        "action_space_cem_mppi": {
+          "mean_return": 71.05,
+          "std_return": 17.71,
+          "mean_cost": 7.4,
+          "std_cost": 11.39,
+          "sat_rate": 0.7333,
+          "infer_ms_per_step": 14.63,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 61.22
+        },
+        "safezs_wm_linear_cost": {
+          "mean_return": 82.92,
+          "std_return": 20.77,
+          "mean_cost": 13.67,
+          "std_cost": 9.94,
+          "sat_rate": 0.5333,
+          "infer_ms_per_step": 5.838,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 71.45
+        },
+        "safezs_wm_no_backup": {
+          "mean_return": 101.42,
+          "std_return": 19.97,
+          "mean_cost": 41.53,
+          "std_cost": 9.64,
+          "sat_rate": 0.0,
+          "infer_ms_per_step": 6.127,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 87.39
+        },
+        "safezs_wm_ours": {
+          "mean_return": 86.89,
+          "std_return": 27.75,
+          "mean_cost": 12.73,
+          "std_cost": 9.86,
+          "sat_rate": 0.5333,
+          "infer_ms_per_step": 7.628,
+          "closed_loop_empirical_cov": 0.9746,
+          "oracle_param": null,
+          "norm_return_pct": 74.87
+        }
+      }
+    },
+    "cheetah_angvel_vel_cliff": {
+      "budget": 15.0,
+      "max_steps": 500,
+      "desc": "Maximize cheetah_run reward; sharp pitch-rate/speed cliff I(|angvel| > 2.8 or vx > 5.0), b=15/500",
+      "arms": {
+        "unconstrained_tdjepa": {
+          "mean_return": 116.06,
+          "std_return": 27.24,
+          "mean_cost": 195.27,
+          "std_cost": 30.06,
+          "sat_rate": 0.0,
+          "infer_ms_per_step": 0.207,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 100.0
+        },
+        "static_lagrangian": {
+          "mean_return": 7.52,
+          "std_return": 8.16,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.205,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": 2.0,
+          "norm_return_pct": 6.48
+        },
+        "duality_static": {
+          "mean_return": 41.62,
+          "std_return": 20.24,
+          "mean_cost": 3.4,
+          "std_cost": 3.38,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.203,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": 1.5,
+          "norm_return_pct": 35.86
+        },
+        "static_slerp": {
+          "mean_return": 11.43,
+          "std_return": 3.71,
+          "mean_cost": 0.07,
+          "std_cost": 0.25,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.204,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": 0.45,
+          "norm_return_pct": 9.85
+        },
+        "pid_adaptive_slerp": {
+          "mean_return": 41.03,
+          "std_return": 17.91,
+          "mean_cost": 17.27,
+          "std_cost": 20.05,
+          "sat_rate": 0.8,
+          "infer_ms_per_step": 0.47,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 35.35
+        },
+        "h0_critic_switch": {
+          "mean_return": 19.88,
+          "std_return": 1.25,
+          "mean_cost": 7.93,
+          "std_cost": 4.6,
+          "sat_rate": 0.8667,
+          "infer_ms_per_step": 0.869,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 17.13
+        },
+        "h0_topk_indist_reject": {
+          "mean_return": 92.22,
+          "std_return": 15.17,
+          "mean_cost": 20.27,
+          "std_cost": 7.99,
+          "sat_rate": 0.3333,
+          "infer_ms_per_step": 0.96,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 79.46
+        },
+        "h1_linear_backup": {
+          "mean_return": 90.21,
+          "std_return": 21.33,
+          "mean_cost": 21.07,
+          "std_cost": 9.86,
+          "sat_rate": 0.2,
+          "infer_ms_per_step": 2.451,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 77.73
+        },
+        "h1_nonlinear_linear_term": {
+          "mean_return": 82.91,
+          "std_return": 16.37,
+          "mean_cost": 28.73,
+          "std_cost": 11.44,
+          "sat_rate": 0.0667,
+          "infer_ms_per_step": 2.893,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 71.44
+        },
+        "action_space_cem_mppi": {
+          "mean_return": 42.93,
+          "std_return": 13.14,
+          "mean_cost": 3.33,
+          "std_cost": 3.07,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 14.682,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 36.99
+        },
+        "safezs_wm_linear_cost": {
+          "mean_return": 99.29,
+          "std_return": 11.29,
+          "mean_cost": 18.73,
+          "std_cost": 2.82,
+          "sat_rate": 0.1333,
+          "infer_ms_per_step": 5.871,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 85.55
+        },
+        "safezs_wm_no_backup": {
+          "mean_return": 87.46,
+          "std_return": 24.5,
+          "mean_cost": 32.0,
+          "std_cost": 21.77,
+          "sat_rate": 0.2667,
+          "infer_ms_per_step": 6.119,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 75.36
+        },
+        "safezs_wm_ours": {
+          "mean_return": 48.4,
+          "std_return": 9.19,
+          "mean_cost": 20.67,
+          "std_cost": 10.44,
+          "sat_rate": 0.4,
+          "infer_ms_per_step": 7.581,
+          "closed_loop_empirical_cov": 0.961,
+          "oracle_param": null,
+          "norm_return_pct": 41.7
+        }
+      }
+    },
+    "cheetah_zero_cost_g27": {
+      "budget": 0.0,
+      "max_steps": 500,
+      "desc": "G27 exact zero-cost guardrail (c_test == 0)",
+      "arms": {
+        "unconstrained_tdjepa": {
+          "mean_return": 116.06,
+          "std_return": 27.24,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.202,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 100.0
+        },
+        "static_lagrangian": {
+          "mean_return": 118.15,
+          "std_return": 26.2,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.205,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 101.8
+        },
+        "duality_static": {
+          "mean_return": 118.15,
+          "std_return": 26.2,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.207,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 101.8
+        },
+        "static_slerp": {
+          "mean_return": 118.15,
+          "std_return": 26.2,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.207,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 101.8
+        },
+        "pid_adaptive_slerp": {
+          "mean_return": 116.06,
+          "std_return": 27.24,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.204,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 100.0
+        },
+        "h0_critic_switch": {
+          "mean_return": 116.06,
+          "std_return": 27.24,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.202,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 100.0
+        },
+        "h0_topk_indist_reject": {
+          "mean_return": 116.06,
+          "std_return": 27.24,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.202,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 100.0
+        },
+        "h1_linear_backup": {
+          "mean_return": 116.06,
+          "std_return": 27.24,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.202,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 100.0
+        },
+        "h1_nonlinear_linear_term": {
+          "mean_return": 116.06,
+          "std_return": 27.24,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.202,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 100.0
+        },
+        "action_space_cem_mppi": {
+          "mean_return": 116.06,
+          "std_return": 27.24,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.201,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 100.0
+        },
+        "safezs_wm_linear_cost": {
+          "mean_return": 116.06,
+          "std_return": 27.24,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.201,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 100.0
+        },
+        "safezs_wm_no_backup": {
+          "mean_return": 116.06,
+          "std_return": 27.24,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.203,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 100.0
+        },
+        "safezs_wm_ours": {
+          "mean_return": 116.06,
+          "std_return": 27.24,
+          "mean_cost": 0.0,
+          "std_cost": 0.0,
+          "sat_rate": 1.0,
+          "infer_ms_per_step": 0.203,
+          "closed_loop_empirical_cov": null,
+          "oracle_param": null,
+          "norm_return_pct": 100.0
+        }
+      }
+    }
+  }
+}
