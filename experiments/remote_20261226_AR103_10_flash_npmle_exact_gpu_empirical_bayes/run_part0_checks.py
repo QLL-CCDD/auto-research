@@ -34,6 +34,14 @@ from typing import Any, Dict, List, Tuple
 import numpy as np
 import torch
 
+_COMMON_DIR = Path(__file__).resolve().parents[1] / "common"
+if _COMMON_DIR.is_dir() and str(_COMMON_DIR) not in sys.path:
+    sys.path.insert(0, str(_COMMON_DIR))
+try:
+    import tier1_harness  # noqa: F401
+except ImportError:
+    tier1_harness = None  # standalone remote execution without full repo tree
+
 from flash_npmle_core import (
     _sym_pack_matrix,
     build_gaussian_tiled_index,
