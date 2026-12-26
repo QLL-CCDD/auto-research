@@ -644,16 +644,20 @@ def build_node_instance(
     full_data: Data,
     target_node_full: int,
     instance_id: str,
-    model: PyGNodeGNN,
+    model: nn.Module,
     Q: int,
     mode: str = "del_2hop",  # "del_2hop", "indirect_add_del", "direct_and_2hop_add_del"
     q_local: Optional[int] = None,
     max_non_edges: int = 24,
+    hops: Optional[int] = None,
 ) -> Optional[VerificationInstance]:
-    """Extract mathematically exact 2-hop receptive-field verification instance
-    from a full citation graph (e.g., Planetoid Cora), preserving exact full-graph
-    degrees via `ext_deg` for zero mismatch against unmodified PyG on full Cora.
+    """Extract mathematically exact k-hop receptive-field verification instance
+    from a full citation graph (e.g., Planetoid Cora / CiteSeer), preserving exact
+    full-graph degrees via `ext_deg` for zero mismatch against unmodified PyG.
+    Automatically uses hops=3 for 3-layer models (hasattr(model, 'conv3')).
     """
+    if hops is None:
+        hops = 3 if hasattr(model, "conv3") else 2
     device = next(model.parameters()).device
     model.eval()
     with torch.no_grad():
@@ -680,10 +684,15 @@ def build_node_instance(
             adj_sets[vv].add(uu)
 
     n1 = sorted(adj_sets[target_node_full])
-    n2_set = set([target_node_full]) | set(n1)
-    for u in n1:
-        n2_set.update(adj_sets[u])
-    sub_nodes = sorted(n2_set)
+    frontier = set([target_node_full])
+    visited = set([target_node_full])
+    for _h in range(int(hops)):
+        nxt = set()
+        for u in frontier:
+            nxt.update(adj_sets[u])
+        visited.update(nxt)
+        frontier = nxt
+    sub_nodes = sorted(visited)
     local_map = {g: i for i, g in enumerate(sub_nodes)}
     N = len(sub_nodes)
 
@@ -847,6 +856,142 @@ def load_or_train_cora_model(
     tag = f"cora_{arch}_h{hidden_dim}_s{seed}.pt"
     ckpt_path = ckpt_dir / tag
     model = PyGNodeGNN(arch, dataset.num_features, hidden_dim, dataset.num_classes).to(device)
+
+    if ckpt_path.exists():
+        state = torch.load(ckpt_path, map_location=device, weights_only=True)
+        model.load_state_dict(state["model"])
+        acc = float(state["test_acc"])
+        model.eval()
+        return model, data, acc
+
+    x = data.x.to(device=device, dtype=torch.float32)
+    edge_index = data.edge_index.to(device=device)
+    y = data.y.to(device=device)
+    train_mask = data.train_mask.to(device=device)
+    test_mask = data.test_mask.to(device=device)
+
+    opt = torch.optim.Adam(model.parameters(), lr=0.01, weight_decay=5e-4)
+    model.train()
+    for _epoch in range(200):
+        opt.zero_grad()
+        out = model(x, edge_index)
+        loss = F.cross_entropy(out[train_mask], y[train_mask])
+        loss.backward()
+        opt.step()
+
+    model.eval()
+    with torch.no_grad():
+        pred = model(x, edge_index).argmax(dim=-1)
+        acc = float((pred[test_mask] == y[test_mask]).float().mean().item())
+    torch.save({"model": model.state_dict(), "test_acc": acc}, ckpt_path)
+    return model, data, acc
+
+
+def load_or_train_tu_model(
+    dataset_name: str,
+    arch: str,
+    data_root: Path,
+    ckpt_dir: Path,
+    hidden_dim: int = 32,
+    seed: int = 42,
+    relu_after_conv2: bool = False,
+    device: Optional[torch.device] = None,
+) -> tuple[PyGGraphGNN, list[Data], float]:
+    """Load real TUDataset (MUTAG / PROTEINS / ENZYMES) and train/cache an unmodified PyGGraphGNN."""
+    if dataset_name.upper() == "MUTAG":
+        return load_or_train_mutag_model(
+            arch, data_root, ckpt_dir, hidden_dim=hidden_dim, seed=seed,
+            relu_after_conv2=relu_after_conv2, device=device,
+        )
+    from torch_geometric.loader import DataLoader
+
+    set_strict_fp32(seed)
+    device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    dataset = TUDataset(root=str(data_root / "TUDataset"), name=dataset_name)
+    graphs: list[Data] = []
+    for i in range(len(dataset)):
+        g = dataset[i]
+        A0 = clean_undirected_adj(g.num_nodes, g.edge_index)
+        g_clean = Data(
+            x=g.x.to(torch.float32).clone(),
+            edge_index=adj_to_edge_index(A0),
+            y=g.y.to(torch.long).clone(),
+        )
+        graphs.append(g_clean)
+    in_dim = int(graphs[0].x.size(1))
+    out_dim = int(dataset.num_classes)
+
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    tag = f"{dataset_name.lower()}_{arch}_h{hidden_dim}_r2{int(relu_after_conv2)}_s{seed}.pt"
+    ckpt_path = ckpt_dir / tag
+    model = PyGGraphGNN(arch, in_dim, hidden_dim, out_dim, relu_after_conv2=relu_after_conv2).to(device)
+
+    rng = np.random.RandomState(seed)
+    perm = rng.permutation(len(graphs))
+    n_train = int(0.8 * len(graphs))
+    train_graphs = [graphs[int(i)] for i in perm[:n_train]]
+    test_graphs = [graphs[int(i)] for i in perm[n_train:]]
+
+    if ckpt_path.exists():
+        state = torch.load(ckpt_path, map_location=device, weights_only=True)
+        model.load_state_dict(state["model"])
+        acc = float(state["test_acc"])
+        model.eval()
+        return model, graphs, acc
+
+    loader = DataLoader(train_graphs, batch_size=64, shuffle=True)
+    opt = torch.optim.Adam(model.parameters(), lr=0.01, weight_decay=5e-4)
+    model.train()
+    for _epoch in range(100):
+        for batch in loader:
+            batch = batch.to(device)
+            opt.zero_grad()
+            logits = model(batch.x, batch.edge_index, batch.batch)
+            loss = F.cross_entropy(logits, batch.y.view(-1))
+            loss.backward()
+            opt.step()
+
+    model.eval()
+    correct = 0
+    with torch.no_grad():
+        for g in test_graphs:
+            pred = int(model(g.x.to(device), g.edge_index.to(device)).argmax(dim=-1).item())
+            correct += int(pred == int(g.y.item()))
+    acc = correct / max(len(test_graphs), 1)
+    torch.save({"model": model.state_dict(), "test_acc": acc}, ckpt_path)
+    return model, graphs, acc
+
+
+def load_or_train_planetoid_model(
+    dataset_name: str,
+    arch: str,
+    data_root: Path,
+    ckpt_dir: Path,
+    hidden_dim: int = 32,
+    seed: int = 42,
+    num_layers: int = 2,
+    device: Optional[torch.device] = None,
+) -> tuple[nn.Module, Data, float]:
+    """Load real Planetoid (Cora / CiteSeer) and train/cache an unmodified 2L or 3L PyG node GNN."""
+    if dataset_name.lower() == "cora" and num_layers == 2:
+        return load_or_train_cora_model(arch, data_root, ckpt_dir, hidden_dim=hidden_dim, seed=seed, device=device)
+
+    set_strict_fp32(seed)
+    device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    dataset = Planetoid(root=str(data_root / "Planetoid"), name=dataset_name)
+    data = dataset[0]
+    ei = to_undirected(data.edge_index)
+    ei = ei[:, ei[0] != ei[1]]
+    data.edge_index = ei
+
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    l_tag = "3l" if num_layers == 3 else ""
+    tag = f"{dataset_name.lower()}_{arch}{l_tag}_h{hidden_dim}_s{seed}.pt"
+    ckpt_path = ckpt_dir / tag
+    if num_layers == 3:
+        model: nn.Module = PyGNodeGNN3L(arch, dataset.num_features, hidden_dim, dataset.num_classes).to(device)
+    else:
+        model = PyGNodeGNN(arch, dataset.num_features, hidden_dim, dataset.num_classes).to(device)
 
     if ckpt_path.exists():
         state = torch.load(ckpt_path, map_location=device, weights_only=True)
