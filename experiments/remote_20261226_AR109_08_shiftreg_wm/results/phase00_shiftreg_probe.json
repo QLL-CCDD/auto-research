@@ -1,0 +1,551 @@
+{
+  "experiment_id": "AR109-08",
+  "method": "ShiftReg-WM (Rao-Blackwellized Expected-Prior 1-Lane)",
+  "stage": "phase00_p0_patched_3gate_probe",
+  "audit101_p0_patches_absorbed": [
+    "P0-1",
+    "P0-2",
+    "P0-3",
+    "P0-4",
+    "P0-5",
+    "P0-6"
+  ],
+  "audit101_p0_6_citation_fixes_queued": {
+    "BPQL_openreview_id": "sq0m11cUMV",
+    "2603.03480_venue": "ICML 2026 Spotlight",
+    "2509.26000_venue": "ICML 2026 Poster",
+    "2610.03830_venue": "EWRL 2026",
+    "additional_pre_dec2026_citations_queued": [
+      "DUPO",
+      "DHRL",
+      "SAID",
+      "arXiv:2611.14955",
+      "Rainbow Delay",
+      "DCAC",
+      "ICLR2027_uYjkZKvy5m"
+    ],
+    "historical_scope_and_novelty_log_untouched": true
+  },
+  "r2dreamer_git_sha": "NM512/r2dreamer@HEAD",
+  "fp32_hardware_receipt": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "torch_version": "2.11.0+cu130"
+  },
+  "gate01_p0_lqg_and_unit_tests": {
+    "wall_clock_s": 9.892,
+    "scope_boundary_p0_1": "Theorem 2.4(c) is exact for Delayed-MDPs under strict FIFO monotonic arrivals (0.0% early-frame leak); for Delayed-POMDPs at h>=d, single-WM imagination omits future observation-filtering covariance A^d P_filt A^{dT}.",
+    "cliff_lqg_fp64_id_and_oos": {
+      "spectral_radius_A": 1.13689,
+      "d_train": 5,
+      "oos_delays_tested": [
+        8,
+        10
+      ],
+      "imag_horizon_H": 15,
+      "eval_horizon_T": 50,
+      "analytic_belief_var_trace": {
+        "SingleTrack_DA_Dreamer": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "Veto1d_TwoTrack_OpenLoop": [
+          0.003913652128655486,
+          0.005138252038587748,
+          0.006652592884038316,
+          0.008549129386633348,
+          0.010945635201586314,
+          0.01399298849541231,
+          0.017885151333217435,
+          0.02287200297401022,
+          0.029275876209845186,
+          0.03751289110805544,
+          0.04812049816421543,
+          0.06179305397882879,
+          0.0794277843508173,
+          0.10218417734115334,
+          0.13156073792428358
+        ],
+        "ShiftReg_ExpectedPrior_1Lane": [
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486
+        ],
+        "Ablation_ShiftReg_K2_Sampled": [
+          0.0058704781929832285,
+          0.0058704781929832285,
+          0.0058704781929832285,
+          0.0058704781929832285,
+          0.0058704781929832285,
+          0.0058704781929832285,
+          0.0058704781929832285,
+          0.0058704781929832285,
+          0.0058704781929832285,
+          0.0058704781929832285,
+          0.0058704781929832285,
+          0.0058704781929832285,
+          0.0058704781929832285,
+          0.0058704781929832285,
+          0.0058704781929832285
+        ],
+        "TrueDeployment_d5": [
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486,
+          0.003913652128655486
+        ],
+        "Veto1d_hH_over_Pd_ratio": 33.61584872630991,
+        "K2_Sampled_over_Pd_ratio": 1.5,
+        "ExpectedPrior_over_Pd_ratio": 1.0
+      },
+      "policies": {
+        "BayesOptimal_TrueDeploy": {
+          "theta_opt": {
+            "p_ref": 0.7989,
+            "kp": 12.0,
+            "kv": 4.5614
+          },
+          "imagined_return_H15": 24.236,
+          "id_d5_return_T50": 52.585,
+          "id_d5_crash_rate": 0.0347,
+          "oos_d8_return_T50": 41.465,
+          "oos_d8_crash_rate": 0.364,
+          "oos_d10_return_T50": 31.284,
+          "oos_d10_crash_rate": 0.5989,
+          "mc_imag_var_trace_curve": [
+            0.003876,
+            0.003705,
+            0.003856,
+            0.003913,
+            0.003979,
+            0.004007,
+            0.003814,
+            0.003845,
+            0.003611,
+            0.00379,
+            0.003872,
+            0.003845,
+            0.003996,
+            0.003839,
+            0.003928
+          ],
+          "id_d5_suboptimality_pct": 0.0
+        },
+        "SingleTrack_DA_Dreamer": {
+          "theta_opt": {
+            "p_ref": 0.8667,
+            "kp": 11.9973,
+            "kv": 5.4506
+          },
+          "imagined_return_H15": 25.92,
+          "id_d5_return_T50": 26.223,
+          "id_d5_crash_rate": 0.7407,
+          "oos_d8_return_T50": 14.542,
+          "oos_d8_crash_rate": 0.8809,
+          "oos_d10_return_T50": 9.941,
+          "oos_d10_crash_rate": 0.9089,
+          "mc_imag_var_trace_curve": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "id_d5_suboptimality_pct": 50.132
+        },
+        "Veto1d_TwoTrack_OpenLoop": {
+          "theta_opt": {
+            "p_ref": 0.4424,
+            "kp": 2.8286,
+            "kv": 2.4966
+          },
+          "imagined_return_H15": 14.968,
+          "id_d5_return_T50": 41.972,
+          "id_d5_crash_rate": 0.1477,
+          "oos_d8_return_T50": 37.171,
+          "oos_d8_crash_rate": 0.3486,
+          "oos_d10_return_T50": 32.318,
+          "oos_d10_crash_rate": 0.4761,
+          "mc_imag_var_trace_curve": [
+            0.003876,
+            0.004996,
+            0.006495,
+            0.008389,
+            0.010652,
+            0.013758,
+            0.017227,
+            0.022067,
+            0.028276,
+            0.036134,
+            0.046409,
+            0.059525,
+            0.076653,
+            0.098605,
+            0.126803
+          ],
+          "id_d5_suboptimality_pct": 20.183
+        },
+        "Steelman2_Latent_Action_Queue": {
+          "theta_opt": {
+            "p_ref": 0.7989,
+            "kp": 12.0,
+            "kv": 4.5614
+          },
+          "imagined_return_H15": 24.236,
+          "id_d5_return_T50": 52.585,
+          "id_d5_crash_rate": 0.0347,
+          "oos_d8_return_T50": -23.177,
+          "oos_d8_crash_rate": 1.0,
+          "oos_d10_return_T50": -23.068,
+          "oos_d10_crash_rate": 1.0,
+          "mc_imag_var_trace_curve": [
+            0.003876,
+            0.003705,
+            0.003856,
+            0.003913,
+            0.003979,
+            0.004007,
+            0.003814,
+            0.003845,
+            0.003611,
+            0.00379,
+            0.003872,
+            0.003845,
+            0.003996,
+            0.003839,
+            0.003928
+          ],
+          "id_d5_suboptimality_pct": 0.0
+        },
+        "Ablation_ShiftReg_K2_Sampled": {
+          "theta_opt": {
+            "p_ref": 0.7912,
+            "kp": 11.9999,
+            "kv": 4.5174
+          },
+          "imagined_return_H15": 24.075,
+          "id_d5_return_T50": 52.87,
+          "id_d5_crash_rate": 0.0166,
+          "oos_d8_return_T50": 43.689,
+          "oos_d8_crash_rate": 0.2986,
+          "oos_d10_return_T50": 33.611,
+          "oos_d10_crash_rate": 0.5488,
+          "mc_imag_var_trace_curve": [
+            0.005843,
+            0.005631,
+            0.005788,
+            0.005858,
+            0.005952,
+            0.005732,
+            0.005689,
+            0.005942,
+            0.005701,
+            0.00551,
+            0.00597,
+            0.005788,
+            0.005853,
+            0.005796,
+            0.005692
+          ],
+          "id_d5_suboptimality_pct": -0.542
+        },
+        "ShiftReg_ExpectedPrior_1Lane": {
+          "theta_opt": {
+            "p_ref": 0.7989,
+            "kp": 12.0,
+            "kv": 4.5614
+          },
+          "imagined_return_H15": 24.236,
+          "id_d5_return_T50": 52.585,
+          "id_d5_crash_rate": 0.0347,
+          "oos_d8_return_T50": 41.465,
+          "oos_d8_crash_rate": 0.364,
+          "oos_d10_return_T50": 31.284,
+          "oos_d10_crash_rate": 0.5989,
+          "mc_imag_var_trace_curve": [
+            0.003876,
+            0.003705,
+            0.003856,
+            0.003913,
+            0.003979,
+            0.004007,
+            0.003814,
+            0.003845,
+            0.003611,
+            0.00379,
+            0.003872,
+            0.003845,
+            0.003996,
+            0.003839,
+            0.003928
+          ],
+          "id_d5_suboptimality_pct": 0.0
+        }
+      },
+      "expected_prior_vs_steelman2_oos_d8_delta": 64.642,
+      "expected_prior_vs_steelman2_oos_d10_delta": 54.352
+    },
+    "unit_tests": {
+      "causal_future_leakage_fp64": 0.0,
+      "causal_post_arrival_signal_fp64": 21.3068,
+      "tier1_zero_t0_leakage_shiftreg": {
+        "zero_t0_leakage_verified": true,
+        "window": "ShiftReg_ExpectedPrior_causal_window",
+        "max_abs_diff": 0.0,
+        "atol": 1e-06,
+        "regimes": [
+          "base_future",
+          "perturbed_future"
+        ]
+      },
+      "tier1_zero_t0_leakage_hopper_fifo": {
+        "zero_t0_leakage_verified": true,
+        "window": "Hopper_v4_FIFO_t0",
+        "max_abs_diff": 0.0,
+        "atol": 1e-06,
+        "regimes": [
+          "undelayed_d0",
+          "fifo_d5_a03",
+          "fifo_d10_a04"
+        ]
+      },
+      "p0_1_fifo_channel_audit": {
+        "monotonic_violations": 0,
+        "bounds_violations": 0,
+        "u8_empirical_mean_d_eff": 2.4584,
+        "u8_exact_analytic_mean_d_eff": 2.4583,
+        "fifo_early_frame_leak_pct": 0.0,
+        "nonfifo_udp_overtaking_leak_pct_reproduced": 76.53
+      },
+      "p0_2_rao_blackwell_vs_k2_categorical_audit": {
+        "raw_k2_false_zero_pct": 88.58,
+        "raw_k2_corr_with_true_std": 0.1803,
+        "rao_blackwell_expected_prior_false_zero_pct": 0.0,
+        "rao_blackwell_expected_prior_corr_with_true_std": 1.0
+      },
+      "rng_independence_rssm_corr": 0.00466,
+      "permutation_invariance": {
+        "fp64": {
+          "K=2": 0.0,
+          "K=4": 4.440892098500626e-16
+        },
+        "fp32": {
+          "K=2": 0.0,
+          "K=4": 4.76837158203125e-07
+        }
+      }
+    },
+    "gate01_passed": true
+  },
+  "gate02_p0_fp32_wallclock": {
+    "wall_clock_s": 19.461,
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "strict_fp32_verified": {
+      "default_dtype": "torch.float32",
+      "matmul_allow_tf32": false,
+      "cudnn_allow_tf32": false,
+      "cudnn_benchmark": false,
+      "float32_matmul_precision": "highest",
+      "bfloat16_autocast_disabled": true
+    },
+    "protocol": {
+      "B": 16,
+      "T": 64,
+      "contiguous_suffix_K_starts": 16,
+      "deter": 512,
+      "warmup": 2,
+      "timed": 10
+    },
+    "arms": {
+      "B0_DA_Dreamer_K1_D5": {
+        "mode": "B0_DA_Dreamer_K1",
+        "d_max": 5,
+        "num_params": 3294469,
+        "mean_ms_per_update": 211.177,
+        "median_ms_per_update": 206.798,
+        "peak_vram_mib": 341.99,
+        "ratio_vs_B0": 1.0,
+        "ratio_vs_Steelman2": 0.9154
+      },
+      "Steelman1_B0_JointCritic_Repval_D5": {
+        "mode": "Steelman1_B0_JointCritic_Repval",
+        "d_max": 5,
+        "num_params": 3556613,
+        "mean_ms_per_update": 212.798,
+        "median_ms_per_update": 208.005,
+        "peak_vram_mib": 414.43,
+        "ratio_vs_B0": 1.0077,
+        "ratio_vs_Steelman2": 0.9224
+      },
+      "Veto1d_TwoTrack_OpenLoop_D5": {
+        "mode": "Veto1d_TwoTrack_OpenLoop",
+        "d_max": 5,
+        "num_params": 3819269,
+        "mean_ms_per_update": 224.309,
+        "median_ms_per_update": 222.939,
+        "peak_vram_mib": 474.35,
+        "ratio_vs_B0": 1.0622,
+        "ratio_vs_Steelman2": 0.9723
+      },
+      "Steelman2_Latent_Action_Queue_D5": {
+        "mode": "Steelman2_Latent_Action_Queue",
+        "d_max": 5,
+        "num_params": 3674117,
+        "mean_ms_per_update": 230.704,
+        "median_ms_per_update": 224.876,
+        "peak_vram_mib": 739.98,
+        "ratio_vs_B0": 1.0925,
+        "ratio_vs_Steelman2": 1.0
+      },
+      "ShiftReg_ExpectedPrior_1Lane_D5": {
+        "mode": "ShiftReg_ExpectedPrior_1Lane",
+        "d_max": 5,
+        "num_params": 3819269,
+        "mean_ms_per_update": 231.549,
+        "median_ms_per_update": 212.236,
+        "peak_vram_mib": 519.18,
+        "ratio_vs_B0": 1.0965,
+        "ratio_vs_Steelman2": 1.0037
+      },
+      "ShiftReg_ExpectedPrior_1Lane_D8": {
+        "mode": "ShiftReg_ExpectedPrior_1Lane",
+        "d_max": 8,
+        "num_params": 3819269,
+        "mean_ms_per_update": 217.982,
+        "median_ms_per_update": 213.198,
+        "peak_vram_mib": 517.09,
+        "ratio_vs_B0": 1.0322,
+        "ratio_vs_Steelman2": 0.9449
+      },
+      "Ablation_ShiftReg_K2_Sampled_D8": {
+        "mode": "Ablation_ShiftReg_K2_Sampled",
+        "d_max": 8,
+        "num_params": 4081413,
+        "mean_ms_per_update": 222.321,
+        "median_ms_per_update": 217.512,
+        "peak_vram_mib": 632.11,
+        "ratio_vs_B0": 1.0528,
+        "ratio_vs_Steelman2": 0.9637
+      }
+    },
+    "summary": {
+      "shiftreg_1lane_D5_ratio_vs_B0": 1.0965,
+      "shiftreg_1lane_D5_ratio_vs_Steelman2": 1.0037,
+      "shiftreg_1lane_D8_ratio_vs_B0": 1.0322,
+      "ablation_K2_D8_ratio_vs_B0": 1.0528
+    },
+    "gate02_passed": true
+  },
+  "gate03_arm_parity_receipt": {
+    "arm_parity_verified": true,
+    "arms_checked": [
+      "B0_DA_Dreamer_K1",
+      "Steelman1_B0_JointCritic_Repval",
+      "Veto1d_TwoTrack_OpenLoop",
+      "Steelman2_Latent_Action_Queue",
+      "ShiftReg_ExpectedPrior_1Lane"
+    ],
+    "matched_fields": {
+      "action_dim": 3,
+      "obs_dim": 11,
+      "max_steps": 1000,
+      "action_limit": 1.0,
+      "control_hz": 125.0
+    }
+  },
+  "gate03_micro_crucible_pilot_note": {
+    "status": "PAUSED_FOR_BUDGET_APPROVAL_PER_AUDIT101_CAP",
+    "measured_micro_pilot_3arms_2208steps_160upd": {
+      "Steelman1_B0_JointCritic_Repval": {
+        "wall_s": 21.1,
+        "ID_U0_5": 39.7,
+        "OOS_d8": 39.9,
+        "OOS_d10": 39.9,
+        "OOS_U0_10": 39.7,
+        "dep_err": 7.2
+      },
+      "Veto1d_TwoTrack_OpenLoop": {
+        "wall_s": 22.6,
+        "ID_U0_5": 40.2,
+        "OOS_d8": 40.4,
+        "OOS_d10": 40.5,
+        "OOS_U0_10": 40.0,
+        "div_hH": 5.93,
+        "dep_err": 5.22
+      },
+      "Steelman2_Latent_Action_Queue": {
+        "wall_s": 23.7,
+        "ID_U0_5": 40.2,
+        "OOS_d8": 40.6,
+        "OOS_d10": 40.5,
+        "OOS_U0_10": 40.1,
+        "dep_err": 7.11
+      }
+    },
+    "finding": "At 2,208 env steps (160 updates, ~22s/arm), Hopper-v4 returns remain at ~40 (early untrained regime); achieving healthy B0+repval Hopper-v4 return (>1,000) under train_ratio=128 requires ~32k-50k env steps (~6,400-10,000 updates at B=32,T=20 -> ~0.95-1.50 GPUh for 4 arms in strict eager FP32, or ~0.35-0.55 GPUh at train_ratio=64).",
+    "measured_sec_per_update_micro": 0.135,
+    "projected_4arms_32k_trainratio64_gpuh": 0.48,
+    "projected_4arms_50k_trainratio128_gpuh": 1.5,
+    "projected_4arms_100k_trainratio128_gpuh": 3.0
+  },
+  "budget_accounting": {
+    "prior_session_gpuh": 0.18938,
+    "this_run_gpu_wall_s": 19.461,
+    "this_run_gpuh": 0.00541,
+    "cumulative_session_gpuh": 0.19479,
+    "p0_patched_only_gpuh": 0.05539,
+    "budget_cap_note": "Stopped GPU immediately after Gate 0.1 + Gate 0.2 + micro-pilot timing per Audit #101 cap instructions; requesting budget expansion for full converged Gate 0.3 Hopper-v4 (ID + OOS)."
+  }
+}

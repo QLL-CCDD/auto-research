@@ -1,0 +1,369 @@
+{
+  "experiment_id": "AR109-08",
+  "method": "ShiftReg-WM (Rao-Blackwellized Expected-Prior 1-Lane)",
+  "stage": "phase00_gate03_option1_halfcheetah_crucible",
+  "r2dreamer_git_sha": "NM512/r2dreamer@HEAD",
+  "fp32_hardware_receipt": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "torch_version": "2.11.0+cu130"
+  },
+  "strict_fp32_verified": {
+    "default_dtype": "torch.float32",
+    "matmul_allow_tf32": false,
+    "cudnn_allow_tf32": false,
+    "cudnn_benchmark": false,
+    "float32_matmul_precision": "highest",
+    "bfloat16_autocast_disabled": true,
+    "compile_mode": "reduce-overhead (full-step static-tensor strict-FP32 CUDA graph)"
+  },
+  "protocol": {
+    "env_id": "HalfCheetah-v4",
+    "seed": 101,
+    "train_delay_regime": "FIFO_U{0,5}",
+    "eval_delay_regimes": [
+      "ID_U0_5",
+      "OOS_d8",
+      "OOS_d10",
+      "OOS_U0_10"
+    ],
+    "action_noise_alpha": 0.3,
+    "stochastic_mode": "sticky (DA-Dreamer arXiv:2509.20869 Table 3)",
+    "actor_grad": "reinforce (verbatim NM512/r2dreamer)",
+    "optimizer": "FastForeachLaProp(lr=1e-4, betas=(0.9,0.999), eps=1e-20) + AGC(0.3)",
+    "env_steps": 100000,
+    "prefill_steps": 2000,
+    "train_ratio": 64.0,
+    "batch_size": 16,
+    "seq_len": 32,
+    "contiguous_suffix_k_starts": 16,
+    "rep_loss": "dreamer",
+    "repval_aligned_all_arms": 0.3,
+    "eval_episodes_per_regime": 16,
+    "equal_wall_ref_s": 264.462
+  },
+  "tier1_zero_t0_leakage_receipt": {
+    "zero_t0_leakage_verified": true,
+    "window": "HalfCheetah_v4_Gate03_t0",
+    "max_abs_diff": 0.0,
+    "atol": 1e-06,
+    "regimes": [
+      "undelayed_d0",
+      "fifo_d5_sticky03",
+      "fifo_d10_sticky03"
+    ]
+  },
+  "arm_parity_receipt": null,
+  "early_stop_reason": "STEELMAN1_HEALTH_GATE_FAILED_ID=344.7_lt_1000.0",
+  "arms": {
+    "Steelman1_B0_JointCritic_Repval": {
+      "arm_config": {
+        "env_id": "HalfCheetah-v4",
+        "action_dim": 6,
+        "obs_dim": 17,
+        "max_steps": 1000,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "d_max": 5,
+        "fixed_delay": null,
+        "action_noise_alpha": 0.3
+      },
+      "env_steps": 100000,
+      "total_updates": 12250,
+      "compile_warmup_s": 18.738,
+      "steady_ms_per_update": 14.344,
+      "train_wall_s": 264.462,
+      "equal_step_eval": {
+        "ID_U0_5": {
+          "mean_return": 344.667,
+          "std_return": 237.648,
+          "median_return": 311.548,
+          "min_return": 22.47,
+          "max_return": 724.679,
+          "mean_length": 1000.0,
+          "n_episodes": 16,
+          "episode_returns": [
+            304.62,
+            129.85,
+            185.1,
+            667.23,
+            591.14,
+            318.48,
+            27.3,
+            95.23,
+            66.08,
+            304.58,
+            556.43,
+            545.31,
+            332.68,
+            724.68,
+            643.51,
+            22.47
+          ],
+          "mean_value_est": 73.003,
+          "mean_true_disc_return": 67.206,
+          "value_overestimation_pct": 8.63,
+          "mean_deploy_belief_err_l2": 6.8467
+        },
+        "OOS_d8": {
+          "mean_return": 319.861,
+          "std_return": 182.989,
+          "median_return": 365.972,
+          "min_return": 44.185,
+          "max_return": 581.891,
+          "mean_length": 1000.0,
+          "n_episodes": 16,
+          "episode_returns": [
+            44.18,
+            134.56,
+            244.38,
+            581.89,
+            569.73,
+            392.08,
+            104.77,
+            120.15,
+            399.87,
+            339.86,
+            511.36,
+            413.38,
+            170.4,
+            489.54,
+            516.68,
+            84.95
+          ]
+        },
+        "OOS_d10": {
+          "mean_return": 336.933,
+          "std_return": 169.864,
+          "median_return": 378.848,
+          "min_return": 24.2,
+          "max_return": 575.307,
+          "mean_length": 1000.0,
+          "n_episodes": 16,
+          "episode_returns": [
+            381.04,
+            379.11,
+            94.03,
+            532.15,
+            360.85,
+            380.31,
+            407.6,
+            378.58,
+            523.79,
+            575.31,
+            251.69,
+            24.2,
+            340.46,
+            90.37,
+            118.89,
+            552.54
+          ]
+        },
+        "OOS_U0_10": {
+          "mean_return": 252.701,
+          "std_return": 234.247,
+          "median_return": 123.167,
+          "min_return": 15.271,
+          "max_return": 667.531,
+          "mean_length": 1000.0,
+          "n_episodes": 16,
+          "episode_returns": [
+            98.64,
+            83.91,
+            15.27,
+            651.51,
+            233.75,
+            324.97,
+            48.96,
+            276.5,
+            120.61,
+            661.91,
+            535.9,
+            18.05,
+            125.73,
+            667.53,
+            115.77,
+            64.24
+          ]
+        }
+      },
+      "equal_wall_eval": {
+        "env_steps": 100000,
+        "updates": 12250,
+        "train_wall_s": 264.462,
+        "regimes": {
+          "ID_U0_5": {
+            "mean_return": 344.667,
+            "std_return": 237.648,
+            "median_return": 311.548,
+            "min_return": 22.47,
+            "max_return": 724.679,
+            "mean_length": 1000.0,
+            "n_episodes": 16,
+            "episode_returns": [
+              304.62,
+              129.85,
+              185.1,
+              667.23,
+              591.14,
+              318.48,
+              27.3,
+              95.23,
+              66.08,
+              304.58,
+              556.43,
+              545.31,
+              332.68,
+              724.68,
+              643.51,
+              22.47
+            ],
+            "mean_value_est": 73.003,
+            "mean_true_disc_return": 67.206,
+            "value_overestimation_pct": 8.63,
+            "mean_deploy_belief_err_l2": 6.8467
+          },
+          "OOS_d8": {
+            "mean_return": 319.861,
+            "std_return": 182.989,
+            "median_return": 365.972,
+            "min_return": 44.185,
+            "max_return": 581.891,
+            "mean_length": 1000.0,
+            "n_episodes": 16,
+            "episode_returns": [
+              44.18,
+              134.56,
+              244.38,
+              581.89,
+              569.73,
+              392.08,
+              104.77,
+              120.15,
+              399.87,
+              339.86,
+              511.36,
+              413.38,
+              170.4,
+              489.54,
+              516.68,
+              84.95
+            ]
+          },
+          "OOS_d10": {
+            "mean_return": 336.933,
+            "std_return": 169.864,
+            "median_return": 378.848,
+            "min_return": 24.2,
+            "max_return": 575.307,
+            "mean_length": 1000.0,
+            "n_episodes": 16,
+            "episode_returns": [
+              381.04,
+              379.11,
+              94.03,
+              532.15,
+              360.85,
+              380.31,
+              407.6,
+              378.58,
+              523.79,
+              575.31,
+              251.69,
+              24.2,
+              340.46,
+              90.37,
+              118.89,
+              552.54
+            ]
+          },
+          "OOS_U0_10": {
+            "mean_return": 252.701,
+            "std_return": 234.247,
+            "median_return": 123.167,
+            "min_return": 15.271,
+            "max_return": 667.531,
+            "mean_length": 1000.0,
+            "n_episodes": 16,
+            "episode_returns": [
+              98.64,
+              83.91,
+              15.27,
+              651.51,
+              233.75,
+              324.97,
+              48.96,
+              276.5,
+              120.61,
+              661.91,
+              535.9,
+              18.05,
+              125.73,
+              667.53,
+              115.77,
+              64.24
+            ]
+          }
+        }
+      },
+      "checkpoints": [
+        {
+          "env_steps": 20000,
+          "updates": 2250,
+          "train_wall_s": 49.069,
+          "ID_U0_5_mean": -240.022,
+          "OOS_d8_mean": -234.7,
+          "loss_total": 14.189
+        },
+        {
+          "env_steps": 40000,
+          "updates": 4750,
+          "train_wall_s": 103.034,
+          "ID_U0_5_mean": -61.122,
+          "OOS_d8_mean": -58.666,
+          "loss_total": 12.975
+        },
+        {
+          "env_steps": 60000,
+          "updates": 7250,
+          "train_wall_s": 156.649,
+          "ID_U0_5_mean": 180.568,
+          "OOS_d8_mean": 162.15,
+          "loss_total": 13.204
+        },
+        {
+          "env_steps": 80000,
+          "updates": 9750,
+          "train_wall_s": 210.258,
+          "ID_U0_5_mean": 254.301,
+          "OOS_d8_mean": 223.538,
+          "loss_total": 14.27
+        },
+        {
+          "env_steps": 100000,
+          "updates": 12250,
+          "train_wall_s": 264.462,
+          "ID_U0_5_mean": 344.667,
+          "OOS_d8_mean": 319.861,
+          "loss_total": 13.232
+        }
+      ]
+    }
+  },
+  "shiftreg_comparisons": {},
+  "gate03_verdict": "STOPPED_STEELMAN1_HEALTH_GATE",
+  "budget_accounting": {
+    "prior_compile_smoke_gpuh": 0.12793,
+    "crucible_run_wall_s": 444.086,
+    "crucible_run_gpuh": 0.12336,
+    "option1_total_gpuh": 0.25129,
+    "option1_cap_gpuh": 0.65,
+    "within_option1_cap": true
+  }
+}

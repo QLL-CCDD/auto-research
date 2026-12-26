@@ -1,0 +1,336 @@
+{
+  "experiment_id": "AR109-08",
+  "stage": "phase00_gate03_d0_calibration_diag",
+  "r2dreamer_git_sha": "becf3387a495e5291d2fc7af94763bebc2f9afef",
+  "fp32_hardware_receipt": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": true,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "torch_version": "2.12.1+cu130"
+  },
+  "strict_fp32_verified": {
+    "default_dtype": "torch.float32",
+    "matmul_allow_tf32": false,
+    "cudnn_allow_tf32": false,
+    "cudnn_benchmark": false,
+    "float32_matmul_precision": "highest",
+    "bfloat16_autocast_disabled": true,
+    "compile_mode": "reduce-overhead (full-step static-tensor strict-FP32 CUDA graph)"
+  },
+  "r2dreamer_code_audit": {
+    "official_lr": 4e-05,
+    "official_warmup": 1000,
+    "prior_runs_lr_delta": "Prior runs used lr=1e-4, warmup=200 (2.5x lr, 5x shorter warmup); restored to 4e-5 / 1000 here.",
+    "official_rep_loss": "r2dreamer (Barlow Twins barlow=0.05, lambd=5e-4, Projector; no decoder)",
+    "prior_runs_rep_loss_delta": "Prior runs used rep_loss='dreamer' (symlog_mse MLP decoder); switched to official 'r2dreamer' here.",
+    "encoder_symlog_inputs": "True (exact match)",
+    "return_ema": "Verbatim r2dreamer/networks.py:ReturnEMA ([0.05, 0.95], alpha=0.01, clip min=1.0)",
+    "actor_dist_and_entropy": "Verbatim r2dreamer/distributions.py:bounded_normal (Normal(tanh(mean), std), min_std=0.1, max_std=1.0, act_entropy=3e-4)",
+    "slow_value_update": "slow_target_update=1, slow_target_fraction=0.02 (exact match)",
+    "imag_horizon_and_horizon": "imag_horizon=15, horizon=333, lamb=0.95 (exact match)",
+    "remaining_compute_deltas": {
+      "deter": "512 here vs 2048 in size12M.yaml",
+      "imagination_roots_per_update": "256 (B=16 x k_starts=16) vs 1024 (B=16 x T=64)",
+      "initial_rssm_state": "zeros at chunk start (first 16 steps warm up before suffix k_starts=16) vs stored (stoch_0, deter_0)"
+    }
+  },
+  "tier1_zero_t0_leakage_receipts": {
+    "dmc_cheetah_run": {
+      "zero_t0_leakage_verified": true,
+      "window": "DMC_cheetah_run_t0",
+      "max_abs_diff": 0.0,
+      "atol": 1e-06,
+      "regimes": [
+        "dmc_d0",
+        "dmc_fifo_d5_sticky03"
+      ]
+    },
+    "halfcheetah_v4_ar1": {
+      "zero_t0_leakage_verified": true,
+      "window": "HalfCheetah_v4_AR1_t0",
+      "max_abs_diff": 0.0,
+      "atol": 1e-06,
+      "regimes": [
+        "hc_d0",
+        "hc_fifo_d5_sticky03"
+      ]
+    }
+  },
+  "runs": {
+    "stepA1_dmc_cheetah_run_d0": {
+      "label": "StepA1_DMC_d0",
+      "env_kind": "dmc_cheetah_run",
+      "arm_config": {
+        "env_id": "dmc_cheetah_run",
+        "action_dim": 6,
+        "obs_dim": 17,
+        "action_repeat": 2,
+        "max_steps": 500,
+        "max_physics_steps": 1000,
+        "action_limit": 1.0,
+        "control_hz": 50.0,
+        "d_max": 0,
+        "fixed_delay": null,
+        "action_noise_alpha": 0.0
+      },
+      "rep_loss": "r2dreamer",
+      "lr": 4e-05,
+      "warmup": 1000,
+      "train_ratio": 128.0,
+      "decision_steps": 50000,
+      "physics_steps": 100000,
+      "total_updates": 12248,
+      "total_nonfinite_grads": 0,
+      "compile_warmup_s": 149.179,
+      "steady_ms_per_update": 17.966,
+      "peak_vram_mib": 308.7,
+      "train_wall_s": 284.006,
+      "eval_results": {
+        "Undelayed_d0": {
+          "mean_return": 262.674,
+          "std_return": 20.211,
+          "median_return": 273.372,
+          "min_return": 224.384,
+          "max_return": 286.655,
+          "mean_decision_length": 500.0,
+          "n_episodes": 8,
+          "episode_returns": [
+            224.38,
+            275.62,
+            276.68,
+            250.87,
+            273.13,
+            240.43,
+            273.62,
+            286.65
+          ],
+          "mean_value_est": 114.391,
+          "mean_true_disc_return": 85.061,
+          "value_overestimation_pct": 34.48,
+          "mean_deploy_belief_err_l2": 0.0
+        }
+      },
+      "checkpoints": [
+        {
+          "decision_steps": 25008,
+          "updates": 6000,
+          "train_wall_s": 140.967,
+          "Undelayed_d0_mean": 71.8,
+          "loss_total": 6.899
+        }
+      ]
+    },
+    "stepA2_halfcheetah_v4_ar1_d0": {
+      "label": "StepA2_HC_AR1_d0",
+      "env_kind": "halfcheetah_v4_ar1",
+      "arm_config": {
+        "env_id": "HalfCheetah-v4",
+        "action_dim": 6,
+        "obs_dim": 17,
+        "action_repeat": 1,
+        "max_steps": 1000,
+        "max_physics_steps": 1000,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "d_max": 0,
+        "fixed_delay": null,
+        "action_noise_alpha": 0.0
+      },
+      "rep_loss": "r2dreamer",
+      "lr": 4e-05,
+      "warmup": 1000,
+      "train_ratio": 128.0,
+      "decision_steps": 50000,
+      "physics_steps": 50000,
+      "total_updates": 12248,
+      "total_nonfinite_grads": 0,
+      "compile_warmup_s": 14.905,
+      "steady_ms_per_update": 18.359,
+      "peak_vram_mib": 241.3,
+      "train_wall_s": 282.469,
+      "eval_results": {
+        "Undelayed_d0": {
+          "mean_return": 1610.142,
+          "std_return": 38.469,
+          "median_return": 1610.61,
+          "min_return": 1552.891,
+          "max_return": 1673.718,
+          "mean_decision_length": 1000.0,
+          "n_episodes": 8,
+          "episode_returns": [
+            1601.27,
+            1633.3,
+            1619.53,
+            1673.72,
+            1601.69,
+            1641.27,
+            1552.89,
+            1557.46
+          ],
+          "mean_value_est": 204.445,
+          "mean_true_disc_return": 371.701,
+          "value_overestimation_pct": -45.0,
+          "mean_deploy_belief_err_l2": 0.0
+        }
+      },
+      "checkpoints": [
+        {
+          "decision_steps": 25008,
+          "updates": 6000,
+          "train_wall_s": 138.617,
+          "Undelayed_d0_mean": 808.553,
+          "loss_total": 6.532
+        }
+      ]
+    },
+    "stepB_delayed_steelman1": {
+      "label": "StepB_halfcheetah_v4_ar1_Delayed_S1",
+      "env_kind": "halfcheetah_v4_ar1",
+      "arm_config": {
+        "env_id": "HalfCheetah-v4",
+        "action_dim": 6,
+        "obs_dim": 17,
+        "action_repeat": 1,
+        "max_steps": 1000,
+        "max_physics_steps": 1000,
+        "action_limit": 1.0,
+        "control_hz": 20.0,
+        "d_max": 5,
+        "fixed_delay": null,
+        "action_noise_alpha": 0.3
+      },
+      "rep_loss": "r2dreamer",
+      "lr": 4e-05,
+      "warmup": 1000,
+      "train_ratio": 128.0,
+      "decision_steps": 50000,
+      "physics_steps": 50000,
+      "total_updates": 12248,
+      "total_nonfinite_grads": 0,
+      "compile_warmup_s": 51.852,
+      "steady_ms_per_update": 18.879,
+      "peak_vram_mib": 308.7,
+      "train_wall_s": 309.538,
+      "eval_results": {
+        "ID_U0_5": {
+          "mean_return": 406.917,
+          "std_return": 75.384,
+          "median_return": 421.798,
+          "min_return": 280.11,
+          "max_return": 539.491,
+          "mean_decision_length": 1000.0,
+          "n_episodes": 8,
+          "episode_returns": [
+            280.11,
+            452.29,
+            433.27,
+            539.49,
+            422.56,
+            421.03,
+            391.09,
+            315.49
+          ],
+          "mean_value_est": 59.275,
+          "mean_true_disc_return": 89.939,
+          "value_overestimation_pct": -34.09,
+          "mean_deploy_belief_err_l2": 6.1769
+        },
+        "OOS_d8": {
+          "mean_return": 306.326,
+          "std_return": 107.786,
+          "median_return": 265.052,
+          "min_return": 218.904,
+          "max_return": 573.538,
+          "mean_decision_length": 1000.0,
+          "n_episodes": 8,
+          "episode_returns": [
+            305.75,
+            252.59,
+            573.54,
+            342.65,
+            218.9,
+            236.91,
+            277.52,
+            242.75
+          ]
+        },
+        "OOS_d10": {
+          "mean_return": 303.514,
+          "std_return": 37.876,
+          "median_return": 304.842,
+          "min_return": 242.581,
+          "max_return": 369.65,
+          "mean_decision_length": 1000.0,
+          "n_episodes": 8,
+          "episode_returns": [
+            338.48,
+            296.41,
+            242.58,
+            313.27,
+            285.17,
+            317.59,
+            369.65,
+            264.95
+          ]
+        },
+        "OOS_U0_10": {
+          "mean_return": 347.643,
+          "std_return": 107.207,
+          "median_return": 297.75,
+          "min_return": 239.299,
+          "max_return": 567.796,
+          "mean_decision_length": 1000.0,
+          "n_episodes": 8,
+          "episode_returns": [
+            310.36,
+            379.11,
+            265.67,
+            567.8,
+            285.14,
+            461.74,
+            239.3,
+            272.03
+          ]
+        }
+      },
+      "checkpoints": [
+        {
+          "decision_steps": 25008,
+          "updates": 6000,
+          "train_wall_s": 151.527,
+          "ID_U0_5_mean": -75.035,
+          "loss_total": 13.306
+        }
+      ]
+    }
+  },
+  "stepB_decision": {
+    "dmc_cheetah_run_d0_mean": 262.674,
+    "dmc_threshold": 350.0,
+    "dmc_pass": false,
+    "halfcheetah_v4_ar1_d0_mean": 1610.142,
+    "halfcheetah_threshold": 1500.0,
+    "halfcheetah_pass": true,
+    "ran_stepB": true,
+    "chosen_env": "halfcheetah_v4_ar1",
+    "delayed_id_mean": 406.917,
+    "delayed_overest_pct": -34.09,
+    "delay_drop_vs_d0_pct": 74.73
+  },
+  "calibration_verdict": "D0_AND_DELAYED_CALIBRATED_READY_FOR_4ARM",
+  "budget_accounting": {
+    "prior_option1_gpuh": 0.4212,
+    "round_wall_s": 1169.088,
+    "round_gpuh": 0.32475,
+    "round_cap_gpuh": 0.14,
+    "option1_cumulative_gpuh": 0.74595,
+    "option1_total_cap_gpuh": 0.75,
+    "within_round_cap": false,
+    "within_option1_total_cap": true
+  }
+}
