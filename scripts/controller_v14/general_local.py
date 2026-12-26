@@ -15,6 +15,7 @@ from general_bridge import (
     HARVEST_INFRA_STATUSES,
     ResourceCostMismatch,
     _STD_BRIDGE_RK_RE,
+    _note_is_ambiguous_for_request,
     queue_row_belongs_to,
 )
 from general_store import atomic, encoded, evidence, immutable, lock, scoped
@@ -46,6 +47,35 @@ _DISPUTED_QUEUE_RE = re.compile(
 _DISPUTED_TOKEN_PART_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
+def _argv_task_flag_matches(row, av, cgr):
+    """Ensure argv --task/--task= (when present) never contradicts argv_task, codex_general.request, or note-only binding."""
+    argv = row.get("argv")
+    if argv is None:
+        return True
+    if not isinstance(argv, list) or not all(isinstance(tok, str) for tok in argv):
+        return False
+    task_vals = []
+    for idx_a, tok_a in enumerate(argv):
+        if tok_a == "--task":
+            if idx_a + 1 >= len(argv):
+                return False
+            task_vals.append(argv[idx_a + 1].strip())
+        elif tok_a.startswith("--task="):
+            task_vals.append(tok_a.split("=", 1)[1].strip())
+    if len(task_vals) > 1:
+        return False
+    if not task_vals:
+        return True
+    tok = task_vals[0]
+    if not tok:
+        return False
+    if av:
+        return tok == av
+    if cgr:
+        return tok == cgr
+    return False
+
+
 def _disputed_queue_task_ids(controller, topic, request_ids, *, tasks_snapshot=None, known_requests=None):
     """Collect task IDs + original binding snapshots (tid@orig_rk or tid@TOPIC) from gpu_tasks.json."""
     if isinstance(request_ids, str):
@@ -74,13 +104,14 @@ def _disputed_queue_task_ids(controller, topic, request_ids, *, tasks_snapshot=N
         known_rks = set(by_rk_d) if isinstance(by_rk_d, dict) else set()
     else:
         known_rks = set(known_requests)
+    all_rks = sorted(req_set | known_rks)
     by_tid: dict[str, str] = {}
     has_unparseable = False
     for row in tasks:
         if not isinstance(row, dict):
             has_unparseable = True
             continue
-        matched_rks = [r for r in sorted(req_set) if queue_row_belongs_to(row, r, known_requests=known_rks)]
+        matched_rks = [r for r in sorted(req_set) if queue_row_belongs_to(row, r, known_requests=all_rks)]
         same_req = bool(matched_rks)
         same_active = row.get("topic") == topic and (
             row.get("status") in {"pending", "queued", "running", "allocating"}
@@ -105,25 +136,25 @@ def _disputed_queue_task_ids(controller, topic, request_ids, *, tasks_snapshot=N
                     bind = "CONFLICT"
                 else:
                     cgr = raw_cgr or ""
-                    if av and cgr and av != cgr:
+                    note_s = row.get("note")
+                    matched_all = [r for r in all_rks if queue_row_belongs_to(row, r, known_requests=all_rks)]
+                    if (av and cgr and av != cgr) or not _argv_task_flag_matches(row, av, cgr):
                         bind = "CONFLICT"
                     elif cgr:
                         bind = cgr if _DISPUTED_TOKEN_PART_RE.fullmatch(cgr) else "CONFLICT"
-                    elif av:
-                        if av in req_set or av in known_rks or _STD_BRIDGE_RK_RE.fullmatch(av) or not matched_rks:
-                            bind = av if _DISPUTED_TOKEN_PART_RE.fullmatch(av) else "CONFLICT"
-                        elif len(matched_rks) == 1:
-                            cand_b = matched_rks[0]
-                            bind = cand_b if _DISPUTED_TOKEN_PART_RE.fullmatch(cand_b) else "CONFLICT"
+                    elif av and (av in all_rks or _STD_BRIDGE_RK_RE.fullmatch(av)):
+                        bind = av if _DISPUTED_TOKEN_PART_RE.fullmatch(av) else "CONFLICT"
+                    elif len(matched_all) == 1:
+                        cand_b = matched_all[0]
+                        if (not _note_is_ambiguous_for_request(note_s, cand_b, all_rks)
+                                and _DISPUTED_TOKEN_PART_RE.fullmatch(cand_b)):
+                            bind = cand_b
                         else:
                             bind = "CONFLICT"
-                    elif len(matched_rks) == 1:
-                        cand_b = matched_rks[0]
-                        bind = cand_b if _DISPUTED_TOKEN_PART_RE.fullmatch(cand_b) else "CONFLICT"
-                    elif len(matched_rks) > 1:
+                    elif len(matched_all) > 1:
                         bind = "CONFLICT"
                     else:
-                        bind = "TOPIC"
+                        bind = "CONFLICT" if _note_is_ambiguous_for_request(note_s, "", all_rks) else "TOPIC"
             if tid in by_tid and by_tid[tid] != bind:
                 by_tid[tid] = "CONFLICT"
             else:
@@ -1387,14 +1418,35 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                             bound_ok = False
                         elif orig_bind == "TOPIC":
                             raw_cgr = cg_t.get("request") if isinstance(cg_t, dict) else None
+                            av_ok_topic = (
+                                raw_av in (None, "")
+                                or (
+                                    isinstance(raw_av, str)
+                                    and raw_av == raw_av.strip()
+                                    and raw_av not in known_rks_ops
+                                    and not _STD_BRIDGE_RK_RE.fullmatch(raw_av)
+                                )
+                            )
+                            note_has_any_rk = (
+                                any(queue_row_belongs_to(trow, krk, known_requests=known_rks_ops) for krk in known_rks_ops)
+                                or _note_is_ambiguous_for_request(trow.get("note"), "", known_rks_ops)
+                            )
                             bound_ok = (
                                 trow.get("topic") == topic
-                                and raw_av in (None, "")
                                 and raw_cgr in (None, "")
+                                and av_ok_topic
+                                and not note_has_any_rk
+                                and _argv_task_flag_matches(trow, raw_av or "", "")
                             )
                         else:
                             raw_cgr = cg_t.get("request") if isinstance(cg_t, dict) else None
-                            if raw_cgr is not None and raw_cgr != "" and raw_cgr != orig_bind:
+                            if raw_cgr is not None and (not isinstance(raw_cgr, str) or raw_cgr != raw_cgr.strip()):
+                                bound_ok = False
+                            elif raw_av is not None and (not isinstance(raw_av, str) or raw_av != raw_av.strip()):
+                                bound_ok = False
+                            elif raw_cgr is not None and raw_cgr != "" and raw_cgr != orig_bind:
+                                bound_ok = False
+                            elif not _argv_task_flag_matches(trow, raw_av or "", raw_cgr or ""):
                                 bound_ok = False
                             elif raw_av is not None and raw_av != "" and raw_av != orig_bind:
                                 is_custom_slug = (
@@ -1403,14 +1455,21 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                                     and raw_cgr in (None, "")
                                     and raw_av not in known_rks_ops
                                     and not _STD_BRIDGE_RK_RE.fullmatch(raw_av)
-                                    and not raw_av.startswith(f"{topic}-")
                                 )
-                                bound_ok = is_custom_slug and queue_row_belongs_to(trow, orig_bind, known_requests=known_rks_ops)
+                                bound_ok = (
+                                    is_custom_slug
+                                    and queue_row_belongs_to(trow, orig_bind, known_requests=known_rks_ops)
+                                    and not _note_is_ambiguous_for_request(trow.get("note"), orig_bind, known_rks_ops)
+                                )
                             else:
                                 bound_ok = (
                                     (raw_av == orig_bind)
                                     or (raw_cgr == orig_bind)
-                                    or (raw_cgr in (None, "") and queue_row_belongs_to(trow, orig_bind, known_requests=known_rks_ops))
+                                    or (
+                                        raw_cgr in (None, "")
+                                        and queue_row_belongs_to(trow, orig_bind, known_requests=known_rks_ops)
+                                        and not _note_is_ambiguous_for_request(trow.get("note"), orig_bind, known_rks_ops)
+                                    )
                                 )
                         if (not bound_ok
                                 or trow.get("status") not in {"done", "failed", "cancelled"}

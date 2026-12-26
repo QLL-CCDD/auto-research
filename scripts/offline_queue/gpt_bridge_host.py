@@ -1798,6 +1798,7 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                     if cg_r and cg_r != rk:
                         return False
                     is_custom_slug_t = False
+                    is_note_only_t = False
                     if av_t and av_t != rk:
                         note_t = str(task_obj.get("note") or "")
                         if (cg_r or av_t in _known_bridge_rks or bool(_std_bridge_rk_pat.fullmatch(av_t))
@@ -1805,6 +1806,12 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                                 or _note_is_ambiguous_for_request(note_t, rk, _known_bridge_rks)):
                             return False
                         is_custom_slug_t = True
+                    elif not av_t and not cg_r:
+                        note_t = str(task_obj.get("note") or "")
+                        if (not _rk_word_pat.search(note_t)
+                                or _note_is_ambiguous_for_request(note_t, rk, _known_bridge_rks)):
+                            return False
+                        is_note_only_t = True
                     if isinstance(cg_t, dict):
                         cg_a = str(cg_t.get("attempt") or "").strip()
                         if cg_a and (not att_id or cg_a != att_id):
@@ -1816,12 +1823,12 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                             return False
                         for i_c, tok_c in enumerate(argv_c):
                             if tok_c == "--task":
-                                if i_c + 1 >= len(argv_c) or argv_c[i_c + 1].strip() != expected_tok:
+                                if is_note_only_t or i_c + 1 >= len(argv_c) or argv_c[i_c + 1].strip() != expected_tok:
                                     return False
                             elif tok_c.startswith("--task="):
-                                if tok_c.split("=", 1)[1].strip() != expected_tok:
+                                if is_note_only_t or tok_c.split("=", 1)[1].strip() != expected_tok:
                                     return False
-                    return av_t == rk or cg_r == rk or is_custom_slug_t
+                    return av_t == rk or cg_r == rk or is_custom_slug_t or is_note_only_t
 
                 def _is_monitor_pre_remote_cancel(task: dict) -> bool:
                     return (
@@ -1858,40 +1865,9 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                     )
 
                 def _is_legacy_cancelled_zero_gpu(task: dict) -> bool:
-                    cg_l = task.get("codex_general")
-                    if cg_l is not None and not isinstance(cg_l, dict):
+                    if not _task_has_exact_request_binding(task):
                         return False
-                    cg_lr = str(cg_l.get("request") or "").strip() if isinstance(cg_l, dict) else ""
-                    if cg_lr and cg_lr != rk:
-                        return False
-                    if isinstance(cg_l, dict):
-                        cg_la = str(cg_l.get("attempt") or "").strip()
-                        if cg_la and (not att_id or cg_la != att_id):
-                            return False
-                    av_l = str(task.get("argv_task") or "").strip()
-                    is_custom_slug_l = False
-                    if av_l and av_l != rk:
-                        note_l = str(task.get("note") or "")
-                        if (cg_lr or av_l in _known_bridge_rks or bool(_std_bridge_rk_pat.fullmatch(av_l))
-                                or not _rk_word_pat.search(note_l)
-                                or _note_is_ambiguous_for_request(note_l, rk, _known_bridge_rks)):
-                            return False
-                        is_custom_slug_l = True
-                    elif not av_l and not cg_lr:
-                        if _note_is_ambiguous_for_request(str(task.get("note") or ""), rk, _known_bridge_rks):
-                            return False
-                    expected_tok_l = av_l if is_custom_slug_l else rk
                     argv_l = task.get("argv")
-                    if isinstance(argv_l, list) and all(isinstance(tok, str) for tok in argv_l):
-                        if sum(1 for p in argv_l if p.split("=", 1)[0] == "--task") > 1:
-                            return False
-                        for i_l, tok_l in enumerate(argv_l):
-                            if tok_l == "--task":
-                                if i_l + 1 >= len(argv_l) or argv_l[i_l + 1].strip() != expected_tok_l:
-                                    return False
-                            elif tok_l.startswith("--task="):
-                                if tok_l.split("=", 1)[1].strip() != expected_tok_l:
-                                    return False
                     return (
                         task.get("status") == "cancelled"
                         and task.get("reconcile_needed") is not True
@@ -3085,11 +3061,11 @@ def reconcile_harvest_actual_cost(
                 tp_sha_q = str(p.get("harvest_sha256") or "").strip().lower()
                 map_sha_q = str(sha_map_q.get(tid) or "").strip().lower()
                 if map_sha_q != tp_sha_q:
-                    raise ValueError(f"queue sync proof harvest_sha256_by_task mismatch for {tid}")
+                    raise ValueError(f"queue sync proof harvest_sha256_by_task sha256 mismatch for {tid}")
                 top_sha_q = str(check_proof.get("harvest_sha256") or "").strip().lower()
                 if len(check_proof["tasks"]) == 1:
                     if top_sha_q != tp_sha_q:
-                        raise ValueError(f"queue sync proof top-level harvest_sha256 mismatch for {tid}")
+                        raise ValueError(f"queue sync proof top-level harvest_sha256 sha256 mismatch for {tid}")
                 elif top_sha_q != "":
                     raise ValueError(f"queue sync multi-task proof must have empty top-level harvest_sha256")
                 if (t.get("status") == "done" or str(t.get("result_sha256") or "").strip() or tp_sha_q):
@@ -4375,16 +4351,12 @@ def _extract_json_from_text(text: str) -> dict | None:
     if not s:
         return None
     try:
-        obj = json.loads(s)
-        if isinstance(obj, dict):
-            return obj
+        return _load_json_object_strict(s.encode("utf-8"), "readonly last_message JSON")
     except ValueError:
         pass
     for m in re.finditer(r"```json\s*(\{.*?\})\s*```", s, re.S):
         try:
-            obj = json.loads(m.group(1))
-            if isinstance(obj, dict):
-                return obj
+            return _load_json_object_strict(m.group(1).encode("utf-8"), "readonly last_message fenced JSON")
         except ValueError:
             continue
     return None
@@ -4850,7 +4822,7 @@ def _valid_attempt_reply(attempt_dir: Path, contract: dict, attempt_id: str) -> 
     for p in cand_paths:
         if p.is_file():
             try:
-                rep = json.loads(p.read_text(encoding="utf-8-sig"))
+                rep = _load_json_object_strict(p.read_bytes(), f"attempt reply {p.name}")
                 break
             except (OSError, ValueError):
                 return None

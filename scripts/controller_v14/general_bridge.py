@@ -232,6 +232,7 @@ class Bridge:
             by_rk_c = bstate_c.get("by_request_key")
             jobs_c = bstate_c.get("jobs")
             is_custom_slug = False
+            is_note_only = False
             if av_task and av_task != request_id:
                 if (cg_req or (isinstance(by_rk_c, dict) and av_task in by_rk_c)
                         or bool(_STD_BRIDGE_RK_RE.fullmatch(av_task))
@@ -240,8 +241,11 @@ class Bridge:
                     return False
                 is_custom_slug = True
             elif not av_task and not cg_req:
-                if _note_is_ambiguous_for_request(row.get("note"), request_id, (by_rk_c if isinstance(by_rk_c, dict) else None)):
+                known_c = by_rk_c if isinstance(by_rk_c, dict) else None
+                if (not queue_row_belongs_to(row, request_id, known_requests=known_c)
+                        or _note_is_ambiguous_for_request(row.get("note"), request_id, known_c)):
                     return False
+                is_note_only = True
             if isinstance(cg, dict):
                 cg_att = str(cg.get("attempt") or "").strip()
                 if cg_att:
@@ -257,10 +261,10 @@ class Bridge:
             expected_task_tok = av_task if is_custom_slug else request_id
             for idx_a, tok_a in enumerate(argv):
                 if tok_a == "--task":
-                    if idx_a + 1 >= len(argv) or argv[idx_a + 1].strip() != expected_task_tok:
+                    if is_note_only or idx_a + 1 >= len(argv) or argv[idx_a + 1].strip() != expected_task_tok:
                         return False
                 elif tok_a.startswith("--task="):
-                    if tok_a.split("=", 1)[1].strip() != expected_task_tok:
+                    if is_note_only or tok_a.split("=", 1)[1].strip() != expected_task_tok:
                         return False
         queue = load_queue(self.state_path.parent, self.repository, require_deployed=False)
         output = queue._local_json(argv)
