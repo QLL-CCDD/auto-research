@@ -1,0 +1,384 @@
+{
+  "experiment_id": "AR101-06",
+  "stage": "stage0b_puzzle4x4_funnel2_s101",
+  "env_id": "puzzle-4x4-play-singletask-task4-v0",
+  "seed": 101,
+  "machine": "beijin-4090D-8-node-01",
+  "gpu": "NVIDIA GeForce RTX 4090 D",
+  "fp32_strict": true,
+  "eval_episodes_crn": 50,
+  "generated_utc": "2026-12-26T04:55:00.275960+00:00",
+  "dataset_sha256": {
+    "puzzle-4x4-play-v0.npz": "396a029c4c347498eed3e21cd85f99c72c56f786e84c29787715808f27cdfe8a",
+    "puzzle-4x4-play-v0-val.npz": "472324d739ed9d029600fd112738d2602b15a7a3039d03ce91265b65c5943d4d"
+  },
+  "arms": {
+    "BasinAC_HardMask": {
+      "has_final": true,
+      "param_count": 7977240,
+      "total_wall_s": 12174.453321492008,
+      "config": {
+        "K": 8,
+        "hidden": 512,
+        "mdn_hidden": 512,
+        "beta": 1.0,
+        "lambda_0": 0.25,
+        "dead_p_mask": 0.001,
+        "head_weight_mode": "hard_mask",
+        "o2o_freeze_mdn": true,
+        "o2o_pex_heads": 2,
+        "gamma": 0.99,
+        "tau": 0.005,
+        "lr": 0.0003
+      },
+      "off_100k_sr": 2.0,
+      "off_250k_sr": 0.0,
+      "off_500k_sr": 2.0,
+      "off_500k_ret": -2096.78,
+      "o2o_100k_sr": 30.0,
+      "o2o_250k_sr": 100.0,
+      "o2o_250k_ret": -520.42,
+      "o2o_500k_sr": 100.0,
+      "o2o_500k_ret": -498.86,
+      "o2o_500k_ret_std": 21.078908890167916,
+      "o2o_500k_inf_ms": 2.1673749821277952,
+      "o2o_500k_onhead_pct": 89.11353032659409,
+      "checkpoints": {
+        "offline_100000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 2.0,
+          "any_success_rate_pct": 2.0,
+          "return_mean": -3046.1,
+          "return_std": 670.9658784170772,
+          "length_mean": 495.92,
+          "infer_ms_per_step": 1.1853054705498125,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "offline_250000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 0.0,
+          "any_success_rate_pct": 0.0,
+          "return_mean": -2684.52,
+          "return_std": 846.4660711452054,
+          "length_mean": 500.0,
+          "infer_ms_per_step": 1.18160088354256,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "offline_500000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 2.0,
+          "any_success_rate_pct": 2.0,
+          "return_mean": -2096.78,
+          "return_std": 305.4621606680605,
+          "length_mean": 498.98,
+          "infer_ms_per_step": 1.1791045032467746,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "o2o_100000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 30.0,
+          "any_success_rate_pct": 30.0,
+          "return_mean": -1101.38,
+          "return_std": 335.6010065539137,
+          "length_mean": 388.92,
+          "infer_ms_per_step": 1.7451240917426654,
+          "online_head_pick_rate_pct": 86.95361513936028
+        },
+        "o2o_250000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 100.0,
+          "any_success_rate_pct": 100.0,
+          "return_mean": -520.42,
+          "return_std": 30.018720825511537,
+          "length_mean": 106.6,
+          "infer_ms_per_step": 1.7978027716211757,
+          "online_head_pick_rate_pct": 92.73921200750469
+        },
+        "o2o_500000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 100.0,
+          "any_success_rate_pct": 100.0,
+          "return_mean": -498.86,
+          "return_std": 21.078908890167916,
+          "length_mean": 102.88,
+          "infer_ms_per_step": 2.1673749821277952,
+          "online_head_pick_rate_pct": 89.11353032659409
+        }
+      }
+    },
+    "BasinAC_ParamMatched": {
+      "has_final": true,
+      "param_count": 4977880,
+      "total_wall_s": 12588.171338077984,
+      "config": {
+        "K": 8,
+        "hidden": 400,
+        "mdn_hidden": 400,
+        "beta": 1.0,
+        "lambda_0": 0.25,
+        "dead_p_mask": 0.001,
+        "head_weight_mode": "hard_mask",
+        "o2o_freeze_mdn": true,
+        "o2o_pex_heads": 2,
+        "gamma": 0.99,
+        "tau": 0.005,
+        "lr": 0.0003
+      },
+      "off_100k_sr": 0.0,
+      "off_250k_sr": 2.0,
+      "off_500k_sr": 4.0,
+      "off_500k_ret": -2028.94,
+      "o2o_100k_sr": 0.0,
+      "o2o_250k_sr": 0.0,
+      "o2o_250k_ret": -1290.38,
+      "o2o_500k_sr": 0.0,
+      "o2o_500k_ret": -1274.86,
+      "o2o_500k_ret_std": 14.413896072887441,
+      "o2o_500k_inf_ms": 1.7894808002607896,
+      "o2o_500k_onhead_pct": 91.14,
+      "checkpoints": {
+        "offline_100000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 0.0,
+          "any_success_rate_pct": 0.0,
+          "return_mean": -2482.74,
+          "return_std": 385.6405481792598,
+          "length_mean": 500.0,
+          "infer_ms_per_step": 1.2762422147998587,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "offline_250000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 2.0,
+          "any_success_rate_pct": 2.0,
+          "return_mean": -2464.66,
+          "return_std": 744.0100432117835,
+          "length_mean": 497.04,
+          "infer_ms_per_step": 1.274114696727245,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "offline_500000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 4.0,
+          "any_success_rate_pct": 4.0,
+          "return_mean": -2028.94,
+          "return_std": 223.27708435932246,
+          "length_mean": 489.8,
+          "infer_ms_per_step": 1.174611153788203,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "o2o_100000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 0.0,
+          "any_success_rate_pct": 0.0,
+          "return_mean": -1290.14,
+          "return_std": 38.617099839319884,
+          "length_mean": 500.0,
+          "infer_ms_per_step": 1.7744134791428223,
+          "online_head_pick_rate_pct": 95.672
+        },
+        "o2o_250000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 0.0,
+          "any_success_rate_pct": 0.0,
+          "return_mean": -1290.38,
+          "return_std": 32.28181531450795,
+          "length_mean": 500.0,
+          "infer_ms_per_step": 1.7726351784053258,
+          "online_head_pick_rate_pct": 92.456
+        },
+        "o2o_500000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 0.0,
+          "any_success_rate_pct": 0.0,
+          "return_mean": -1274.86,
+          "return_std": 14.413896072887441,
+          "length_mean": 500.0,
+          "infer_ms_per_step": 1.7894808002607896,
+          "online_head_pick_rate_pct": 91.14
+        }
+      }
+    },
+    "FQL_Official": {
+      "has_final": true,
+      "param_count": 5025294,
+      "total_wall_s": 11392.77557025,
+      "config": {
+        "alpha": 1000.0,
+        "flow_steps": 10,
+        "q_agg": "mean",
+        "normalize_q_loss": false,
+        "distill_reduce": "mean",
+        "actor_layer_norm": false,
+        "o2o_pex_heads": 0,
+        "hidden": 512,
+        "gamma": 0.99,
+        "tau": 0.005,
+        "lr": 0.0003
+      },
+      "off_100k_sr": 2.0,
+      "off_250k_sr": 2.0,
+      "off_500k_sr": 4.0,
+      "off_500k_ret": -2249.64,
+      "o2o_100k_sr": 4.0,
+      "o2o_250k_sr": 0.0,
+      "o2o_250k_ret": -1520.62,
+      "o2o_500k_sr": 100.0,
+      "o2o_500k_ret": -602.92,
+      "o2o_500k_ret_std": 38.295085846620054,
+      "o2o_500k_inf_ms": 0.28194786733639654,
+      "o2o_500k_onhead_pct": 0.0,
+      "checkpoints": {
+        "offline_100000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 2.0,
+          "any_success_rate_pct": 2.0,
+          "return_mean": -2975.68,
+          "return_std": 769.0179826245937,
+          "length_mean": 496.36,
+          "infer_ms_per_step": 0.28810921541165757,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "offline_250000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 2.0,
+          "any_success_rate_pct": 2.0,
+          "return_mean": -2508.02,
+          "return_std": 604.8858897345846,
+          "length_mean": 498.82,
+          "infer_ms_per_step": 0.2894034251574212,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "offline_500000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 4.0,
+          "any_success_rate_pct": 4.0,
+          "return_mean": -2249.64,
+          "return_std": 262.247193311959,
+          "length_mean": 497.16,
+          "infer_ms_per_step": 0.2881588028423981,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "o2o_100000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 4.0,
+          "any_success_rate_pct": 4.0,
+          "return_mean": -1595.08,
+          "return_std": 251.81928758536347,
+          "length_mean": 491.74,
+          "infer_ms_per_step": 0.28222519185390793,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "o2o_250000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 0.0,
+          "any_success_rate_pct": 0.0,
+          "return_mean": -1520.62,
+          "return_std": 306.4030606896739,
+          "length_mean": 500.0,
+          "infer_ms_per_step": 0.2851416067313403,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "o2o_500000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 100.0,
+          "any_success_rate_pct": 100.0,
+          "return_mean": -602.92,
+          "return_std": 38.295085846620054,
+          "length_mean": 124.26,
+          "infer_ms_per_step": 0.28194786733639654,
+          "online_head_pick_rate_pct": 0.0
+        }
+      }
+    },
+    "IQL_MDN_BestOfK": {
+      "has_final": true,
+      "param_count": 4804701,
+      "total_wall_s": 12027.019142934005,
+      "config": {
+        "expectile": 0.9,
+        "K": 8,
+        "hidden": 512,
+        "mdn_hidden": 512,
+        "lambda_0": 0.25,
+        "gamma": 0.99,
+        "tau": 0.005,
+        "lr": 0.0003
+      },
+      "off_100k_sr": 4.0,
+      "off_250k_sr": 4.0,
+      "off_500k_sr": 22.0,
+      "off_500k_ret": -2098.14,
+      "o2o_100k_sr": 2.0,
+      "o2o_250k_sr": 8.0,
+      "o2o_250k_ret": -1682.48,
+      "o2o_500k_sr": 8.0,
+      "o2o_500k_ret": -1389.66,
+      "o2o_500k_ret_std": 235.9136799763846,
+      "o2o_500k_inf_ms": 1.1078411749258048,
+      "o2o_500k_onhead_pct": 0.0,
+      "checkpoints": {
+        "offline_100000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 4.0,
+          "any_success_rate_pct": 4.0,
+          "return_mean": -2160.84,
+          "return_std": 278.72454933141427,
+          "length_mean": 489.48,
+          "infer_ms_per_step": 3.817330047319464,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "offline_250000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 4.0,
+          "any_success_rate_pct": 4.0,
+          "return_mean": -2156.58,
+          "return_std": 330.9132266924367,
+          "length_mean": 494.44,
+          "infer_ms_per_step": 1.0983489803095046,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "offline_500000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 22.0,
+          "any_success_rate_pct": 22.0,
+          "return_mean": -2098.14,
+          "return_std": 361.9209864044913,
+          "length_mean": 472.54,
+          "infer_ms_per_step": 1.1532725253476561,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "o2o_100000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 2.0,
+          "any_success_rate_pct": 2.0,
+          "return_mean": -2179.1,
+          "return_std": 552.7894445446657,
+          "length_mean": 494.76,
+          "infer_ms_per_step": 1.2140688808847662,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "o2o_250000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 8.0,
+          "any_success_rate_pct": 8.0,
+          "return_mean": -1682.48,
+          "return_std": 282.67919909324775,
+          "length_mean": 475.4,
+          "infer_ms_per_step": 1.6239206671407607,
+          "online_head_pick_rate_pct": 0.0
+        },
+        "o2o_500000": {
+          "eval_episodes": 50,
+          "success_rate_pct": 8.0,
+          "any_success_rate_pct": 8.0,
+          "return_mean": -1389.66,
+          "return_std": 235.9136799763846,
+          "length_mean": 476.58,
+          "infer_ms_per_step": 1.1078411749258048,
+          "online_head_pick_rate_pct": 0.0
+        }
+      }
+    }
+  }
+}
