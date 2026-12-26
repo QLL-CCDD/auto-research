@@ -2101,15 +2101,16 @@ class Controller:
                 if (ug0 is None or uc0 is None or ug1 is None or uc1 is None
                         or dg_u is None or dc_u is None
                         or ug0 < 0 or uc0 < 0 or dg_u < 0 or dc_u < 0
-                        or (dg_u <= 1e-9 and dc_u <= 1e-9)
                         or ug1 + 1e-6 < ug0 or uc1 + 1e-3 < uc0
                         or abs(dg_u - round(ug1 - ug0, 6)) > 1e-6
                         or abs(dc_u - round(uc1 - uc0, 6)) > 1e-3):
                     raise ValueError(f"legacy_alias_upgrades[{idx_u}] has invalid or non-monotonic bounds/deltas")
                 td_list = u.get("tasks_delta")
+                has_task_progress = False
                 if td_list is not None:
                     if not isinstance(td_list, list) or not all(isinstance(td, dict) for td in td_list):
                         raise ValueError(f"legacy_alias_upgrades[{idx_u}] has malformed tasks_delta")
+                    seen_td_tids: set[str] = set()
                     for td in td_list:
                         td_tid = str(td.get("task_id") or "")
                         tg0 = self._safe_finite_float(td.get("previous_actual_gpuh"))
@@ -2119,6 +2120,7 @@ class Controller:
                         tc1 = self._safe_finite_float(td.get("new_cpu_seconds"))
                         tdc = self._safe_finite_float(td.get("delta_cpu_seconds"))
                         if (td_tid not in valid_proof_tids
+                                or td_tid in seen_td_tids
                                 or tg0 is None or tg1 is None or tdg is None
                                 or tc0 is None or tc1 is None or tdc is None
                                 or tg0 < 0 or tc0 < 0 or tdg < 0 or tdc < 0
@@ -2127,6 +2129,10 @@ class Controller:
                                 or abs(tdg - round(tg1 - tg0, 6)) > 1e-6
                                 or abs(tdc - round(tc1 - tc0, 6)) > 1e-3):
                             raise ValueError(f"legacy_alias_upgrades[{idx_u}] has invalid tasks_delta arithmetic")
+                        seen_td_tids.add(td_tid)
+                    has_task_progress = bool(td_list)
+                if dg_u <= 1e-9 and dc_u <= 1e-9 and not has_task_progress:
+                    raise ValueError(f"legacy_alias_upgrades[{idx_u}] has invalid or non-monotonic bounds/deltas")
                 if prev_g is not None and (abs(ug0 - prev_g) > 1e-6 or abs(uc0 - prev_c) > 1e-3):
                     raise ValueError(f"legacy_alias_upgrades[{idx_u}] breaks contiguous audit chain")
                 if abs(ug0 - old_gpu) <= 1e-6 and abs(uc0 - old_cpu) <= 1e-3:
@@ -2141,9 +2147,33 @@ class Controller:
                 allow_verified_reconciled_harvest=(not is_science),
                 allow_verified_science_harvest=is_science,
             )
-            if abs(new_gpu_r - old_gpu) <= 1e-6 and abs(new_cpu_r - old_cpu) <= 1e-3:
-                if isinstance(prev_synced_upgrades, list) and prev_synced_upgrades and upgrades != prev_synced_upgrades:
-                    raise ValueError("Bridge legacy_alias_upgrades changed without a positive cost delta")
+
+            # Collect ALL matching slots across active batch, accepted history[], and reopened_batches[]
+            matched_slots: list[tuple[str, str, dict]] = []
+            batch = state.get("batch")
+            if isinstance(batch, dict):
+                for iname, s in (batch.get("items") or {}).items():
+                    if isinstance(s, dict) and s.get("request") == request_id:
+                        matched_slots.append(("batch", iname, s))
+            for h_entry in (state.get("history") or []):
+                if isinstance(h_entry, dict):
+                    for iname, s in (h_entry.get("items") or {}).items():
+                        if isinstance(s, dict) and s.get("request") == request_id:
+                            matched_slots.append(("history", iname, s))
+            for rb in (state.get("reopened_batches") or []):
+                rb_batch = rb.get("batch") if isinstance(rb, dict) else None
+                if isinstance(rb_batch, dict):
+                    for iname, s in (rb_batch.get("items") or {}).items():
+                        if isinstance(s, dict) and s.get("request") == request_id:
+                            matched_slots.append(("reopened_batches", iname, s))
+
+            slots_match_proof = all(s.get(proof_key) == proof for _, _, s in matched_slots)
+            rb_match_upgrades = all(rb_e.get("legacy_alias_upgrades") == upgrades for rb_e in reopened_cost_entries)
+            same_agg = abs(new_gpu_r - old_gpu) <= 1e-6 and abs(new_cpu_r - old_cpu) <= 1e-3
+            if (same_agg
+                    and slots_match_proof
+                    and (prev_synced_upgrades == upgrades or (not prev_synced_upgrades and bool(matched_slots)))
+                    and (rb_match_upgrades or (not prev_synced_upgrades and bool(matched_slots)))):
                 return {
                     "topic": topic, "request": request_id, "idempotent": True,
                     "delta_gpuh": 0.0, "delta_cpu_seconds": 0.0, "spent": state["spent"],
@@ -2164,25 +2194,6 @@ class Controller:
             spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + delta_cpu, 6)
             new_cost = {"gpu_hours": new_gpu_r, "cpu_seconds": new_cpu_r}
             overrun = exceeds(state["spent"], effective_budget(state, area=area, repository=self.repository))
-
-            # Collect ALL matching slots across active batch, accepted history[], and reopened_batches[]
-            matched_slots: list[tuple[str, str, dict]] = []
-            batch = state.get("batch")
-            if isinstance(batch, dict):
-                for iname, s in (batch.get("items") or {}).items():
-                    if isinstance(s, dict) and s.get("request") == request_id:
-                        matched_slots.append(("batch", iname, s))
-            for h_entry in (state.get("history") or []):
-                if isinstance(h_entry, dict):
-                    for iname, s in (h_entry.get("items") or {}).items():
-                        if isinstance(s, dict) and s.get("request") == request_id:
-                            matched_slots.append(("history", iname, s))
-            for rb in (state.get("reopened_batches") or []):
-                rb_batch = rb.get("batch") if isinstance(rb, dict) else None
-                if isinstance(rb_batch, dict):
-                    for iname, s in (rb_batch.get("items") or {}).items():
-                        if isinstance(s, dict) and s.get("request") == request_id:
-                            matched_slots.append(("reopened_batches", iname, s))
 
             for container_kind, slot_item_name, slot in matched_slots:
                 slot["cost"] = new_cost

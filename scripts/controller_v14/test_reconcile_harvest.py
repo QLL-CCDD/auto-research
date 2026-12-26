@@ -5115,6 +5115,71 @@ class TestReopenHandoffWithReconciledHarvest(LocalFlowTests):
         q_fl["attempt_records"] = [{"attempt": 1, "wall_s": 6.0, "rc": 2}]
         self.assertTrue(self.ctrl.bridge._row_is_verified_reconciled_harvest(q_fl, exec_id))
 
+        # R7-P1-1: Host-legitimate 0-aggregate-delta + positive task-level delta upgrade (reply.json padded aggregate CPU)
+        # MUST sync cleanly (refreshing slot[proof_key] & meta['legacy_alias_upgrades']), then return idempotent=True on replay!
+        raw_h2_v3 = json.dumps({
+            "status": "completed", "request": exec_id, "attempt": att_id,
+            "elapsed_s": 12.0, "wall_s": 48.0, "cpu_s": 60.0, "metrics": {"score": 0.92},
+        }).encode("utf-8")
+        h2_p.write_bytes(raw_h2_v3)
+        sha2_v3 = hashlib.sha256(raw_h2_v3).hexdigest()
+        # Simulate aggregate proof cpu_seconds already padded to 500.0 by reply.json while T7B task cpu rises 20 -> 60 (+40s)
+        bs_pad = copy.deepcopy(bs_u2)
+        p_pad_old = copy.deepcopy(p_u2)
+        p_pad_old["cpu_seconds"] = 500.0
+        p_pad_old["legacy_alias_upgrades"][-1]["new_cpu_seconds"] = 500.0
+        p_pad_old["legacy_alias_upgrades"][-1]["delta_cpu_seconds"] = round(
+            500.0 - p_pad_old["legacy_alias_upgrades"][-1]["previous_cpu_seconds"], 6
+        )
+        # Set controller state to reflect old padded proof at 500.0 CPU before task-level upgrade
+        st_pad = general_local.read_state(area)
+        st_pad["requests"][exec_id]["science_harvest_collect"]["cpu_seconds"] = 500.0
+        st_pad["requests"][exec_id]["science_harvest_collect"]["legacy_alias_upgrades"] = copy.deepcopy(
+            p_pad_old["legacy_alias_upgrades"]
+        )
+        for s_pad in st_pad["batch"]["items"].values():
+            if s_pad.get("request") == exec_id:
+                s_pad["cost"]["cpu_seconds"] = 500.0
+                s_pad["reconciled_science_harvest"] = copy.deepcopy(p_pad_old)
+        (area / "state.json").write_text(json.dumps(st_pad, indent=2), encoding="utf-8")
+        # Now build upgraded Bridge proof with delta_gpuh=0.0, delta_cpu_seconds=0.0, tasks_delta=[T7B +40s]
+        p_pad_new = copy.deepcopy(p_pad_old)
+        p_pad_new["harvest_sha256_by_task"]["T7B"] = sha2_v3
+        p_pad_new["tasks"][1]["harvest_sha256"] = sha2_v3
+        p_pad_new["tasks"][1]["cpu_seconds"] = 60.0
+        p_pad_new["tasks"][1]["cpu_seconds_source"] = "reported"
+        p_pad_new["legacy_alias_upgrades"].append({
+            "previous_actual_gpuh": new_g2, "previous_cpu_seconds": 500.0,
+            "new_actual_gpuh": new_g2, "new_cpu_seconds": 500.0,
+            "delta_gpuh": 0.0, "delta_cpu_seconds": 0.0,
+            "tasks_delta": [{
+                "task_id": "T7B", "previous_actual_gpuh": gpuh_48, "new_actual_gpuh": gpuh_48,
+                "delta_gpuh": 0.0, "previous_cpu_seconds": 20.0, "new_cpu_seconds": 60.0,
+                "delta_cpu_seconds": 40.0,
+            }],
+            "note": "r7-p1-1-reply-padded-task-upgrade", "at": "2026-12-26T00:02:00Z",
+        })
+        bs_pad["by_request_key"][exec_id].update(actual_gpuh=new_g2, reconciled_science_harvest=copy.deepcopy(p_pad_new))
+        bs_pad["jobs"][exec_mid].update(actual_gpuh=new_g2, reconciled_science_harvest=copy.deepcopy(p_pad_new))
+        self.save(self.state_path, bs_pad)
+        q_pad = copy.deepcopy(q_u2)
+        q_pad["tasks"][1]["result_sha256"] = sha2_v3
+        (self.state_path.parent / "gpu_tasks.json").write_text(json.dumps(q_pad), encoding="utf-8")
+        with mock.patch.dict(os.environ, mon_env):
+            res_pad_1 = self.ctrl.sync_harvest_upgrade(self.topic, exec_id)
+            self.assertFalse(res_pad_1["idempotent"])
+            self.assertEqual(res_pad_1["delta_gpuh"], 0.0)
+            self.assertEqual(res_pad_1["delta_cpu_seconds"], 0.0)
+            st_pad_after = general_local.read_state(area)
+            synced_slot = next(s for s in st_pad_after["batch"]["items"].values() if s.get("request") == exec_id)
+            self.assertEqual(synced_slot["reconciled_science_harvest"], p_pad_new)
+            self.assertEqual(
+                st_pad_after["requests"][exec_id]["science_harvest_collect"]["legacy_alias_upgrades"],
+                p_pad_new["legacy_alias_upgrades"],
+            )
+            res_pad_2 = self.ctrl.sync_harvest_upgrade(self.topic, exec_id)
+            self.assertTrue(res_pad_2["idempotent"])
+
 
 if __name__ == "__main__":
     unittest.main()
