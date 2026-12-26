@@ -125,7 +125,7 @@ class DecoupledMDN(nn.Module):
             sigma = (self.sigma_min + (self.sigma_max - self.sigma_min) * torch.sigmoid(raw_sig)).unsqueeze(-1)
         return logits, p_hat, nu, sigma
 
-    def nll_loss(self, obs: torch.Tensor, act: torch.Tensor) -> tuple[torch.Tensor, dict[str, float]]:
+    def nll_loss(self, obs: torch.Tensor, act: torch.Tensor, log_info: bool = True) -> tuple[torch.Tensor, dict[str, float]]:
         """Numerically stable log-domain diagonal/isotropic Gaussian mixture NLL (summed over action dims)."""
         logits, p_hat, nu, sigma = self.forward(obs)
         log_p = F.log_softmax(logits, dim=-1)  # [B, K]
@@ -144,6 +144,8 @@ class DecoupledMDN(nn.Module):
             log_gauss = -0.5 * d_a * math.log(2.0 * math.pi) - d_a * torch.log(sig) - 0.5 * sq_dist / (sig * sig)
         log_mix = torch.logsumexp(log_p + log_gauss, dim=-1)  # [B]
         loss = -log_mix.mean()
+        if not log_info:
+            return loss, {}
         with torch.no_grad():
             ent = -(p_hat * torch.log(p_hat.clamp_min(1e-12))).sum(dim=-1)
             eff_modes = float(torch.exp(ent).mean().item())
@@ -164,10 +166,9 @@ def within_state_q_spread(
     """
     alive = p_hat > dead_thresh
     all_dead = ~alive.any(dim=-1, keepdim=True)
-    if all_dead.any():
-        max_idx = p_hat.argmax(dim=-1, keepdim=True)
-        fallback = torch.zeros_like(alive).scatter_(-1, max_idx, True)
-        alive = torch.where(all_dead, fallback, alive)
+    max_idx = p_hat.argmax(dim=-1, keepdim=True)
+    fallback = torch.zeros_like(alive).scatter_(-1, max_idx, True)
+    alive = torch.where(all_dead, fallback, alive)
     p_clean = torch.where(alive, p_hat, torch.zeros_like(p_hat))
     p_clean = p_clean / p_clean.sum(dim=-1, keepdim=True).clamp_min(1e-12)
     q_safe = torch.where(alive, q_vals, torch.zeros_like(q_vals))
@@ -198,10 +199,9 @@ def support_weighted_lse(
     alive = p_hat > dead_thresh
     # Fallback safeguard if all entries are below dead_thresh in an edge case: keep argmax p_hat
     all_dead = ~alive.any(dim=-1, keepdim=True)
-    if all_dead.any():
-        max_idx = p_hat.argmax(dim=-1, keepdim=True)
-        fallback = torch.zeros_like(alive).scatter_(-1, max_idx, True)
-        alive = torch.where(all_dead, fallback, alive)
+    max_idx = p_hat.argmax(dim=-1, keepdim=True)
+    fallback = torch.zeros_like(alive).scatter_(-1, max_idx, True)
+    alive = torch.where(all_dead, fallback, alive)
 
     # Renormalize p_hat over alive support if dead_thresh > 0
     if dead_thresh > 0.0:
@@ -259,6 +259,7 @@ class BasinACAgent(nn.Module):
         mahalanobis_prox: bool = False,
         num_online_heads: int = 0,  # PEX-style online expansion heads for O2O
         use_mode_selector_head: bool = False,
+        update_critic_tgt_every_step: bool = False,
     ):
         super().__init__()
         self.obs_dim = obs_dim
@@ -279,6 +280,7 @@ class BasinACAgent(nn.Module):
         self.mahalanobis_prox = bool(mahalanobis_prox)
         self.num_online_heads = int(num_online_heads)
         self.use_mode_selector_head = bool(use_mode_selector_head)
+        self.update_critic_tgt_every_step = bool(update_critic_tgt_every_step)
         self.mdn_frozen = False
         self.o2o_active = False
 
@@ -373,6 +375,8 @@ class BasinACAgent(nn.Module):
             # Sync target MDN to frozen offline anchor
             if self.mdn_tgt is not None:
                 self.mdn_tgt.load_state_dict(self.mdn.state_dict())
+        if self.online_actor is not None and self.online_actor_tgt is not None:
+            self.online_actor_tgt.load_state_dict(self.online_actor.state_dict())
 
     def _mdn_forward(self, obs: torch.Tensor, target: bool = False) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         if not self.shared_trunk:
@@ -403,11 +407,14 @@ class BasinACAgent(nn.Module):
     def current_lambda_tilde(self) -> float:
         return float(self.lambda_0 * float(self.q_std_ema.item()) + 1e-4)
 
-    def update_mdn(self, obs: torch.Tensor, act: torch.Tensor) -> dict[str, float]:
+    def current_lambda_tilde_tensor(self) -> torch.Tensor:
+        return self.lambda_0 * self.q_std_ema + 1e-4
+
+    def update_mdn(self, obs: torch.Tensor, act: torch.Tensor, log_info: bool = True) -> dict[str, float]:
         if self.mdn_frozen:
-            return {"mdn_nll": 0.0, "eff_modes": float(self.num_modes), "min_sigma": 0.05}
+            return {"mdn_nll": 0.0, "eff_modes": float(self.num_modes), "min_sigma": 0.05} if log_info else {}
         if not self.shared_trunk:
-            loss, info = self.mdn.nll_loss(obs, act)
+            loss, info = self.mdn.nll_loss(obs, act, log_info=log_info)
         else:
             logits, p_hat, nu, sigma = self._mdn_forward(obs, target=False)
             log_p = F.log_softmax(logits, dim=-1)
@@ -422,9 +429,12 @@ class BasinACAgent(nn.Module):
                 d_a = float(self.act_dim)
                 log_gauss = -0.5 * d_a * math.log(2.0 * math.pi) - d_a * torch.log(sig) - 0.5 * sq_dist / (sig * sig)
             loss = -torch.logsumexp(log_p + log_gauss, dim=-1).mean()
-            with torch.no_grad():
-                ent = -(p_hat * torch.log(p_hat.clamp_min(1e-12))).sum(dim=-1)
-                info = {"mdn_nll": float(loss.item()), "eff_modes": float(torch.exp(ent).mean().item()), "min_sigma": float(sigma.min().item())}
+            if log_info:
+                with torch.no_grad():
+                    ent = -(p_hat * torch.log(p_hat.clamp_min(1e-12))).sum(dim=-1)
+                    info = {"mdn_nll": float(loss.item()), "eff_modes": float(torch.exp(ent).mean().item()), "min_sigma": float(sigma.min().item())}
+            else:
+                info = {}
         self.opt_mdn.zero_grad(set_to_none=True)
         loss.backward()
         self.opt_mdn.step()
@@ -438,6 +448,7 @@ class BasinACAgent(nn.Module):
         nxt_obs: torch.Tensor,
         done: torch.Tensor,
         has_next: bool = True,
+        log_info: bool = True,
     ) -> tuple[torch.Tensor, dict[str, float]]:
         B = obs.shape[0]
         K = self.num_modes
@@ -451,12 +462,12 @@ class BasinACAgent(nn.Module):
                 mu_cur = (nu_cur + delta_cur).clamp(-1.0, 1.0)
                 obs_rep = obs.unsqueeze(1).expand(B, K, self.obs_dim).reshape(B * K, self.obs_dim)
                 q_cur_flat = self.critic_tgt.q_min(obs_rep, mu_cur.reshape(B * K, self.act_dim)).view(B, K)
-                spread = float(within_state_q_spread(q_cur_flat, p_cur, dead_thresh=self.dead_p_mask).item())
+                spread_t = within_state_q_spread(q_cur_flat, p_cur, dead_thresh=self.dead_p_mask).clamp_min(1e-3)
                 if not self.ema_initialized:
-                    self.q_std_ema.fill_(max(spread, 1e-3))
+                    self.q_std_ema.copy_(spread_t)
                     self.ema_initialized = True
                 else:
-                    self.q_std_ema.mul_(0.99).add_(0.01 * max(spread, 1e-3))
+                    self.q_std_ema.mul_(0.99).add_(0.01 * spread_t)
         else:
             with torch.no_grad():
                 # Use EMA target MDN (P0-1b) for stationary Bellman target
@@ -482,13 +493,13 @@ class BasinACAgent(nn.Module):
                     if self.beta_c > 0.0:
                         pen = ((mu_nxt - nu_nxt) ** 2).sum(dim=-1)
                         q_flat = q_flat - self.beta_c * pen
-                    # P0-1a: Within-state multi-head spread (zero cross-state variance!)
-                    spread = float(within_state_q_spread(q_flat, p_nxt, dead_thresh=self.dead_p_mask).item())
+                    # P0-1a: Within-state multi-head spread (zero cross-state variance, pure GPU tensor EMA)
+                    spread_t = within_state_q_spread(q_flat, p_nxt, dead_thresh=self.dead_p_mask).clamp_min(1e-3)
                     if not self.ema_initialized:
-                        self.q_std_ema.fill_(max(spread, 1e-3))
+                        self.q_std_ema.copy_(spread_t)
                         self.ema_initialized = True
                     else:
-                        self.q_std_ema.mul_(0.99).add_(0.01 * max(spread, 1e-3))
+                        self.q_std_ema.mul_(0.99).add_(0.01 * spread_t)
                     lam_tilde = self.lambda_0 * self.q_std_ema + 1e-4
                     if self.backup_mode == "hard_max":
                         alive = p_nxt > max(self.dead_p_mask, 1e-4)
@@ -509,13 +520,15 @@ class BasinACAgent(nn.Module):
                         v_next = torch.maximum(v_next, q_on.max(dim=-1).values)
                 target = rew + self.gamma * (1.0 - done) * v_next
         loss = F.mse_loss(q1, target) + F.mse_loss(q2, target)
+        if not log_info:
+            return loss, {}
         return loss, {
             "critic_loss": float(loss.item()),
             "q_mean": float(q1.detach().mean().item()),
             "within_q_std_ema": float(self.q_std_ema.item()),
         }
 
-    def compute_actor_loss(self, obs: torch.Tensor) -> tuple[torch.Tensor, dict[str, float]]:
+    def compute_actor_loss(self, obs: torch.Tensor, log_info: bool = True) -> tuple[torch.Tensor, dict[str, float]]:
         B = obs.shape[0]
         K = self.num_modes
         with torch.no_grad():
@@ -532,10 +545,9 @@ class BasinACAgent(nn.Module):
             # equal shared-trunk gradient for active minority modes (avoids 19x suppression)
             alive = (p_sg >= self.dead_p_mask).float()
             all_dead = alive.sum(dim=-1, keepdim=True) < 0.5
-            if all_dead.any():
-                max_idx = p_sg.argmax(dim=-1, keepdim=True)
-                fallback = torch.zeros_like(alive).scatter_(-1, max_idx, 1.0)
-                alive = torch.where(all_dead, fallback, alive)
+            max_idx = p_sg.argmax(dim=-1, keepdim=True)
+            fallback = torch.zeros_like(alive).scatter_(-1, max_idx, 1.0)
+            alive = torch.where(all_dead, fallback, alive)
             w_head = alive / alive.sum(dim=-1, keepdim=True).clamp_min(1.0)
         else:
             # Soft occupancy weight sg(p_hat), optionally zeroing below dead_p_mask
@@ -557,12 +569,13 @@ class BasinACAgent(nn.Module):
         s_q = q_val.detach().abs().mean().clamp_min(1e-2)
         if self.mahalanobis_prox:
             # Local Gaussian log-density / Mahalanobis trust region: 0.5 * sum_j ((mu-nu)/sigma)^2
-            # Uses MDN's own learned diagonal sigma_{k,j}(s) to lock off-manifold dims automatically.
             prox = (0.5 * ((mu - nu_sg) / sig_sg.clamp_min(0.05)) ** 2).sum(dim=-1)  # [B, K]
         else:
             prox = ((mu - nu_sg) ** 2).sum(dim=-1)  # [B, K]
         per_head = -q_val / s_q + self.beta * prox
         loss = (w_head * per_head).sum(dim=-1).mean()
+        if not log_info:
+            return loss, {}
         return loss, {
             "actor_loss": float(loss.item()),
             "mean_delta_norm": float(delta.detach().norm(dim=-1).mean().item()),
@@ -577,30 +590,61 @@ class BasinACAgent(nn.Module):
         done: torch.Tensor,
         update_actor: bool = True,
         has_next: bool = True,
+        log_info: bool = True,
     ) -> dict[str, float]:
-        info = self.update_mdn(obs, act)
-        c_loss, c_info = self.compute_critic_loss(obs, act, rew, nxt_obs, done, has_next=has_next)
+        info = self.update_mdn(obs, act, log_info=log_info)
+        c_loss, c_info = self.compute_critic_loss(obs, act, rew, nxt_obs, done, has_next=has_next, log_info=log_info)
         self.opt_critic.zero_grad(set_to_none=True)
         c_loss.backward()
         self.opt_critic.step()
-        info.update(c_info)
+        if log_info:
+            info.update(c_info)
+
+        if self.update_critic_tgt_every_step:
+            with torch.no_grad():
+                for p, pt in zip(self.critic.parameters(), self.critic_tgt.parameters()):
+                    pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
+                if not self.shared_trunk and self.mdn_tgt is not None and not self.mdn_frozen:
+                    for p, pt in zip(self.mdn.parameters(), self.mdn_tgt.parameters()):
+                        pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
 
         if update_actor:
-            a_loss, a_info = self.compute_actor_loss(obs)
+            a_loss, a_info = self.compute_actor_loss(obs, log_info=log_info)
             self.opt_actor.zero_grad(set_to_none=True)
             a_loss.backward()
             self.opt_actor.step()
-            info.update(a_info)
+            if log_info:
+                info.update(a_info)
 
-            # Optional PEX-style online expansion head update during O2O
-            if self.o2o_active and self.online_actor is not None and self.opt_online is not None:
+            # Optional PEX-style online expansion head update during O2O (and offline warm-start BC)
+            if self.online_actor is not None and self.opt_online is not None:
                 B = obs.shape[0]
                 J = self.num_online_heads
+                with torch.no_grad():
+                    K = self.num_modes
+                    _, p_h, nu_h, _ = self._mdn_forward(obs, target=False)
+                    mu_h = (nu_h + self._residual_forward(obs, target=False)).clamp(-1.0, 1.0)
+                    obs_k = obs.unsqueeze(1).expand(B, K, self.obs_dim).reshape(B * K, self.obs_dim)
+                    q_k = self.critic.q_min(obs_k, mu_h.reshape(B * K, self.act_dim)).view(B, K)
+                    sc = q_k - self.current_lambda_tilde_tensor() * torch.log(1.0 / (p_h + 1e-12))
+                    if self.dead_p_mask > 0.0:
+                        sc = torch.where(p_h >= self.dead_p_mask, sc, torch.tensor(-1e9, device=obs.device, dtype=sc.dtype))
+                    top_idx = sc.topk(min(J, K), dim=-1).indices  # [B, min(J,K)]
+                    if J > K:
+                        top_idx = top_idx.repeat(1, (J + K - 1) // K)[:, :J]
+                    tgt_on = mu_h.gather(1, top_idx.unsqueeze(-1).expand(B, J, self.act_dim))
                 mu_on = torch.tanh(self.online_actor(obs).view(B, J, self.act_dim))
-                obs_on = obs.unsqueeze(1).expand(B, J, self.obs_dim).reshape(B * J, self.obs_dim)
-                q_on = self.critic.q_min(obs_on, mu_on.reshape(B * J, self.act_dim)).view(B, J)
-                s_q = q_on.detach().abs().mean().clamp_min(1e-2)
-                on_loss = -(q_on / s_q).mean()
+                if self.o2o_active:
+                    obs_on = obs.unsqueeze(1).expand(B, J, self.obs_dim).reshape(B * J, self.obs_dim)
+                    q_on = self.critic.q_min(obs_on, mu_on.reshape(B * J, self.act_dim)).view(B, J)
+                    s_q = q_on.detach().abs().mean().clamp_min(1e-2)
+                    # Loose trust-region (0.20*beta) prevents step-500k OOD critic blowup on offline-heavy buffer
+                    # while letting PEX online heads expand beyond frozen offline MDN basins.
+                    prox_on = ((mu_on - tgt_on) ** 2).sum(dim=-1)
+                    on_loss = (-q_on / s_q + (0.20 * self.beta) * prox_on).mean()
+                else:
+                    # Offline warm-start: softly align PEX heads to best offline modes (zero OOD shock at step 500k)
+                    on_loss = F.mse_loss(mu_on, tgt_on)
                 self.opt_online.zero_grad(set_to_none=True)
                 on_loss.backward()
                 self.opt_online.step()
@@ -625,12 +669,13 @@ class BasinACAgent(nn.Module):
                 self.opt_selector.step()
 
             with torch.no_grad():
-                for p, pt in zip(self.critic.parameters(), self.critic_tgt.parameters()):
-                    pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
+                if not self.update_critic_tgt_every_step:
+                    for p, pt in zip(self.critic.parameters(), self.critic_tgt.parameters()):
+                        pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
                 if not self.shared_trunk:
                     for p, pt in zip(self.residual_actor.parameters(), self.residual_actor_tgt.parameters()):
                         pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
-                    if self.mdn_tgt is not None and not self.mdn_frozen:
+                    if not self.update_critic_tgt_every_step and self.mdn_tgt is not None and not self.mdn_frozen:
                         for p, pt in zip(self.mdn.parameters(), self.mdn_tgt.parameters()):
                             pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
                 else:
@@ -708,6 +753,9 @@ class ReBRACAgent(nn.Module):
         noise_clip: float = 0.15,
         best_of_k_noise: int = 1,
         best_of_k_std: float = 0.25,
+        actor_layer_norm: bool = True,
+        use_q_min_in_actor: bool = False,
+        update_critic_tgt_every_step: bool = False,
     ):
         super().__init__()
         self.obs_dim = obs_dim
@@ -720,12 +768,14 @@ class ReBRACAgent(nn.Module):
         self.noise_clip = float(noise_clip)
         self.best_of_k_noise = int(best_of_k_noise)
         self.best_of_k_std = float(best_of_k_std)
+        self.use_q_min_in_actor = bool(use_q_min_in_actor)
+        self.update_critic_tgt_every_step = bool(update_critic_tgt_every_step)
 
         self.critic = TwinCritic(obs_dim, act_dim, hidden=hidden, depth=4)
         self.critic_tgt = copy.deepcopy(self.critic)
         for p in self.critic_tgt.parameters():
             p.requires_grad_(False)
-        self.actor = build_mlp(obs_dim, act_dim, hidden=hidden, depth=4, layer_norm=True)
+        self.actor = build_mlp(obs_dim, act_dim, hidden=hidden, depth=4, layer_norm=actor_layer_norm)
         self.actor_tgt = copy.deepcopy(self.actor)
         for p in self.actor_tgt.parameters():
             p.requires_grad_(False)
@@ -741,6 +791,8 @@ class ReBRACAgent(nn.Module):
         done: torch.Tensor,
         update_actor: bool = True,
         has_next: bool = True,
+        nxt_act: torch.Tensor | None = None,
+        log_info: bool = True,
     ) -> dict[str, float]:
         q1, q2 = self.critic(obs, act)
         if not has_next:
@@ -752,33 +804,44 @@ class ReBRACAgent(nn.Module):
                     eps = (torch.randn_like(a_nxt) * self.policy_noise).clamp(-self.noise_clip, self.noise_clip)
                     a_nxt = (a_nxt + eps).clamp(-1.0, 1.0)
                 q_nxt = self.critic_tgt.q_min(nxt_obs, a_nxt)
+                if self.beta_c > 0.0 and nxt_act is not None:
+                    q_nxt = q_nxt - self.beta_c * ((a_nxt - nxt_act) ** 2).sum(dim=-1)
                 target = rew + self.gamma * (1.0 - done) * q_nxt
         c_loss = F.mse_loss(q1, target) + F.mse_loss(q2, target)
         self.opt_critic.zero_grad(set_to_none=True)
         c_loss.backward()
         self.opt_critic.step()
 
-        info = {"critic_loss": float(c_loss.item())}
+        if self.update_critic_tgt_every_step:
+            with torch.no_grad():
+                for p, pt in zip(self.critic.parameters(), self.critic_tgt.parameters()):
+                    pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
+
+        info = {"critic_loss": float(c_loss.item()), "q_mean": float(q1.detach().mean().item())} if log_info else {}
         if update_actor:
             pi = torch.tanh(self.actor(obs))
-            q_val = self.critic.q1_only(obs, pi)
+            q_val = self.critic.q_min(obs, pi) if self.use_q_min_in_actor else self.critic.q1_only(obs, pi)
             s_q = q_val.detach().abs().mean().clamp_min(1e-2)
             bc_loss = ((pi - act) ** 2).sum(dim=-1)
             a_loss = (-q_val / s_q + self.beta * bc_loss).mean()
             self.opt_actor.zero_grad(set_to_none=True)
             a_loss.backward()
             self.opt_actor.step()
-            info["actor_loss"] = float(a_loss.item())
+            if log_info:
+                info["actor_loss"] = float(a_loss.item())
             with torch.no_grad():
-                for p, pt in zip(self.critic.parameters(), self.critic_tgt.parameters()):
-                    pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
+                if not self.update_critic_tgt_every_step:
+                    for p, pt in zip(self.critic.parameters(), self.critic_tgt.parameters()):
+                        pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
                 for p, pt in zip(self.actor.parameters(), self.actor_tgt.parameters()):
                     pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
         return info
 
     @torch.no_grad()
-    def select_action(self, obs: torch.Tensor) -> torch.Tensor:
+    def select_action(self, obs: torch.Tensor, explore_o2o: bool = False, explore_std: float = 0.1) -> torch.Tensor:
         pi = torch.tanh(self.actor(obs))
+        if explore_o2o:
+            return (pi + torch.randn_like(pi) * explore_std).clamp(-1.0, 1.0)
         if self.best_of_k_noise <= 1:
             return pi
         B = obs.shape[0]
@@ -806,6 +869,7 @@ class GMMBCArgmaxQAgent(nn.Module):
         lr: float = 3e-4,
         tau: float = 0.005,
         gamma: float = 0.99,
+        update_critic_tgt_every_step: bool = False,
     ):
         super().__init__()
         self.obs_dim = obs_dim
@@ -814,11 +878,15 @@ class GMMBCArgmaxQAgent(nn.Module):
         self.lambda_0 = float(lambda_0)
         self.tau = float(tau)
         self.gamma = float(gamma)
+        self.update_critic_tgt_every_step = bool(update_critic_tgt_every_step)
         self.critic = TwinCritic(obs_dim, act_dim, hidden=hidden, depth=4)
         self.critic_tgt = copy.deepcopy(self.critic)
         for p in self.critic_tgt.parameters():
             p.requires_grad_(False)
         self.mdn = DecoupledMDN(obs_dim, act_dim, num_modes=num_modes, hidden=mdn_hidden, depth=3)
+        self.mdn_tgt = copy.deepcopy(self.mdn)
+        for p in self.mdn_tgt.parameters():
+            p.requires_grad_(False)
         self.opt_critic = torch.optim.Adam(self.critic.parameters(), lr=lr)
         self.opt_mdn = torch.optim.Adam(self.mdn.parameters(), lr=lr)
         self.register_buffer("q_std_ema", torch.tensor(1.0, dtype=torch.float32))
@@ -833,8 +901,9 @@ class GMMBCArgmaxQAgent(nn.Module):
         done: torch.Tensor,
         update_actor: bool = True,
         has_next: bool = True,
+        log_info: bool = True,
     ) -> dict[str, float]:
-        m_loss, info = self.mdn.nll_loss(obs, act)
+        m_loss, info = self.mdn.nll_loss(obs, act, log_info=log_info)
         self.opt_mdn.zero_grad(set_to_none=True)
         m_loss.backward()
         self.opt_mdn.step()
@@ -846,26 +915,31 @@ class GMMBCArgmaxQAgent(nn.Module):
             target = rew
         else:
             with torch.no_grad():
-                _, p_nxt, nu_nxt, _ = self.mdn(nxt_obs)
+                mdn_ref = self.mdn_tgt if self.update_critic_tgt_every_step else self.mdn
+                _, p_nxt, nu_nxt, _ = mdn_ref(nxt_obs)
                 obs_rep = nxt_obs.unsqueeze(1).expand(B, K, self.obs_dim).reshape(B * K, self.obs_dim)
                 q_flat = self.critic_tgt.q_min(obs_rep, nu_nxt.reshape(B * K, self.act_dim)).view(B, K)
-                q_std = max(float(within_state_q_spread(q_flat, p_nxt, dead_thresh=1e-3).item()), 1e-3)
+                q_std_t = within_state_q_spread(q_flat, p_nxt, dead_thresh=1e-3).clamp_min(1e-3)
                 if not self.ema_initialized:
-                    self.q_std_ema.fill_(q_std)
+                    self.q_std_ema.copy_(q_std_t)
                     self.ema_initialized = True
                 else:
-                    self.q_std_ema.mul_(0.99).add_(0.01 * q_std)
+                    self.q_std_ema.mul_(0.99).add_(0.01 * q_std_t)
                 v_next, _ = support_weighted_lse(q_flat, p_nxt, self.lambda_0 * self.q_std_ema + 1e-4, dead_thresh=1e-3)
                 target = rew + self.gamma * (1.0 - done) * v_next
         c_loss = F.mse_loss(q1, target) + F.mse_loss(q2, target)
         self.opt_critic.zero_grad(set_to_none=True)
         c_loss.backward()
         self.opt_critic.step()
-        if update_actor:
+        if update_actor or self.update_critic_tgt_every_step:
             with torch.no_grad():
                 for p, pt in zip(self.critic.parameters(), self.critic_tgt.parameters()):
                     pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
-        info["critic_loss"] = float(c_loss.item())
+                for p, pt in zip(self.mdn.parameters(), self.mdn_tgt.parameters()):
+                    pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
+        if log_info:
+            info["critic_loss"] = float(c_loss.item())
+            info["q_mean"] = float(q1.detach().mean().item())
         return info
 
     @torch.no_grad()
@@ -933,6 +1007,7 @@ class IQLMDNBestOfKAgent(nn.Module):
         lr: float = 3e-4,
         tau: float = 0.005,
         gamma: float = 0.99,
+        update_critic_tgt_every_step: bool = False,
     ):
         super().__init__()
         self.obs_dim = obs_dim
@@ -942,6 +1017,7 @@ class IQLMDNBestOfKAgent(nn.Module):
         self.lambda_0 = float(lambda_0)
         self.tau = float(tau)
         self.gamma = float(gamma)
+        self.update_critic_tgt_every_step = bool(update_critic_tgt_every_step)
         self.critic = TwinCritic(obs_dim, act_dim, hidden=hidden, depth=4)
         self.critic_tgt = copy.deepcopy(self.critic)
         for p in self.critic_tgt.parameters():
@@ -963,8 +1039,9 @@ class IQLMDNBestOfKAgent(nn.Module):
         done: torch.Tensor,
         update_actor: bool = True,
         has_next: bool = True,
+        log_info: bool = True,
     ) -> dict[str, float]:
-        m_loss, info = self.mdn.nll_loss(obs, act)
+        m_loss, info = self.mdn.nll_loss(obs, act, log_info=log_info)
         self.opt_mdn.zero_grad(set_to_none=True)
         m_loss.backward()
         self.opt_mdn.step()
@@ -993,32 +1070,40 @@ class IQLMDNBestOfKAgent(nn.Module):
         c_loss.backward()
         self.opt_critic.step()
 
-        if update_actor:
+        if update_actor or self.update_critic_tgt_every_step:
             with torch.no_grad():
                 for p, pt in zip(self.critic.parameters(), self.critic_tgt.parameters()):
                     pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
-                B, K = obs.shape[0], self.num_modes
-                _, p_hat, nu, _ = self.mdn(obs)
-                obs_rep = obs.unsqueeze(1).expand(B, K, self.obs_dim).reshape(B * K, self.obs_dim)
-                q_k = self.critic_tgt.q_min(obs_rep, nu.reshape(B * K, self.act_dim)).view(B, K)
-                spread = float(within_state_q_spread(q_k, p_hat, dead_thresh=1e-3).item())
-                if not self.ema_initialized:
-                    self.q_std_ema.fill_(max(spread, 1e-3))
-                    self.ema_initialized = True
-                else:
-                    self.q_std_ema.mul_(0.99).add_(0.01 * max(spread, 1e-3))
-        info["critic_loss"] = float(c_loss.item())
-        info["v_loss"] = float(v_loss.item())
+                if update_actor:
+                    B, K = obs.shape[0], self.num_modes
+                    _, p_hat, nu, _ = self.mdn(obs)
+                    obs_rep = obs.unsqueeze(1).expand(B, K, self.obs_dim).reshape(B * K, self.obs_dim)
+                    q_k = self.critic_tgt.q_min(obs_rep, nu.reshape(B * K, self.act_dim)).view(B, K)
+                    spread_t = within_state_q_spread(q_k, p_hat, dead_thresh=1e-3).clamp_min(1e-3)
+                    if not self.ema_initialized:
+                        self.q_std_ema.copy_(spread_t)
+                        self.ema_initialized = True
+                    else:
+                        self.q_std_ema.mul_(0.99).add_(0.01 * spread_t)
+        if log_info:
+            info["critic_loss"] = float(c_loss.item())
+            info["v_loss"] = float(v_loss.item())
+            info["q_mean"] = float(q1.detach().mean().item())
         return info
 
     @torch.no_grad()
-    def select_action(self, obs: torch.Tensor) -> torch.Tensor:
+    def select_action(self, obs: torch.Tensor, explore_o2o: bool = False, explore_std: float = 0.1) -> torch.Tensor:
         B = obs.shape[0]
         K = self.num_modes
         _, p_hat, nu, _ = self.mdn(obs)
         obs_rep = obs.unsqueeze(1).expand(B, K, self.obs_dim).reshape(B * K, self.obs_dim)
         q_min = self.critic.q_min(obs_rep, nu.reshape(B * K, self.act_dim)).view(B, K)
         lam_tilde = float(self.lambda_0 * float(self.q_std_ema.item()) + 1e-4)
+        if explore_o2o:
+            _, w_post = support_weighted_lse(q_min, p_hat, lam_tilde, dead_thresh=1e-3)
+            k_sel = torch.multinomial(w_post.clamp_min(1e-8), num_samples=1).squeeze(-1)
+            a = nu[torch.arange(B, device=obs.device), k_sel]
+            return (a + torch.randn_like(a) * explore_std).clamp(-1.0, 1.0)
         score = q_min - lam_tilde * torch.log(1.0 / (p_hat + 1e-12))
         score = torch.where(p_hat >= 1e-3, score, torch.tensor(-1e9, device=obs.device, dtype=score.dtype))
         k_star = score.argmax(dim=-1)
@@ -1040,7 +1125,7 @@ class MDN2StepProxGradAgent(GMMBCArgmaxQAgent):
         self.prox_eta = float(prox_eta)
         self.max_step_norm = float(max_step_norm)
 
-    def select_action(self, obs: torch.Tensor) -> torch.Tensor:
+    def select_action(self, obs: torch.Tensor, explore_o2o: bool = False, explore_std: float = 0.1) -> torch.Tensor:
         B = obs.shape[0]
         K = self.num_modes
         with torch.no_grad():
@@ -1063,6 +1148,11 @@ class MDN2StepProxGradAgent(GMMBCArgmaxQAgent):
         with torch.no_grad():
             q_final = self.critic.q_min(obs_rep, a_cur).view(B, K)
             lam_tilde = float(self.lambda_0 * float(self.q_std_ema.item()) + 1e-4)
+            if explore_o2o:
+                _, w_post = support_weighted_lse(q_final, p_hat, lam_tilde, dead_thresh=1e-3)
+                k_sel = torch.multinomial(w_post.clamp_min(1e-8), num_samples=1).squeeze(-1)
+                a = a_cur.view(B, K, self.act_dim)[torch.arange(B, device=obs.device), k_sel]
+                return (a + torch.randn_like(a) * explore_std).clamp(-1.0, 1.0)
             score = q_final - lam_tilde * torch.log(1.0 / (p_hat + 1e-12))
             score = torch.where(p_hat >= 1e-3, score, torch.tensor(-1e9, device=obs.device, dtype=score.dtype))
             k_star = score.argmax(dim=-1)
@@ -1084,18 +1174,24 @@ class RLPDAgent(nn.Module):
         lr: float = 3e-4,
         tau: float = 0.005,
         gamma: float = 0.99,
+        actor_layer_norm: bool = True,
+        target_entropy_mult: float = 1.0,
+        backup_entropy: bool = True,
+        q_actor_agg: str = "min",
     ):
         super().__init__()
         self.obs_dim = obs_dim
         self.act_dim = act_dim
         self.tau = float(tau)
         self.gamma = float(gamma)
-        self.target_entropy = -float(act_dim)
+        self.target_entropy = -float(target_entropy_mult) * float(act_dim)
+        self.backup_entropy = bool(backup_entropy)
+        self.q_actor_agg = q_actor_agg
         self.critic = TwinCritic(obs_dim, act_dim, hidden=hidden, depth=4)
         self.critic_tgt = copy.deepcopy(self.critic)
         for p in self.critic_tgt.parameters():
             p.requires_grad_(False)
-        self.actor = build_mlp(obs_dim, 2 * act_dim, hidden=hidden, depth=4, layer_norm=True)
+        self.actor = build_mlp(obs_dim, 2 * act_dim, hidden=hidden, depth=4, layer_norm=actor_layer_norm)
         self.log_alpha = nn.Parameter(torch.tensor(0.0, dtype=torch.float32))
         self.opt_critic = torch.optim.Adam(self.critic.parameters(), lr=lr)
         self.opt_actor = torch.optim.Adam(self.actor.parameters(), lr=lr)
@@ -1127,6 +1223,7 @@ class RLPDAgent(nn.Module):
         done: torch.Tensor,
         update_actor: bool = True,
         has_next: bool = True,
+        log_info: bool = True,
     ) -> dict[str, float]:
         alpha = self.log_alpha.exp().detach()
         q1, q2 = self.critic(obs, act)
@@ -1135,17 +1232,23 @@ class RLPDAgent(nn.Module):
         else:
             with torch.no_grad():
                 a_nxt, lp_nxt = self._sample_action(nxt_obs, deterministic=False)
-                q_nxt = self.critic_tgt.q_min(nxt_obs, a_nxt) - alpha * lp_nxt
+                q_nxt = self.critic_tgt.q_min(nxt_obs, a_nxt)
+                if self.backup_entropy:
+                    q_nxt = q_nxt - alpha * lp_nxt
                 target = rew + self.gamma * (1.0 - done) * q_nxt
         c_loss = F.mse_loss(q1, target) + F.mse_loss(q2, target)
         self.opt_critic.zero_grad(set_to_none=True)
         c_loss.backward()
         self.opt_critic.step()
 
-        info = {"critic_loss": float(c_loss.item())}
+        info = {"critic_loss": float(c_loss.item()), "q_mean": float(q1.detach().mean().item())} if log_info else {}
         if update_actor:
             a_pi, lp_pi = self._sample_action(obs, deterministic=False)
-            q_pi = self.critic.q_min(obs, a_pi)
+            if self.q_actor_agg == "mean":
+                q1_pi, q2_pi = self.critic(obs, a_pi)
+                q_pi = 0.5 * (q1_pi + q2_pi)
+            else:
+                q_pi = self.critic.q_min(obs, a_pi)
             a_loss = (alpha * lp_pi - q_pi).mean()
             self.opt_actor.zero_grad(set_to_none=True)
             a_loss.backward()
@@ -1155,8 +1258,9 @@ class RLPDAgent(nn.Module):
             self.opt_alpha.zero_grad(set_to_none=True)
             alpha_loss.backward()
             self.opt_alpha.step()
-            info["actor_loss"] = float(a_loss.item())
-            info["alpha"] = float(self.log_alpha.exp().item())
+            if log_info:
+                info["actor_loss"] = float(a_loss.item())
+                info["alpha"] = float(self.log_alpha.exp().item())
             with torch.no_grad():
                 for p, pt in zip(self.critic.parameters(), self.critic_tgt.parameters()):
                     pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)
@@ -1548,6 +1652,10 @@ class FQLAgent(nn.Module):
         lr: float = 3e-4,
         tau: float = 0.005,
         gamma: float = 0.99,
+        q_agg: str = "min",
+        normalize_q_loss: bool = True,
+        actor_layer_norm: bool = True,
+        distill_reduce: str = "sum",
     ):
         super().__init__()
         self.obs_dim = obs_dim
@@ -1556,12 +1664,15 @@ class FQLAgent(nn.Module):
         self.flow_steps = int(flow_steps)
         self.tau = float(tau)
         self.gamma = float(gamma)
+        self.q_agg = q_agg
+        self.normalize_q_loss = bool(normalize_q_loss)
+        self.distill_reduce = distill_reduce
         self.critic = TwinCritic(obs_dim, act_dim, hidden=hidden, depth=4)
         self.critic_tgt = copy.deepcopy(self.critic)
         for p in self.critic_tgt.parameters():
             p.requires_grad_(False)
-        self.bc_flow = build_mlp(obs_dim + act_dim + 1, act_dim, hidden=hidden, depth=4, layer_norm=True)
-        self.actor = build_mlp(obs_dim + act_dim, act_dim, hidden=hidden, depth=4, layer_norm=True)
+        self.bc_flow = build_mlp(obs_dim + act_dim + 1, act_dim, hidden=hidden, depth=4, layer_norm=actor_layer_norm)
+        self.actor = build_mlp(obs_dim + act_dim, act_dim, hidden=hidden, depth=4, layer_norm=actor_layer_norm)
         self.opt_critic = torch.optim.Adam(self.critic.parameters(), lr=lr)
         self.opt_bc = torch.optim.Adam(self.bc_flow.parameters(), lr=lr)
         self.opt_actor = torch.optim.Adam(self.actor.parameters(), lr=lr)
@@ -1586,6 +1697,7 @@ class FQLAgent(nn.Module):
         done: torch.Tensor,
         update_actor: bool = True,
         has_next: bool = True,
+        log_info: bool = True,
     ) -> dict[str, float]:
         B = obs.shape[0]
         # 1. Critic update (1-sample backup via 1-step distilled actor)
@@ -1596,7 +1708,11 @@ class FQLAgent(nn.Module):
             with torch.no_grad():
                 z_nxt = torch.randn(B, self.act_dim, device=obs.device)
                 a_nxt = self.actor(torch.cat([nxt_obs, z_nxt], dim=-1)).clamp(-1.0, 1.0)
-                q_nxt = self.critic_tgt.q_min(nxt_obs, a_nxt)
+                if self.q_agg == "mean":
+                    nq1, nq2 = self.critic_tgt(nxt_obs, a_nxt)
+                    q_nxt = 0.5 * (nq1 + nq2)
+                else:
+                    q_nxt = self.critic_tgt.q_min(nxt_obs, a_nxt)
                 target = rew + self.gamma * (1.0 - done) * q_nxt
         c_loss = F.mse_loss(q1, target) + F.mse_loss(q2, target)
         self.opt_critic.zero_grad(set_to_none=True)
@@ -1613,21 +1729,35 @@ class FQLAgent(nn.Module):
         bc_loss.backward()
         self.opt_bc.step()
 
-        info = {"critic_loss": float(c_loss.item()), "bc_flow_loss": float(bc_loss.item())}
+        info = {"critic_loss": float(c_loss.item()), "bc_flow_loss": float(bc_loss.item()), "q_mean": float(q1.detach().mean().item())} if log_info else {}
         # 3. 1-step distilled actor update against 10-step ODE teacher + Q-ascent
         if update_actor:
             z = torch.randn(B, self.act_dim, device=obs.device)
             with torch.no_grad():
                 a_teacher = self.sample_bc_flow(obs, z)
-            a_student = self.actor(torch.cat([obs, z], dim=-1)).clamp(-1.0, 1.0)
-            q_val = self.critic.q1_only(obs, a_student)
-            s_q = q_val.detach().abs().mean().clamp_min(1e-2)
-            distill = ((a_student - a_teacher) ** 2).sum(dim=-1)
-            a_loss = (-q_val / s_q + self.alpha * distill).mean()
+            a_student_raw = self.actor(torch.cat([obs, z], dim=-1))
+            a_student = a_student_raw.clamp(-1.0, 1.0)
+            if self.q_agg == "mean":
+                aq1, aq2 = self.critic(obs, a_student)
+                q_val = 0.5 * (aq1 + aq2)
+            else:
+                q_val = self.critic.q1_only(obs, a_student)
+            if self.distill_reduce == "mean":
+                distill = ((a_student_raw - a_teacher) ** 2).mean()
+            else:
+                distill = ((a_student - a_teacher) ** 2).sum(dim=-1).mean()
+            if self.normalize_q_loss:
+                s_q = q_val.detach().abs().mean().clamp_min(1e-2)
+                q_term = -(q_val / s_q).mean()
+            else:
+                q_term = -q_val.mean()
+            a_loss = q_term + self.alpha * distill
             self.opt_actor.zero_grad(set_to_none=True)
             a_loss.backward()
             self.opt_actor.step()
-            info["actor_loss"] = float(a_loss.item())
+            if log_info:
+                info["actor_loss"] = float(a_loss.item())
+                info["distill_loss"] = float(distill.detach().item())
             with torch.no_grad():
                 for p, pt in zip(self.critic.parameters(), self.critic_tgt.parameters()):
                     pt.data.mul_(1.0 - self.tau).add_(self.tau * p.data)

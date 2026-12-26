@@ -1,0 +1,207 @@
+{
+  "experiment_id": "AR101-06",
+  "stage": "stage0b_ogbench_funnel_s1",
+  "arm": "ReBRAC_H512",
+  "env_name": "cube-double-play-singletask-task2-v0",
+  "seed": 101,
+  "hardware_and_precision": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": false,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4090 D",
+    "torch_version": "2.7.0+cu126"
+  },
+  "dataset_stats": {
+    "offline_size": 1000000,
+    "obs_dim": 37,
+    "act_dim": 5,
+    "reward_min": -2.0,
+    "reward_max": 0.0,
+    "reward_mean": -1.9474259614944458,
+    "done_bootstrap_mean": 0.0005810000002384186,
+    "used_masks_key": true
+  },
+  "param_count": 4878350,
+  "protocol": {
+    "offline_steps": 500000,
+    "online_steps": 500000,
+    "utd_online": 1,
+    "total_grad_steps": 1000000,
+    "batch_size": 256,
+    "eval_episodes": 50,
+    "action_clip_eps": 1e-05,
+    "config": {
+      "alpha_actor": 1.0,
+      "alpha_critic": 0.0,
+      "policy_noise": 0.2,
+      "noise_clip": 0.5,
+      "actor_layer_norm": false,
+      "use_q_min_in_actor": true,
+      "hidden": 512,
+      "gamma": 0.99,
+      "tau": 0.005,
+      "lr": 0.0003
+    }
+  },
+  "checkpoints": [
+    {
+      "phase": "offline",
+      "offline_step": 100000,
+      "online_step": 0,
+      "total_step": 100000,
+      "elapsed_s": 536.4609997640364,
+      "train_info": {
+        "critic_loss": 1.496857762336731,
+        "q_mean": -209.578125,
+        "actor_loss": 1.0808935165405273
+      },
+      "eval": {
+        "eval_episodes": 50,
+        "success_rate_pct": 0.0,
+        "any_success_rate_pct": 0.0,
+        "return_mean": -1000.0,
+        "return_std": 0.0,
+        "length_mean": 500.0,
+        "infer_ms_per_step": 0.21313741776393727,
+        "online_head_pick_rate_pct": 0.0
+      }
+    },
+    {
+      "phase": "offline",
+      "offline_step": 250000,
+      "online_step": 0,
+      "total_step": 250000,
+      "elapsed_s": 1357.695436472015,
+      "train_info": {
+        "critic_loss": 1.9057044982910156,
+        "q_mean": -213.72059631347656,
+        "actor_loss": 1.0647107362747192
+      },
+      "eval": {
+        "eval_episodes": 50,
+        "success_rate_pct": 0.0,
+        "any_success_rate_pct": 0.0,
+        "return_mean": -999.94,
+        "return_std": 0.42,
+        "length_mean": 500.0,
+        "infer_ms_per_step": 1.1019954405352472,
+        "online_head_pick_rate_pct": 0.0
+      }
+    },
+    {
+      "phase": "offline",
+      "offline_step": 500000,
+      "online_step": 0,
+      "total_step": 500000,
+      "elapsed_s": 2617.36755145801,
+      "train_info": {
+        "critic_loss": 0.7704442143440247,
+        "q_mean": -207.68331909179688,
+        "actor_loss": 1.054589867591858
+      },
+      "eval": {
+        "eval_episodes": 50,
+        "success_rate_pct": 0.0,
+        "any_success_rate_pct": 0.0,
+        "return_mean": -998.68,
+        "return_std": 4.221089906647334,
+        "length_mean": 500.0,
+        "infer_ms_per_step": 0.22367105609271676,
+        "online_head_pick_rate_pct": 0.0
+      }
+    },
+    {
+      "phase": "o2o",
+      "offline_step": 500000,
+      "online_step": 100000,
+      "total_step": 600000,
+      "elapsed_s": 3330.849370714044,
+      "train_info": {
+        "critic_loss": 1.267439603805542,
+        "q_mean": -208.4139862060547,
+        "actor_loss": 1.0553617477416992
+      },
+      "eval": {
+        "eval_episodes": 50,
+        "success_rate_pct": 0.0,
+        "any_success_rate_pct": 0.0,
+        "return_mean": -999.76,
+        "return_std": 1.6800000000000002,
+        "length_mean": 500.0,
+        "infer_ms_per_step": 0.21632673082640394,
+        "online_head_pick_rate_pct": 0.0
+      }
+    },
+    {
+      "phase": "o2o",
+      "offline_step": 500000,
+      "online_step": 250000,
+      "total_step": 750000,
+      "elapsed_s": 4382.509037058044,
+      "train_info": {
+        "critic_loss": 1.1450220346450806,
+        "q_mean": -208.29776000976562,
+        "actor_loss": 1.0543619394302368
+      },
+      "eval": {
+        "eval_episodes": 50,
+        "success_rate_pct": 0.0,
+        "any_success_rate_pct": 0.0,
+        "return_mean": -1000.0,
+        "return_std": 0.0,
+        "length_mean": 500.0,
+        "infer_ms_per_step": 0.21700212079565973,
+        "online_head_pick_rate_pct": 0.0
+      }
+    },
+    {
+      "phase": "o2o",
+      "offline_step": 500000,
+      "online_step": 500000,
+      "total_step": 1000000,
+      "elapsed_s": 6128.446568384999,
+      "train_info": {
+        "critic_loss": 0.6619906425476074,
+        "q_mean": -206.9735565185547,
+        "actor_loss": 1.0504286289215088
+      },
+      "eval": {
+        "eval_episodes": 50,
+        "success_rate_pct": 0.0,
+        "any_success_rate_pct": 0.0,
+        "return_mean": -994.94,
+        "return_std": 30.957654949947354,
+        "length_mean": 500.0,
+        "infer_ms_per_step": 0.2550544563680887,
+        "online_head_pick_rate_pct": 0.0
+      }
+    }
+  ],
+  "offline_train_wall_s": 2612.804537057993,
+  "offline_500k_eval": {
+    "eval_episodes": 50,
+    "success_rate_pct": 0.0,
+    "any_success_rate_pct": 0.0,
+    "return_mean": -998.68,
+    "return_std": 4.221089906647334,
+    "length_mean": 500.0,
+    "infer_ms_per_step": 0.22367105609271676,
+    "online_head_pick_rate_pct": 0.0
+  },
+  "o2o_train_wall_s": 3511.079050232016,
+  "o2o_final_eval": {
+    "eval_episodes": 50,
+    "success_rate_pct": 0.0,
+    "any_success_rate_pct": 0.0,
+    "return_mean": -994.94,
+    "return_std": 30.957654949947354,
+    "length_mean": 500.0,
+    "infer_ms_per_step": 0.2550544563680887,
+    "online_head_pick_rate_pct": 0.0
+  },
+  "total_wall_s": 6128.447275631013
+}
