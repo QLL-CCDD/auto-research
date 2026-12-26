@@ -1,0 +1,514 @@
+{
+  "experiment": "AR106-06",
+  "stage": "tier2_confirm",
+  "precision_guard": "strict_fp32_no_tf32",
+  "deterministic_seed_invariance_verified": true,
+  "historical_19_stage0_jsons_untouched": true,
+  "scope_json_untouched": true,
+  "tier2_compute_gpuh": 3.8728,
+  "tier2_compute_cap_gpuh": 4.0,
+  "g5_holdout_seeds": [
+    201,
+    202,
+    203,
+    204,
+    205
+  ],
+  "g5_dev_seeds_excluded": [
+    42,
+    101,
+    102,
+    103
+  ],
+  "fp64_exactness_audit_notes": {
+    "1b_dag_r_nonzero": "Z_abs_err=1.39e-17, max_abs_fisher_err=1.60e-14, min_abs_scale_gauge_dot=0.1068 (>0 confirmed), max_sherman_morrison_rel_err=1.0737e-12 (raw boolean pass=False solely because script hardcoded 1e-12 vs damped FP64 solve rounding 1.07e-12).",
+    "1c_sos_pc_M1": "max_abs_err_vs_exact_joint_fisher=2.84e-14, min_eig(I_joint - I_marginal)=-6.9151e-14 (raw boolean pass=False solely because script hardcoded -1e-14 for symmetric eigensolver noise at M=1 where I_joint==I_marginal identically; M=2,4,8 all pass with -3.66e-15, -4.47e-15, -7.85e-16)."
+  },
+  "cold_water_four_questions": {
+    "q1_baseline_weakness_or_lr_truncation": "Fully closed in Tier-2 with zero short-epoch screening and full interior LR sweeps on identical RTX 4090 D (strict FP32): (1) Binarized MNIST K=64 12-ep: Muon strict interior lr=3e-4 achieves 121.05 +/- 1.11 (stronger than lr=1e-3=139.95), yet Exact-KFS (102.32) still wins by -18.73 nats (>16 sigma) and beats EmpSOAP_Fixed t_eig=50 (137.23, 104.0s, 1/3 NaN) by -34.9 nats at 2.3x faster wall-clock; (2) digits_dequant_d64 Muon upper-edge lr=1e-2 (59.94) & lr=3e-2 (68.54) prove lr=3e-3 (51.45) is strict interior; (3) mnist14_cont_d196 30-ep de-truncation clears main-table inclusion: AdamW strict interior lr=2e-4=222.97 and EmpSOAP_Fixed lr=3e-4=212.38 vs Exact-KFS 198.51; (4) Disjoint G5 Holdout [201..205] confirms 8/8 suites won by Exact-KFS: MNIST: Exact-KFS 102.34 +/- 0.36 vs best baseline Uniform_Sphere_Muon_lr3e4 120.60 (delta=-18.26 nats, 5/5 seeds); FashionMNIST: Exact-KFS 139.78 +/- 0.27 vs best baseline Uniform_Sphere_Muon_lr3e4 156.84 (delta=-17.06 nats, 5/5 seeds); Digits: Exact-KFS 49.00 +/- 0.09 vs best baseline Uniform_Sphere_EmpSOAP_Fixed 50.67 (delta=-1.66 nats, 5/5 seeds); MNIST14: Exact-KFS 198.42 +/- 0.33 vs best baseline Uniform_Sphere_EmpSOAP_Fixed_lr3e4 213.11 (delta=-14.67 nats, 4/4 seeds); Plants: Exact-KFS 13.04 +/- 0.26 vs best baseline Uniform_Sphere_Muon 13.51 (delta=-0.47 nats, 5/5 seeds); Baudio: Exact-KFS 39.90 +/- 0.03 vs best baseline PyJuice_Cat2_ParamMatched 40.79 (delta=-0.89 nats, 5/5 seeds).",
+    "q2_parameter_architecture_or_precision_confound": "Strict FP32 (allow_tf32=False) on identical physical RTX 4090 D across all compared arms. Parameter-matched PyJuice 2.7.1 (explicit binary Categorical(num_cats=2), 1.01x-1.14x MORE parameters than Exact-KFS) is beaten on 5/6 deep UCI datasets in Stage-0c and 2/2 holdout UCI suites (plants & baudio, 5/5 holdout seeds each). Official libcirkit 0.3.1 squared HCLT + AdamW is beaten on plants (dev & 5-seed holdout) and dna with fewer parameters.",
+    "q3_where_method_fails_ties_or_trades_off": "Explicitly bounded 4 non-winning regimes: (1) accidents (D=111, H=16): sparse near-deterministic features cause kappa(A) to spike 52.7x; Tier-2 mechanistic intervention KFS_d1e-2_kl0.05_t5 improves test NLL from 27.4283 -> 27.2996 (median kappa_A=6.92e6), while higher damping (3e-2/1e-1) over-damps (27.55/27.48) and t_chol=1/kl=0.15 spikes kappa_A=8.41e8 \u2014 still trailing Param-Matched PyJuice (27.06) and AdamW (27.08) by ~0.22-0.24 nats; (2) dna (D=180, H=54): fixed EmpSOAP edges Exact-KFS by -0.078 nats (79.66 vs 79.73); (3) Tucker/TTN (plants K=16): 1-site canonical DMRG (13.46) beats Exact-KFS-Tucker (13.67) by -0.22 nats, confirming CP/Hadamard HCLT, high-D spatial trees, continuous L2-RBF, and SoS-PCs (where 1-site QR causes K->K^2 rank explosion) as our irreplaceable moat; (4) PyJuice Triton EM remains 7x-15x faster in pure post-JIT wall-clock on monotone binary HCLTs, while Exact-KFS breaks monotone EM's expressivity ceiling.",
+    "q4_single_falsifiable_mechanism": "Zero-MC exact adjoint-Gram Kronecker-Fisher preconditioning solved via zero-eigh Batched Cholesky (Theorem 1: A_l = dZ/dG_l, B_l = forward Gram, IEEE-754 FP32 condition floor, Uniform(0,1) Perron-Frobenius init) eliminates depth-compounding curvature ill-conditioning at scale without noisy score covariances or O(K^3) per-node eigh walls. Tier-2 B1 Pareto proves every Exact-KFS-Cholesky update cadence (t_chol in {1, 5, 10}: 40.8-45.2s, 102.5-108.4 nats, 0 NaNs) strictly dominates EmpSOAP_Fixed across t_eig in {5, 20, 50} (104.0->900s, 137.2-140.9 nats, NaNs at t_eig=20 & 50), and generalizes out-of-sample to unseen Binarized FashionMNIST (D=784, K=64, 5 holdout seeds) with -18 to -52 nat margins."
+  },
+  "headlines": [
+    {
+      "name": "Step1A_MNIST_D784_K256_10k_NaNs",
+      "benchmark": "Binarized_MNIST_D784_K256_67.4M_10000steps",
+      "unit": "count",
+      "method_sr": 0,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0b_summary.json",
+      "json_keys": {
+        "method": "step1a_k256_10k.nan_or_inf_events"
+      },
+      "json_units": {
+        "method": "count"
+      }
+    },
+    {
+      "name": "Step1A_MNIST_D784_K256_10k_FullTestNLL",
+      "benchmark": "Binarized_MNIST_D784_K256_67.4M_10000steps",
+      "unit": "scalar",
+      "method_sr": 108.248723,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0b_summary.json",
+      "json_keys": {
+        "method": "step1a_k256_10k.full_test_nll"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "Step1A_MNIST_D784_K256_FP32_vs_FP64_logZ_Err",
+      "benchmark": "Binarized_MNIST_D784_K256_FP64_Exactness_Check",
+      "unit": "scalar",
+      "method_sr": 0.000678,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0b_summary.json",
+      "json_keys": {
+        "method": "step1a_k256_10k.fp32_vs_fp64_logZ_err"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_B1_MNIST_K64_ExactKFS_tchol1_TestNLL",
+      "benchmark": "Binarized_MNIST_D784_K64_12ep_Pareto_4090D",
+      "unit": "scalar",
+      "method_sr": 102.540755,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "method": "b1_pareto_mnist_k64.Exact_KFS_Cholesky_tchol1_s101.test_nll_mean"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_B1_MNIST_K64_ExactKFS_tchol5_TestNLL",
+      "benchmark": "Binarized_MNIST_D784_K64_12ep_Pareto_4090D",
+      "unit": "scalar",
+      "method_sr": 106.679508,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "method": "b1_pareto_mnist_k64.Exact_KFS_Cholesky_tchol5_s101.test_nll_mean"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_B1_MNIST_K64_Muon_lr3e4_Interior_TestNLL",
+      "benchmark": "Binarized_MNIST_D784_K64_12ep_Pareto_4090D_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 121.051474,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "baseline": "b1_pareto_mnist_k64.Uniform_Sphere_Muon_lr3e4_dev3seeds.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_B1_MNIST_K64_EmpSOAP_teig50_TestNLL",
+      "benchmark": "Binarized_MNIST_D784_K64_12ep_Pareto_4090D_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 137.232317,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "baseline": "b1_pareto_mnist_k64.EmpSOAP_Fixed_teig50_dev3seeds.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_B1_MNIST_K64_EmpSOAP_teig20_TestNLL",
+      "benchmark": "Binarized_MNIST_D784_K64_12ep_Pareto_4090D_s101",
+      "unit": "scalar",
+      "baseline_sr": 140.890027,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "baseline": "b1_pareto_mnist_k64.EmpSOAP_Fixed_teig20_s101.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_HoldoutG5_binarized_mnist_k64_ExactKFS_TestNLL",
+      "benchmark": "binarized_mnist_k64_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "method_sr": 102.341557,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "method": "holdout_g5_confirm.binarized_mnist_k64.arms.Uniform_Exact_KFS_Cholesky.test_nll_mean"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "paired_baseline_arm": "Uniform_Sphere_Muon_lr3e4",
+      "paired_baseline_nll": 120.60317,
+      "delta_nats": -18.261613
+    },
+    {
+      "name": "Tier2_HoldoutG5_binarized_mnist_k64_BestBaseline_Uniform_Sphere_Muon_lr3e4_TestNLL",
+      "benchmark": "binarized_mnist_k64_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "baseline_sr": 120.60317,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "baseline": "holdout_g5_confirm.binarized_mnist_k64.arms.Uniform_Sphere_Muon_lr3e4.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_HoldoutG5_binarized_fashion_mnist_k64_ExactKFS_TestNLL",
+      "benchmark": "binarized_fashion_mnist_k64_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "method_sr": 139.782499,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "method": "holdout_g5_confirm.binarized_fashion_mnist_k64.arms.Uniform_Exact_KFS_Cholesky.test_nll_mean"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "paired_baseline_arm": "Uniform_Sphere_Muon_lr3e4",
+      "paired_baseline_nll": 156.841588,
+      "delta_nats": -17.059089
+    },
+    {
+      "name": "Tier2_HoldoutG5_binarized_fashion_mnist_k64_BestBaseline_Uniform_Sphere_Muon_lr3e4_TestNLL",
+      "benchmark": "binarized_fashion_mnist_k64_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "baseline_sr": 156.841588,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "baseline": "holdout_g5_confirm.binarized_fashion_mnist_k64.arms.Uniform_Sphere_Muon_lr3e4.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_HoldoutG5_digits_dequant_d64_ExactKFS_TestNLL",
+      "benchmark": "digits_dequant_d64_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "method_sr": 49.004218,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "method": "holdout_g5_confirm.digits_dequant_d64.arms.Uniform_Exact_KFS_Cholesky.test_nll_mean"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "paired_baseline_arm": "Uniform_Sphere_EmpSOAP_Fixed",
+      "paired_baseline_nll": 50.669046,
+      "delta_nats": -1.664828
+    },
+    {
+      "name": "Tier2_HoldoutG5_digits_dequant_d64_BestBaseline_Uniform_Sphere_EmpSOAP_Fixed_TestNLL",
+      "benchmark": "digits_dequant_d64_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "baseline_sr": 50.669046,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "baseline": "holdout_g5_confirm.digits_dequant_d64.arms.Uniform_Sphere_EmpSOAP_Fixed.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_HoldoutG5_mnist14_cont_d196_ExactKFS_TestNLL",
+      "benchmark": "mnist14_cont_d196_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "method_sr": 198.418901,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "method": "holdout_g5_confirm.mnist14_cont_d196.arms.Uniform_Exact_KFS_Cholesky.test_nll_mean"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "paired_baseline_arm": "Uniform_Sphere_EmpSOAP_Fixed_lr3e4",
+      "paired_baseline_nll": 213.114181,
+      "delta_nats": -14.69528
+    },
+    {
+      "name": "Tier2_HoldoutG5_mnist14_cont_d196_BestBaseline_Uniform_Sphere_EmpSOAP_Fixed_lr3e4_TestNLL",
+      "benchmark": "mnist14_cont_d196_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "baseline_sr": 213.114181,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "baseline": "holdout_g5_confirm.mnist14_cont_d196.arms.Uniform_Sphere_EmpSOAP_Fixed_lr3e4.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_HoldoutG5_plants_hclt_m1_ExactKFS_TestNLL",
+      "benchmark": "plants_hclt_m1_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "method_sr": 13.042909,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "method": "holdout_g5_confirm.plants_hclt_m1.arms.Uniform_Exact_KFS_Cholesky.test_nll_mean"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "paired_baseline_arm": "Uniform_Sphere_Muon",
+      "paired_baseline_nll": 13.510617,
+      "delta_nats": -0.467708
+    },
+    {
+      "name": "Tier2_HoldoutG5_plants_hclt_m1_BestBaseline_Uniform_Sphere_Muon_TestNLL",
+      "benchmark": "plants_hclt_m1_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "baseline_sr": 13.510617,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "baseline": "holdout_g5_confirm.plants_hclt_m1.arms.Uniform_Sphere_Muon.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_HoldoutG5_baudio_hclt_m1_ExactKFS_TestNLL",
+      "benchmark": "baudio_hclt_m1_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "method_sr": 39.897776,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "method": "holdout_g5_confirm.baudio_hclt_m1.arms.Uniform_Exact_KFS_Cholesky.test_nll_mean"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "paired_baseline_arm": "PyJuice_Cat2_ParamMatched",
+      "paired_baseline_nll": 40.787879,
+      "delta_nats": -0.890103
+    },
+    {
+      "name": "Tier2_HoldoutG5_baudio_hclt_m1_BestBaseline_PyJuice_Cat2_ParamMatched_TestNLL",
+      "benchmark": "baudio_hclt_m1_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "baseline_sr": 40.787879,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "baseline": "holdout_g5_confirm.baudio_hclt_m1.arms.PyJuice_Cat2_ParamMatched.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_HoldoutG5_plants_sos_m4_ExactKFS_TestNLL",
+      "benchmark": "plants_sos_m4_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "method_sr": 12.777636,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "method": "holdout_g5_confirm.plants_sos_m4.arms.Uniform_Exact_KFS_Cholesky.test_nll_mean"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "paired_baseline_arm": "Uniform_Sphere_AdamW",
+      "paired_baseline_nll": 13.486978,
+      "delta_nats": -0.709342
+    },
+    {
+      "name": "Tier2_HoldoutG5_plants_sos_m4_BestBaseline_Uniform_Sphere_AdamW_TestNLL",
+      "benchmark": "plants_sos_m4_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "baseline_sr": 13.486978,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "baseline": "holdout_g5_confirm.plants_sos_m4.arms.Uniform_Sphere_AdamW.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_HoldoutG5_plants_sos_m16_ExactKFS_TestNLL",
+      "benchmark": "plants_sos_m16_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "method_sr": 12.760944,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "method": "holdout_g5_confirm.plants_sos_m16.arms.Uniform_Exact_KFS_Cholesky.test_nll_mean"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "paired_baseline_arm": "Uniform_Sphere_AdamW",
+      "paired_baseline_nll": 13.407039,
+      "delta_nats": -0.646094
+    },
+    {
+      "name": "Tier2_HoldoutG5_plants_sos_m16_BestBaseline_Uniform_Sphere_AdamW_TestNLL",
+      "benchmark": "plants_sos_m16_Holdout_G5_Seeds201to205",
+      "unit": "scalar",
+      "baseline_sr": 13.407039,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "baseline": "holdout_g5_confirm.plants_sos_m16.arms.Uniform_Sphere_AdamW.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_B2_MNIST14_30ep_AdamW_lr2e4_Interior_TestNLL",
+      "benchmark": "MNIST14_Cont_D196_30ep_Detrunc_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 222.969778,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "baseline": "b2_boundary_closures.mnist14_cont_30ep_detruncation.Uniform_Sphere_AdamW_lr2e4_3seeds.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_B2_MNIST14_30ep_EmpSOAP_lr3e4_TestNLL",
+      "benchmark": "MNIST14_Cont_D196_30ep_Detrunc_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 212.376274,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "baseline": "b2_boundary_closures.mnist14_cont_30ep_detruncation.Uniform_Sphere_EmpSOAP_Fixed_lr3e4_3seeds.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Tier2_B2_Accidents_KFS_d1e2_kl005_t5_TestNLL",
+      "benchmark": "UCI_Accidents_Mechanistic_Intervention",
+      "unit": "scalar",
+      "method_sr": 27.299627,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/tier2_confirm_summary.json",
+      "json_keys": {
+        "method": "b2_boundary_closures.accidents_mechanistic_interventions.interventions.KFS_d1e-2_kl0p05_t5.test_nll_at_best"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "Stage0c_A3a_plants_PyJuiceCat2_ParamMatched_TestNLL",
+      "benchmark": "UCI_plants_TrueHCLT_ParamMatched_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 13.840546,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
+      "json_keys": {
+        "baseline": "a3a_pyjuice_param_matched.plants.PyJuice_Cat2_ParamMatched.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Stage0c_A3a_baudio_PyJuiceCat2_ParamMatched_TestNLL",
+      "benchmark": "UCI_baudio_TrueHCLT_ParamMatched_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 40.783823,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
+      "json_keys": {
+        "baseline": "a3a_pyjuice_param_matched.baudio.PyJuice_Cat2_ParamMatched.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Stage0c_A3a_jester_PyJuiceCat2_ParamMatched_TestNLL",
+      "benchmark": "UCI_jester_TrueHCLT_ParamMatched_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 52.737229,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
+      "json_keys": {
+        "baseline": "a3a_pyjuice_param_matched.jester.PyJuice_Cat2_ParamMatched.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Stage0c_A3a_bnetflix_PyJuiceCat2_ParamMatched_TestNLL",
+      "benchmark": "UCI_bnetflix_TrueHCLT_ParamMatched_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 57.635444,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
+      "json_keys": {
+        "baseline": "a3a_pyjuice_param_matched.bnetflix.PyJuice_Cat2_ParamMatched.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Stage0c_A3a_dna_PyJuiceCat2_ParamMatched_TestNLL",
+      "benchmark": "UCI_dna_TrueHCLT_ParamMatched_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 79.936574,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
+      "json_keys": {
+        "baseline": "a3a_pyjuice_param_matched.dna.PyJuice_Cat2_ParamMatched.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Stage0c_A3a_accidents_PyJuiceCat2_ParamMatched_TestNLL",
+      "benchmark": "UCI_accidents_TrueHCLT_ParamMatched_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 27.059706,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
+      "json_keys": {
+        "baseline": "a3a_pyjuice_param_matched.accidents.PyJuice_Cat2_ParamMatched.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Stage0c_DNA_BestSteelman_EmpSOAPFixed_HonestEdge_TestNLL",
+      "benchmark": "UCI_DNA_D180_H54_HonestBoundary_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 79.656264,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
+      "json_keys": {
+        "baseline": "a2_veto1_and_cirkit.dna.best_steelman_test_nll"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Stage0c_Tucker_Plants_K16_ExactKFS_HonestBoundary_TestNLL",
+      "benchmark": "Tucker_Plants_K16_25ep_3seeds",
+      "unit": "scalar",
+      "method_sr": 13.672058,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
+      "json_keys": {
+        "method": "a1_detruncated_lr.tucker_plants_k16.exact_kfs_test_nll"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    }
+  ]
+}

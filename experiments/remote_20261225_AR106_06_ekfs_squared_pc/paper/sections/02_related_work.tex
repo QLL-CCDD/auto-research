@@ -1,0 +1,23 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Squared, Sum-of-Squares, and Monotone PCs.}
+Monotone PCs achieve scalable GPU parameter learning through vectorized mini-batch EM~\citep{peharz2020einsum,liu2024pyjuice,liu2025anemone}, with PyJuice exploiting block-sparse Triton kernels for fast monotone updates.
+However, non-negativity restricts expressive power~\citep{glasser2019expressive,wang2025relationship}.
+Squared PCs~\citep{loconte2024subtractive}, Sum-of-Squares circuits~\citep{loconte2025sos}, and tensorized circuit frameworks such as Cirkit~\citep{loconte2025tensor} overcome this ceiling via subtractive cancellation, yet rely on generic first-order Adam/AdamW.
+\citet{loconte2024faster} and \citet{loconte2026unitary} constrain squared circuits to isometric/unitary layers trained with Stiefel Landing~\citep{ablin2022landing} to accelerate marginalization; while isometric layers force forward Grams $\mathbf{B}_\ell = I$, they do not precondition top-down adjoint Grams $\mathbf{A}_\ell$ (which remain poorly conditioned) and restrict model capacity on non-isometric layers.
+Recent PC curvature analyses~\citep{suresh2025sharpness,suresh2026curvature} compute scalar Hessian-trace regularizers to improve generalization in monotone PCs rather than exact Fisher matrix preconditioners for non-monotone squared circuits.
+Shallow squared neural families~\citep{tsuchida2023snefy,tsuchida2025squared} analyze single-layer squared-model Fisher geometry (including continuous spherical pullbacks on zero-measure sets, which we build upon) without deep hierarchical adjoint-Gram factorization.
+
+\paragraph{Tensor Networks, Born Machines, and Quantum Natural Gradient.}
+Born-machine generative models~\citep{han2018mps,glasser2019expressive} and positive unital circuit views~\citep{zuidberg2025quantum} connect squared circuits to quantum states.
+\citet{tang2025mps} study initialization and natural gradient for 1D Matrix Product State (MPS) chains via sequential mixed-canonical DMRG sweeps; similarly, \citet{hauru2021riemannian} optimize isometric physics tensor networks via Riemannian L-BFGS/CG.
+On Tucker Tree Tensor Networks (TTNs), 1-site canonical QR sweeps remain viable without rank growth—a boundary we confirm empirically in \cref{sec:exp_boundaries}.
+By contrast, CP/Hadamard HCLTs, high-dimensional spatial circuits, and SoS-PCs cannot be 1-site canonicalized without $K \to K^2$ rank explosion, requiring simultaneous all-layer natural gradient.
+Recent functional TTN Riemannian optimizers~\citep{klug2026functional,willner2026stochastic} target supervised least-squares/classification losses on quotient manifolds rather than exact probabilistic Fisher metrics of squared density models.
+For complex circuits, our Hermitian Gram reduces to the Fubini-Study Quantum Natural Gradient~\citep{stokes2020quantum}, which Loewner-dominates the classical Fisher.
+
+\paragraph{Kronecker-Factored Second-Order Optimization.}
+Natural gradient descent~\citep{amari1998natural,martens2020natural} preconditions updates by the inverse FIM.
+In neural networks, K-FAC~\citep{martens2015kfac}, EKFAC~\citep{george2018ekfac}, Shampoo~\citep{gupta2018shampoo}, and SOAP~\citep{vyas2025soap,lu2025understanding} approximate curvature via minibatch empirical activation and gradient covariances, introducing independence errors, Monte-Carlo sampling noise, and expensive per-layer eigendecompositions.
+In structured-decomposable Squared PCs, \cref{thm:exact_kfs} proves that the Kronecker factorization holds \emph{identically} with zero independence error and zero sampling noise via exact partition-function Grams, while batched Cholesky avoids \texttt{eigh} cliffs entirely.

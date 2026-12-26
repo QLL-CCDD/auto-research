@@ -1,0 +1,9 @@
+\section{Conclusion and Limitations}
+\label{sec:conclusion}
+
+We established that the layerwise Fisher Information Matrix of any smooth, structured-decomposable Squared or Sum-of-Squares Probabilistic Circuit admits an exact, zero-Monte-Carlo Kronecker factorization through bottom-up forward Grams and a single reverse-mode adjoint-Gram pass of the scalar partition function.
+Translating this geometry into \Method{}—pairing batched Cholesky triangular solves with an IEEE-754 FP32 Kronecker condition floor, division-free trace-$1$ Gram propagation, an exact single-pass JVP full-matrix KL trust region, and Perron-Frobenius initialization—eliminates depth-compounding curvature ill-conditioning and GPU eigendecomposition walls, delivering consistent holdout likelihood improvements and faster time-to-NLL across high-dimensional image, continuous $L^2$-RBF, deep HCLT, and SoS circuits.
+
+Our scope and empirical findings clarify natural boundaries for future work.
+Theoretically, our exact factorization applies to linear layer and basis weights of structured-decomposable circuits, leaving non-structured multi-vtree DAGs and joint optimization of nonlinear continuous leaf shape parameters open.
+Empirically, sparse near-deterministic binary domains can still induce extreme adjoint ill-conditioning underfitting, small-$K$ Tucker TTNs remain well served by sequential canonical DMRG, and fused Triton kernels for our Gram passes would close the pure throughput gap to monotone EM on binary HCLTs.
