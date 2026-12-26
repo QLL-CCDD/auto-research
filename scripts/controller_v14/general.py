@@ -32,6 +32,7 @@ from plan_strategy import digest, fingerprint, number
 
 CODE_DIR = Path(__file__).resolve().parent
 M = runtime_root(CODE_DIR)
+_UNSET = object()
 SUBJECT = {"idea", "hypothesis_id", "original_endpoint", "target", "scope", "mechanism", "comparator"}
 RESOURCES = ("gpu_hours", "cpu_seconds")
 PACK = {"schema_version", "topic", "direction", "direction_session", "owner", "experiment_dir",
@@ -1200,7 +1201,7 @@ class Controller:
                 slot["budget_overrun"] = True
             return {"item": item, "outcome": slot["outcome"], "spent": state["spent"], "receipt": receipt}
 
-    def prepare_acceptance(self, area, state, due, *, close_unstarted=False):
+    def prepare_acceptance(self, area, state, due, *, close_unstarted=False, protocol_amendment=_UNSET):
         if state["pending_acceptance"] is not None:
             return state["requests"][state["pending_acceptance"]]
         batch = state["batch"]
@@ -1212,18 +1213,25 @@ class Controller:
             if slot["status"] == "ready":
                 if not close_unstarted:
                     raise ValueError("remaining ready items must be reported or explicitly closed unstarted")
-                slot.update(status="not_run", reason="explicit unstarted closeout; no Bridge request was issued")
+                slot.update(
+                    status="not_run",
+                    outcome="not_run",
+                    reason="explicit unstarted closeout; no Bridge request was issued",
+                )
         proofs = [slot["receipt"]["path"] for slot in batch["items"].values() if slot["status"] == "reported"]
         packet = {"event": batch["event"], "prepare": batch["prepare"], "plan": batch["plan"],
                   "research_stage": batch["research_stage"],
                   "planning_receipt": batch["planning_receipt"], "items": batch["items"], "spent": state["spent"],
                   "bridge_evidence": [batch["plan"]["path"], *proofs[:6]]}
-        amendment = state.get("active_protocol_amendment")
-        if amendment is None and self.local and (area / "codex_handoff.json").is_file():
-            try:
-                amendment = read_object((area / "codex_handoff.json").read_bytes()).get("protocol_amendment")
-            except (OSError, ValueError):
-                amendment = None
+        if protocol_amendment is _UNSET:
+            amendment = state.get("active_protocol_amendment")
+            if amendment is None and self.local and (area / "codex_handoff.json").is_file():
+                try:
+                    amendment = read_object((area / "codex_handoff.json").read_bytes()).get("protocol_amendment")
+                except (OSError, ValueError):
+                    amendment = None
+        else:
+            amendment = protocol_amendment
         if amendment is not None:
             packet["protocol_amendment"] = amendment
         if "acceptance_thesis" in state["pack"]:
@@ -2222,7 +2230,7 @@ class Controller:
                     "topic": topic, "request": request_id, "idempotent": True,
                     "delta_gpuh": 0.0, "delta_cpu_seconds": 0.0, "spent": state["spent"],
                 }
-            tail_anchored = (not prev_synced_upgrades and same_agg)
+            tail_anchored = ((not prev_synced_upgrades or prev_synced_upgrades == upgrades) and same_agg)
             if not prev_anchor_found and not tail_anchored:
                 raise ValueError(
                     f"legacy_alias_upgrades chain does not anchor to previously booked cost "

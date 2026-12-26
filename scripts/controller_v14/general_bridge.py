@@ -672,7 +672,9 @@ class Bridge:
         rh = rk_row.get("reconciled_harvest")
         if not isinstance(rh, dict) or job_row.get("reconciled_harvest") != rh:
             return False
-        if rh.get("request") != request_id or rh.get("harvest_status") not in HARVEST_INFRA_STATUSES:
+        if (rh.get("request") != request_id
+                or rh.get("mode") != "infrastructure"
+                or rh.get("harvest_status") not in HARVEST_INFRA_STATUSES):
             return False
         rh_ag_f = _safe_finite_float(rh.get("actual_gpuh"))
         rh_cpu_agg = _safe_finite_float(rh.get("cpu_seconds"))
@@ -690,7 +692,10 @@ class Bridge:
             x_ag = _safe_finite_float(x_tp.get("actual_gpuh"))
             x_cp = _safe_finite_float(x_tp.get("cpu_seconds"))
             x_cs = str(x_tp.get("cpu_seconds_source") or "").strip().lower()
-            if x_ag is None or x_ag <= 0 or x_cp is None or x_cp < 0 or x_cs not in {"reported", "wall_clock_fallback"}:
+            x_hs = str(x_tp.get("harvest_status") or "").strip().lower()
+            if (x_ag is None or x_ag <= 0 or x_cp is None or x_cp < 0
+                    or x_cs not in {"reported", "wall_clock_fallback"}
+                    or x_hs not in HARVEST_INFRA_STATUSES):
                 return False
             sum_rh_ag += x_ag
             sum_rh_cpu += x_cp
@@ -749,15 +754,45 @@ class Bridge:
                 return False
             if not isinstance(obj_rh, dict) or obj_rh.get("completed") is True:
                 return False
-            if hasattr(self.host, "_has_nonempty_science_payload") and self.host._has_nonempty_science_payload(obj_rh):
+            if not hasattr(self.host, "_has_nonempty_science_payload") or self.host._has_nonempty_science_payload(obj_rh):
                 return False
-            if hasattr(self.host, "_find_partial_science_keys") and self.host._find_partial_science_keys(obj_rh):
+            if not hasattr(self.host, "_find_partial_science_keys"):
+                return False
+            tp_s_rh = str(tp_rh.get("harvest_status") or "").strip().lower()
+            if tp_s_rh not in HARVEST_INFRA_STATUSES:
+                return False
+            pkeys_rh = self.host._find_partial_science_keys(obj_rh)
+            obj_stat_rh = str(obj_rh.get("status") or "").strip().lower()
+            if obj_stat_rh:
+                if obj_stat_rh != tp_s_rh:
+                    return False
+            else:
+                early_stages = getattr(self.host, "HARVEST_INFRA_EARLY_STAGES", None)
+                early_env_keys = getattr(self.host, "HARVEST_EARLY_ERROR_ENVELOPE_KEYS", None)
+                is_empty_skel = getattr(self.host, "_is_empty_skeleton_value", None)
+                is_valid_early = getattr(self.host, "_is_valid_early_error_envelope", None)
+                if not (early_stages and early_env_keys and callable(is_empty_skel) and callable(is_valid_early)):
+                    return False
+                stage_rh = str(obj_rh.get("stage") or "").strip().lower()
+                err_rh = obj_rh.get("error")
+                unk_rh = [
+                    k for k, v in obj_rh.items()
+                    if str(k) not in early_env_keys and not is_empty_skel(v)
+                ]
+                if not (tp_s_rh == "infrastructure"
+                        and tp_rh.get("harvest_status_source") == "early_stage_error"
+                        and stage_rh in early_stages
+                        and isinstance(err_rh, str) and bool(err_rh.strip())
+                        and not bool(obj_rh.get("completed"))
+                        and not pkeys_rh
+                        and is_valid_early(obj_rh)
+                        and not unk_rh):
+                    return False
+            if pkeys_rh:
                 if (tp_rh.get("contains_partial_artifacts") is not True
                         or rh.get("contains_partial_artifacts") is not True
                         or not (hasattr(self.host, "_has_verified_crash_evidence")
-                                and self.host._has_verified_crash_evidence(
-                                    obj_rh, str(tp_rh.get("harvest_status") or "").strip().lower()
-                                ))):
+                                and self.host._has_verified_crash_evidence(obj_rh, tp_s_rh))):
                     return False
         else:
             if row.get("harvest_reconciled") is not True:
@@ -1236,7 +1271,7 @@ class Bridge:
                     non_resumed_all_walls = []
                     for r_idx, r in enumerate(recs):
                         if not isinstance(r, dict):
-                            continue
+                            raise ValueError(f"terminal GPU queue row {row.get('id')} has malformed attempt_record")
                         rw_f = _safe_finite_float(r.get("wall_s"))
                         if rw_f is None or rw_f <= 0.0:
                             continue
@@ -1446,7 +1481,7 @@ class Bridge:
             non_resumed_all_walls: list[float] = []
             for r_idx, r in enumerate(recs):
                 if not isinstance(r, dict):
-                    continue
+                    raise ResourceCostMismatch(f"GPU queue row {tid} for {request_id} has malformed attempt_record")
                 rw = r.get("wall_s")
                 if _fin(rw) and float(rw) > 0.0:
                     w = float(rw)

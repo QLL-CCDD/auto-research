@@ -3716,6 +3716,7 @@ def reconcile_harvest_actual_cost(
             tp_statuses_r: set[str] = set()
             needs_alias_upgrade = bool(is_pre142_legacy)
             any_partial_artifacts_u = False
+            partial_keys_u: set[str] = set()
             upgraded_tasks: list[dict] = []
             tasks_delta: list[dict] = []
             for tp_r in p_tasks_r:
@@ -3751,6 +3752,7 @@ def reconcile_harvest_actual_cost(
                 r7_wall_r: float | None = None
                 r7_cpu_rep_r: float | None = None
                 tp_has_partial_crash = False
+                tp_pkeys_r: list[str] = []
                 if not science and qt_r.get("status") == "failed" and not q_sha_r and not hsha_r:
                     if tp_s not in HARVEST_INFRA_STATUSES:
                         raise ValueError(f"replay for {rk} task {tid_r} has invalid failed status {tp_s!r}")
@@ -3812,6 +3814,7 @@ def reconcile_harvest_actual_cost(
                             if not _has_verified_crash_evidence(obj_r, tp_s):
                                 raise ValueError(f"replay for {rk} task {tid_r} missing verified crash evidence for partial artifacts")
                             tp_has_partial_crash = True
+                            tp_pkeys_r = sorted({str(k) for k in pkeys_r if str(k)})
                             if not is_pre142_legacy and (
                                 tp_r.get("contains_partial_artifacts") is not True
                                 or proof_r.get("contains_partial_artifacts") is not True
@@ -3887,7 +3890,7 @@ def reconcile_harvest_actual_cost(
                     min_billed_r7_r = 0.0
                 min_gpuh_r7_r = max(1e-6, round(min_billed_r7_r / 3600.0, 6)) if min_billed_r7_r > 0.0 else 0.0
                 if tp_pre142_missing_csrc:
-                    min_cpu_r7_r = 0.0
+                    min_cpu_r7_r = r7_cpu_rep_r if r7_cpu_rep_r is not None else 0.0
                 else:
                     min_cpu_r7_r = (
                         r7_cpu_rep_r
@@ -3901,13 +3904,27 @@ def reconcile_harvest_actual_cost(
                 sum_new_min_cpu += min_cpu_new_r
 
                 tp_copy = copy.deepcopy(tp_r)
+                if isinstance(tp_copy.get("partial_artifact_keys"), list):
+                    partial_keys_u.update(str(k) for k in tp_copy["partial_artifact_keys"] if str(k))
                 if tp_has_partial_crash:
                     tp_copy["contains_partial_artifacts"] = True
+                    if tp_pkeys_r:
+                        existing_tp_pk = tp_copy.get("partial_artifact_keys")
+                        merged_tp_pk = sorted(
+                            (set(str(k) for k in existing_tp_pk if str(k)) if isinstance(existing_tp_pk, list) else set())
+                            | set(tp_pkeys_r)
+                        )
+                        tp_copy["partial_artifact_keys"] = merged_tp_pk
+                        partial_keys_u.update(merged_tp_pk)
                     any_partial_artifacts_u = True
                 if tp_pre142_missing_csrc:
                     if min_gpuh_r7_r > 0.0 and float(tp_ag) + 1e-6 < min_gpuh_r7_r:
                         raise ValueError(
                             f"replay for {rk} task {tid_r} under-bills verified GPU cost ({tp_ag} < {min_gpuh_r7_r})"
+                        )
+                    if min_cpu_r7_r > 0.0 and float(tp_cpu) + 1e-3 < min_cpu_r7_r:
+                        raise ValueError(
+                            f"replay for {rk} task {tid_r} under-bills verified CPU cost ({tp_cpu} < {min_cpu_r7_r})"
                         )
                     tp_copy["cpu_seconds_source"] = "reported" if cpu_rep_r is not None else "wall_clock_fallback"
                 if gpu_gap_alias or cpu_gap_alias:
@@ -3996,6 +4013,13 @@ def reconcile_harvest_actual_cost(
                 upgraded_proof["at"] = _now()
             if any_partial_artifacts_u:
                 upgraded_proof["contains_partial_artifacts"] = True
+                existing_top_pk = upgraded_proof.get("partial_artifact_keys")
+                merged_top_pk = sorted(
+                    (set(str(k) for k in existing_top_pk if str(k)) if isinstance(existing_top_pk, list) else set())
+                    | partial_keys_u
+                )
+                if merged_top_pk:
+                    upgraded_proof["partial_artifact_keys"] = merged_top_pk
             upgraded_proof["tasks"] = upgraded_tasks
             upgraded_proof["actual_gpuh"] = round(agg_new_gpuh, 6)
             upgraded_proof["cpu_seconds"] = agg_new_cpu
