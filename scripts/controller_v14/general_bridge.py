@@ -664,12 +664,37 @@ class Bridge:
         if not isinstance(job_row, dict) or job_row.get("status") != "done":
             return False
         actual_f = _safe_finite_float(rk_row.get("actual_gpuh"))
-        if actual_f is None or actual_f <= 0:
+        job_ag_f = _safe_finite_float(job_row.get("actual_gpuh"))
+        if actual_f is None or actual_f <= 0 or job_ag_f is None or abs(job_ag_f - actual_f) > 1e-6:
+            return False
+        if rk_row.get("reconciled_science_harvest") is not None or job_row.get("reconciled_science_harvest") is not None:
             return False
         rh = rk_row.get("reconciled_harvest")
-        if not isinstance(rh, dict):
+        if not isinstance(rh, dict) or job_row.get("reconciled_harvest") != rh:
             return False
         if rh.get("request") != request_id or rh.get("harvest_status") not in HARVEST_INFRA_STATUSES:
+            return False
+        rh_ag_f = _safe_finite_float(rh.get("actual_gpuh"))
+        rh_cpu_agg = _safe_finite_float(rh.get("cpu_seconds"))
+        all_tasks_rh = rh.get("tasks")
+        all_tids_rh = rh.get("task_ids")
+        if (rh_ag_f is None or abs(rh_ag_f - actual_f) > 1e-6 or rh_cpu_agg is None or rh_cpu_agg < 0
+                or not isinstance(all_tasks_rh, list) or not all_tasks_rh
+                or not all(isinstance(x, dict) for x in all_tasks_rh)
+                or not isinstance(all_tids_rh, list)
+                or [str(x.get("task_id") or "") for x in all_tasks_rh] != [str(x) for x in all_tids_rh]):
+            return False
+        sum_rh_ag = 0.0
+        sum_rh_cpu = 0.0
+        for x_tp in all_tasks_rh:
+            x_ag = _safe_finite_float(x_tp.get("actual_gpuh"))
+            x_cp = _safe_finite_float(x_tp.get("cpu_seconds"))
+            x_cs = str(x_tp.get("cpu_seconds_source") or "").strip().lower()
+            if x_ag is None or x_ag <= 0 or x_cp is None or x_cp < 0 or x_cs not in {"reported", "wall_clock_fallback"}:
+                return False
+            sum_rh_ag += x_ag
+            sum_rh_cpu += x_cp
+        if actual_f + 1e-6 < round(sum_rh_ag, 6) or rh_cpu_agg + 1e-3 < round(sum_rh_cpu, 6):
             return False
         tid = str(row.get("id") or "")
         if not tid or tid not in (rh.get("task_ids") or []):
@@ -722,6 +747,18 @@ class Bridge:
                 cpu_rep_rh = _validate_harvest_cpu_seconds(obj_rh, strict=True, exc_cls=ValueError, label=tid)
             except (OSError, ValueError):
                 return False
+            if not isinstance(obj_rh, dict) or obj_rh.get("completed") is True:
+                return False
+            if hasattr(self.host, "_has_nonempty_science_payload") and self.host._has_nonempty_science_payload(obj_rh):
+                return False
+            if hasattr(self.host, "_find_partial_science_keys") and self.host._find_partial_science_keys(obj_rh):
+                if (tp_rh.get("contains_partial_artifacts") is not True
+                        or rh.get("contains_partial_artifacts") is not True
+                        or not (hasattr(self.host, "_has_verified_crash_evidence")
+                                and self.host._has_verified_crash_evidence(
+                                    obj_rh, str(tp_rh.get("harvest_status") or "").strip().lower()
+                                ))):
+                    return False
         else:
             if row.get("harvest_reconciled") is not True:
                 return False
@@ -808,10 +845,36 @@ class Bridge:
             if cg.get("attempt") != rk_row.get("attempt_id") or cg.get("attempt") != job_row.get("attempt_id"):
                 return False
         actual_f = _safe_finite_float(rk_row.get("actual_gpuh"))
-        if actual_f is None or actual_f <= 0:
+        job_ag_f = _safe_finite_float(job_row.get("actual_gpuh"))
+        if actual_f is None or actual_f <= 0 or job_ag_f is None or abs(job_ag_f - actual_f) > 1e-6:
+            return False
+        if rk_row.get("reconciled_harvest") is not None or job_row.get("reconciled_harvest") is not None:
             return False
         rsh = rk_row.get("reconciled_science_harvest")
-        if not isinstance(rsh, dict) or rsh.get("request") != request_id or rsh.get("mode") != "science":
+        if (not isinstance(rsh, dict) or job_row.get("reconciled_science_harvest") != rsh
+                or rsh.get("request") != request_id or rsh.get("mode") != "science"):
+            return False
+        rsh_ag_f = _safe_finite_float(rsh.get("actual_gpuh"))
+        rsh_cpu_agg = _safe_finite_float(rsh.get("cpu_seconds"))
+        all_tasks_rsh = rsh.get("tasks")
+        all_tids_rsh = rsh.get("task_ids")
+        if (rsh_ag_f is None or abs(rsh_ag_f - actual_f) > 1e-6 or rsh_cpu_agg is None or rsh_cpu_agg < 0
+                or not isinstance(all_tasks_rsh, list) or not all_tasks_rsh
+                or not all(isinstance(x, dict) for x in all_tasks_rsh)
+                or not isinstance(all_tids_rsh, list)
+                or [str(x.get("task_id") or "") for x in all_tasks_rsh] != [str(x) for x in all_tids_rsh]):
+            return False
+        sum_rsh_ag = 0.0
+        sum_rsh_cpu = 0.0
+        for x_tp in all_tasks_rsh:
+            x_ag = _safe_finite_float(x_tp.get("actual_gpuh"))
+            x_cp = _safe_finite_float(x_tp.get("cpu_seconds"))
+            x_cs = str(x_tp.get("cpu_seconds_source") or "").strip().lower()
+            if x_ag is None or x_ag <= 0 or x_cp is None or x_cp < 0 or x_cs not in {"reported", "wall_clock_fallback"}:
+                return False
+            sum_rsh_ag += x_ag
+            sum_rsh_cpu += x_cp
+        if actual_f + 1e-6 < round(sum_rsh_ag, 6) or rsh_cpu_agg + 1e-3 < round(sum_rsh_cpu, 6):
             return False
         tid = str(row.get("id") or "")
         if not tid or tid not in (rsh.get("task_ids") or []):
@@ -1017,12 +1080,12 @@ class Bridge:
                         pending = reservation_path(queue, argv)
                         if pending is None or os.path.lexists(pending):
                             raise ValueError(f"terminal GPU queue row {row.get('id')} for {request_id} still has active reservation")
-                    pos_rec_walls, _prior_walls, non_resumed_prior_walls = _extract_attempt_wall_bounds(
-                        row, exc_cls=ValueError, label=f"terminal GPU queue row {row.get('id')}"
-                    )
                     raw_ag = row.get("actual_gpuh")
                     exp_sha = str(row.get("result_sha256") or "").lower()
                     if raw_ag is not None:
+                        pos_rec_walls, _prior_walls, non_resumed_prior_walls = _extract_attempt_wall_bounds(
+                            row, exc_cls=ValueError, label=f"terminal GPU queue row {row.get('id')}"
+                        )
                         ag_f = _safe_finite_float(raw_ag)
                         if ag_f is None or ag_f < 0.0:
                             raise ValueError(
@@ -1199,10 +1262,10 @@ class Bridge:
                         row_min_s = verified_exec_s + sum(non_resumed_prior_walls)
                         if row.get("status") in {"failed", "cancelled"} and not exp_sha and positive_rec_walls:
                             row_min_s = max(row_min_s, sum(positive_rec_walls))
-                    elif row.get("status") in {"failed", "cancelled"} and positive_rec_walls:
+                    elif positive_rec_walls:
                         row_min_s = sum(positive_rec_walls)
                     else:
-                        row_min_s = max(sum(prior_walls), sum(non_resumed_all_walls))
+                        row_min_s = 0.0
                     if row_min_s > 0.0:
                         matched_unsettled_min_gpuh += row_min_s / 3600.0
                     continue
@@ -1504,10 +1567,7 @@ class Bridge:
                 # Neither settled actual_gpuh nor verified execution duration exists: match host fallback sum(rec_walls).
                 total_min_gpuh += sum(positive_rec_walls) / 3600.0
                 executed_gpu_ids.append(tid)
-            elif prior_rec_walls or non_resumed_all_walls:
-                total_min_gpuh += max(sum(prior_rec_walls), sum(non_resumed_all_walls)) / 3600.0
-                executed_gpu_ids.append(tid)
-            elif status == "done" and (est_val > 0.0 or vram_val > 0.0 or positive_rec_walls):
+            elif status == "done" and (est_val > 0.0 or vram_val > 0.0):
                 executed_gpu_ids.append(tid)
 
         if executed_gpu_ids and rep_gpuh <= 0.0:

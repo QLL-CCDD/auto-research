@@ -2228,7 +2228,7 @@ HARVEST_DATASET_META_SIBLINGS = frozenset({
 })
 HARVEST_SCALAR_COUNT_META_KEYS = frozenset({"episodes", "trajectories"})
 HARVEST_STORAGE_TOP_KEYS = frozenset({
-    "selected", "inherited", "before_imports", "targets", "mounts", "paths", "summary",
+    "selected", "inherited", "before_imports", "targets", "mounts", "paths",
     "ok", "error", "reason", "free", "free_bytes", "total", "total_bytes",
     "needed", "needed_bytes", "used", "used_bytes",
 })
@@ -2441,23 +2441,25 @@ def _find_science_failure_field(obj) -> str | None:
 
 
 def _has_verified_crash_evidence(hobj: dict, hstat: str) -> bool:
-    """Require explicit non-zero child_rc + Traceback stack + error detail before settling partial crash harvests."""
+    """Require explicit non-zero exit code + Traceback stack + error detail before settling partial crash harvests."""
     if hstat not in {"infrastructure", "failed"}:
         return False
-    crc = hobj.get("child_rc")
-    if type(crc) is not int or crc == 0:
+    if not any(type(hobj.get(rk)) is int and hobj.get(rk) != 0 for rk in HARVEST_RC_FAILURE_KEYS):
         return False
-    trace_v = hobj.get("trace") if hobj.get("trace") is not None else hobj.get("traceback")
-    if not isinstance(trace_v, str) or "Traceback" not in trace_v:
+    has_trace = any(
+        isinstance(hobj.get(tk), str) and "Traceback" in hobj.get(tk)
+        for tk in ("trace", "traceback")
+    )
+    if not has_trace:
         return False
-    err_v = hobj.get("child_error") if hobj.get("child_error") is not None else hobj.get("error")
-    if isinstance(err_v, str):
-        return bool(err_v.strip())
-    if isinstance(err_v, dict):
-        return any(
+    for err_v in (hobj.get("child_error"), hobj.get("error")):
+        if isinstance(err_v, str) and bool(err_v.strip()):
+            return True
+        if isinstance(err_v, dict) and any(
             isinstance(err_v.get(ek), str) and bool(err_v[ek].strip())
             for ek in ("trace", "traceback", "error", "message")
-        )
+        ):
+            return True
     return False
 
 
@@ -2474,6 +2476,8 @@ def _is_valid_storage_diagnostic(obj) -> bool:
             return False
         if isinstance(cur, dict):
             for k, v in cur.items():
+                if _is_empty_skeleton_value(v):
+                    continue
                 kl = str(k).strip().lower()
                 if (kl in HARVEST_SCIENCE_PAYLOAD_KEYS or kl in HARVEST_PARTIAL_SCIENCE_KEYS
                         or kl in HARVEST_EARLY_FORBIDDEN_NESTED_KEYS
@@ -3651,7 +3655,22 @@ def reconcile_harvest_actual_cost(
             if not isinstance(proof_r, dict) or proof_r.get("request") != rk:
                 raise ValueError(f"replay for {rk} missing valid {proof_field}")
             expected_mode = "science" if science else "infrastructure"
-            if proof_r.get("mode") != expected_mode:
+            is_pre142_legacy = (
+                allow_upgrade
+                and not science
+                and "mode" not in proof_r
+                and isinstance(proof_r.get("at"), (int, float))
+                and not isinstance(proof_r.get("at"), bool)
+                and not proof_r.get("legacy_alias_upgrades")
+            )
+            if proof_r.get("mode") != expected_mode and not is_pre142_legacy:
+                if (not science and "mode" not in proof_r
+                        and isinstance(proof_r.get("at"), (int, float))
+                        and not isinstance(proof_r.get("at"), bool)):
+                    raise ValueError(
+                        f"replay for {rk} found pre-PR142 legacy harvest proof missing mode/cpu_seconds_source; "
+                        "rerun with --upgrade-legacy-aliases to migrate and book monotonic cost deltas"
+                    )
                 raise ValueError(f"replay for {rk} has invalid {expected_mode} harvest proof mode")
             # P1-5: Revalidate promoted/attempt reply.json integrity on every replay (not only initial settlement).
             is_legacy_done_r = bool(proof_r.get("legacy_done_null_cost"))
@@ -3695,7 +3714,8 @@ def reconcile_harvest_actual_cost(
             sum_r7_min_cpu = 0.0
             sum_new_min_cpu = 0.0
             tp_statuses_r: set[str] = set()
-            needs_alias_upgrade = False
+            needs_alias_upgrade = bool(is_pre142_legacy)
+            any_partial_artifacts_u = False
             upgraded_tasks: list[dict] = []
             tasks_delta: list[dict] = []
             for tp_r in p_tasks_r:
@@ -3730,6 +3750,7 @@ def reconcile_harvest_actual_cost(
                 cpu_rep_r: float | None = None
                 r7_wall_r: float | None = None
                 r7_cpu_rep_r: float | None = None
+                tp_has_partial_crash = False
                 if not science and qt_r.get("status") == "failed" and not q_sha_r and not hsha_r:
                     if tp_s not in HARVEST_INFRA_STATUSES:
                         raise ValueError(f"replay for {rk} task {tid_r} has invalid failed status {tp_s!r}")
@@ -3787,12 +3808,15 @@ def reconcile_harvest_actual_cost(
                                 raise ValueError(
                                     f"replay for {rk} task {tid_r} empty status does not qualify as early_stage_error"
                                 )
-                        if pkeys_r and (
-                            not _has_verified_crash_evidence(obj_r, tp_s)
-                            or tp_r.get("contains_partial_artifacts") is not True
-                            or proof_r.get("contains_partial_artifacts") is not True
-                        ):
-                            raise ValueError(f"replay for {rk} task {tid_r} missing partial crash artifact markers")
+                        if pkeys_r:
+                            if not _has_verified_crash_evidence(obj_r, tp_s):
+                                raise ValueError(f"replay for {rk} task {tid_r} missing verified crash evidence for partial artifacts")
+                            tp_has_partial_crash = True
+                            if not is_pre142_legacy and (
+                                tp_r.get("contains_partial_artifacts") is not True
+                                or proof_r.get("contains_partial_artifacts") is not True
+                            ):
+                                raise ValueError(f"replay for {rk} task {tid_r} missing partial crash artifact markers")
                     wall_r, _ = _extract_harvest_wall_seconds(obj_r, tid_r)
                     cpu_rep_r = _extract_harvest_cpu_seconds(obj_r, tid_r)
                     r7_wall_r, r7_cpu_rep_r = _extract_r7_wall_and_cpu(obj_r, tid_r)
@@ -3837,18 +3861,22 @@ def reconcile_harvest_actual_cost(
                 else:
                     raise ValueError(f"replay for {rk} task {tid_r} cannot determine positive duration")
                 min_gpuh_new_r = max(1e-6, round(min_billed_new_r / 3600.0, 6))
+                tp_pre142_missing_csrc = is_pre142_legacy and ("cpu_seconds_source" not in tp_r)
                 tp_csrc_r = str(tp_r.get("cpu_seconds_source") or "").strip().lower()
-                if tp_csrc_r not in ("reported", "wall_clock_fallback"):
+                if not tp_pre142_missing_csrc and tp_csrc_r not in ("reported", "wall_clock_fallback"):
                     raise ValueError(
                         f"replay for {rk} task {tid_r} has invalid or missing cpu_seconds_source={tp_r.get('cpu_seconds_source')!r}"
                     )
                 if tp_csrc_r == "reported" and cpu_rep_r is None:
                     raise ValueError(f"replay for {rk} task {tid_r} claims cpu_seconds_source='reported' without reported CPU")
-                min_cpu_new_r = (
-                    cpu_rep_r
-                    if (tp_csrc_r == "reported" and cpu_rep_r is not None)
-                    else max(cpu_rep_r or 0.0, min_billed_new_r)
-                )
+                if tp_pre142_missing_csrc:
+                    min_cpu_new_r = cpu_rep_r if cpu_rep_r is not None else min_billed_new_r
+                else:
+                    min_cpu_new_r = (
+                        cpu_rep_r
+                        if (tp_csrc_r == "reported" and cpu_rep_r is not None)
+                        else max(cpu_rep_r or 0.0, min_billed_new_r)
+                    )
 
                 cands_r7_r = [v for v in (r7_wall_r, rem_r) if v is not None and v > 0]
                 if cands_r7_r:
@@ -3858,11 +3886,14 @@ def reconcile_harvest_actual_cost(
                 else:
                     min_billed_r7_r = 0.0
                 min_gpuh_r7_r = max(1e-6, round(min_billed_r7_r / 3600.0, 6)) if min_billed_r7_r > 0.0 else 0.0
-                min_cpu_r7_r = (
-                    r7_cpu_rep_r
-                    if (tp_csrc_r == "reported" and r7_cpu_rep_r is not None)
-                    else max(r7_cpu_rep_r or 0.0, min_billed_r7_r)
-                )
+                if tp_pre142_missing_csrc:
+                    min_cpu_r7_r = 0.0
+                else:
+                    min_cpu_r7_r = (
+                        r7_cpu_rep_r
+                        if (tp_csrc_r == "reported" and r7_cpu_rep_r is not None)
+                        else max(r7_cpu_rep_r or 0.0, min_billed_r7_r)
+                    )
 
                 gpu_gap_alias = float(tp_ag) + 1e-6 < min_gpuh_new_r
                 cpu_gap_alias = float(tp_cpu) + 1e-3 < min_cpu_new_r
@@ -3870,6 +3901,15 @@ def reconcile_harvest_actual_cost(
                 sum_new_min_cpu += min_cpu_new_r
 
                 tp_copy = copy.deepcopy(tp_r)
+                if tp_has_partial_crash:
+                    tp_copy["contains_partial_artifacts"] = True
+                    any_partial_artifacts_u = True
+                if tp_pre142_missing_csrc:
+                    if min_gpuh_r7_r > 0.0 and float(tp_ag) + 1e-6 < min_gpuh_r7_r:
+                        raise ValueError(
+                            f"replay for {rk} task {tid_r} under-bills verified GPU cost ({tp_ag} < {min_gpuh_r7_r})"
+                        )
+                    tp_copy["cpu_seconds_source"] = "reported" if cpu_rep_r is not None else "wall_clock_fallback"
                 if gpu_gap_alias or cpu_gap_alias:
                     # Only proofs that strictly satisfy legacy R7 floors may qualify for monotonic alias upgrade;
                     # tampered proofs below R7 floors are rejected unconditionally.
@@ -3900,7 +3940,9 @@ def reconcile_harvest_actual_cost(
                     tp_copy["billed_seconds"] = new_tp_billed
                     if wall_r is not None and (tp_r.get("wall_seconds") is None or float(tp_r.get("wall_seconds") or 0.0) < wall_r):
                         tp_copy["wall_seconds"] = wall_r
-                    if cpu_rep_r is not None and cpu_rep_r + 1e-3 >= min_billed_new_r and new_tp_cpu >= cpu_rep_r - 1e-6:
+                    if tp_pre142_missing_csrc:
+                        tp_copy["cpu_seconds_source"] = "reported" if cpu_rep_r is not None else "wall_clock_fallback"
+                    elif cpu_rep_r is not None and cpu_rep_r + 1e-3 >= min_billed_new_r and new_tp_cpu >= cpu_rep_r - 1e-6:
                         tp_copy["cpu_seconds_source"] = "reported"
                     tasks_delta.append({
                         "task_id": tid_r,
@@ -3948,6 +3990,12 @@ def reconcile_harvest_actual_cost(
                 raise ValueError(f"replay for {rk} aggregate cpu_seconds ({proof_cpu}) < verified minimum ({sum_r7_min_cpu})")
 
             upgraded_proof = copy.deepcopy(proof_r)
+            if is_pre142_legacy:
+                upgraded_proof["mode"] = expected_mode
+                upgraded_proof["legacy_pre142_at"] = proof_r["at"]
+                upgraded_proof["at"] = _now()
+            if any_partial_artifacts_u:
+                upgraded_proof["contains_partial_artifacts"] = True
             upgraded_proof["tasks"] = upgraded_tasks
             upgraded_proof["actual_gpuh"] = round(agg_new_gpuh, 6)
             upgraded_proof["cpu_seconds"] = agg_new_cpu
@@ -3971,6 +4019,8 @@ def reconcile_harvest_actual_cost(
                 "note": note.strip(),
                 "at": _now(),
             }
+            if is_pre142_legacy:
+                upgrade_entry["legacy_pre142_schema_migration"] = True
             upgrades_hist = list(upgraded_proof.get("legacy_alias_upgrades") or [])
             upgrades_hist.append(upgrade_entry)
             upgraded_proof["legacy_alias_upgrades"] = upgrades_hist

@@ -4847,10 +4847,10 @@ class TestReopenHandoffWithReconciledHarvest(LocalFlowTests):
             "status": "budget_stop", "request": exec_id, "attempt": att_id,
             "wall_s": 30.0, "cpu_s": 2.0, "metrics": {"score": 0.91},
         }).encode("utf-8")
-        # Task 2: elapsed_s=12, cpu_seconds=20 -> reported CPU
+        # Task 2: elapsed=12, cpu_seconds=20 -> reported CPU
         raw_h2 = json.dumps({
             "status": "completed", "request": exec_id, "attempt": att_id,
-            "elapsed_s": 12.0, "cpu_seconds": 20.0, "metrics": {"score": 0.92},
+            "elapsed": 12.0, "cpu_seconds": 20.0, "metrics": {"score": 0.92},
         }).encode("utf-8")
         h1_p.write_bytes(raw_h1)
         h2_p.write_bytes(raw_h2)
@@ -5045,7 +5045,7 @@ class TestReopenHandoffWithReconciledHarvest(LocalFlowTests):
         # (so cur_slot != res_slot AND s_rec["local_handoff"] is in prior_in_place_handoffs, NOT old_handoff_sha!).
         raw_h2_v2 = json.dumps({
             "status": "completed", "request": exec_id, "attempt": att_id,
-            "elapsed_s": 12.0, "wall_s": 48.0, "cpu_seconds": 20.0, "metrics": {"score": 0.92},
+            "elapsed": 12.0, "wall_s": 48.0, "cpu_seconds": 20.0, "metrics": {"score": 0.92},
         }).encode("utf-8")
         h2_p.write_bytes(raw_h2_v2)
         sha2_v2 = hashlib.sha256(raw_h2_v2).hexdigest()
@@ -5119,7 +5119,7 @@ class TestReopenHandoffWithReconciledHarvest(LocalFlowTests):
         # MUST sync cleanly (refreshing slot[proof_key] & meta['legacy_alias_upgrades']), then return idempotent=True on replay!
         raw_h2_v3 = json.dumps({
             "status": "completed", "request": exec_id, "attempt": att_id,
-            "elapsed_s": 12.0, "wall_s": 48.0, "cpu_s": 60.0, "metrics": {"score": 0.92},
+            "elapsed": 12.0, "wall_s": 48.0, "cpu_s": 60.0, "metrics": {"score": 0.92},
         }).encode("utf-8")
         h2_p.write_bytes(raw_h2_v3)
         sha2_v3 = hashlib.sha256(raw_h2_v3).hexdigest()
@@ -5179,6 +5179,546 @@ class TestReopenHandoffWithReconciledHarvest(LocalFlowTests):
             )
             res_pad_2 = self.ctrl.sync_harvest_upgrade(self.topic, exec_id)
             self.assertTrue(res_pad_2["idempotent"])
+
+    def test_pr167_pre142_migration_and_close_unstarted_to_accept_full_lifecycle(self):
+        """PR #167: pre-PR142 legacy infra proof upgrade + reopen-handoff --close-unstarted-to-accept full lifecycle."""
+        import copy
+        import os
+        import general_local
+
+        self.setup_local(windows_write_stagger_s=0)
+        (self.state_path.parent / "gpu_tasks.json").write_text(
+            json.dumps({"version": 1, "next": 1, "tasks": []}), encoding="utf-8"
+        )
+        orig_plan_answer = self.plan_answer
+
+        def four_arm_plan(packet):
+            ans = orig_plan_answer(packet)
+            base_task = dict(ans["plan"]["tasks"][0])
+            base_exec = dict(ans["execution"]["reconcile"])
+            # 4 arms mirroring NV501-11: reconcile (reported), z02 (legacy pre-PR142), z03 (PR143 infra), z04 (ready)
+            ans["plan"]["tasks"] = [dict(base_task, id=k) for k in ("reconcile", "z02", "z03", "z04")]
+            ans["execution"] = {
+                "reconcile": dict(base_exec, budget={"gpu_hours": 0.15, "cpu_seconds": 20}),
+                "z02": dict(base_exec, budget={"gpu_hours": 0.15, "cpu_seconds": 20}),
+                "z03": dict(base_exec, budget={"gpu_hours": 0.15, "cpu_seconds": 20}),
+                "z04": dict(base_exec, budget={"gpu_hours": 0.15, "cpu_seconds": 20}),
+            }
+            return ans
+
+        with mock.patch.object(self, "plan_answer", side_effect=four_arm_plan):
+            self.handoff()
+            self.host.tick(spawn=self.spawn)
+            self.model()
+
+        area = self.ctrl.path(self.topic)
+        mon_cid = "mon-cid-pr167"
+        (self.queue / "repo_manager_id.txt").write_text(mon_cid, encoding="utf-8")
+        mon_env = {"AUTO_RESEARCH_MODE": "explore", "ANTIGRAVITY_CONVERSATION_ID": mon_cid}
+
+        # Complete a01 cleanly via model helper (reported, outcome=completed) and advance to a02!
+        a01_mid = self.spawned[-1]
+        bs0 = self.host._state()
+        a01_id = bs0["jobs"][a01_mid]["contract"]["id"]
+        a01_att = bs0["jobs"][a01_mid]["attempt_id"]
+        self.model(outcome="completed")
+        self.host.tick(spawn=self.spawn)
+        st_after_a01 = self.ctrl.status(self.topic)
+        self.assertEqual(st_after_a01["batch"]["items"]["reconcile"]["status"], "reported")
+        self.assertEqual(st_after_a01["batch"]["items"]["reconcile"]["outcome"], "completed")
+        self.assertEqual(st_after_a01["batch"]["items"]["z02"]["status"], "requested")
+        a01_art_rel = st_after_a01["batch"]["items"]["reconcile"]["artifacts"][0]["path"]
+        a01_art_sha = st_after_a01["batch"]["items"]["reconcile"]["artifacts"][0]["sha256"]
+        # Give reconcile a realistic non-zero accounted cost + matching done gpu_tasks & Bridge row (mirrors NV501-11 T0211)
+        st_a01_cost = general_local.read_state(area)
+        st_a01_cost["batch"]["items"]["reconcile"]["cost"]["gpu_hours"] = 0.01
+        st_a01_cost["spent"]["gpu_hours"] = round(st_a01_cost["spent"]["gpu_hours"] + 0.01, 6)
+        (area / "state.json").write_text(json.dumps(st_a01_cost, indent=2), encoding="utf-8")
+        bs_a01_c = self.host._state()
+        bs_a01_c["jobs"][a01_mid]["actual_gpuh"] = 0.01
+        bs_a01_c["by_request_key"][a01_id]["actual_gpuh"] = 0.01
+        self.save(self.state_path, bs_a01_c)
+        q_a01 = {
+            "id": "T167A1", "topic": self.topic, "status": "done", "node": "l40s-1",
+            "reconcile_needed": False, "argv_task": a01_id, "rc": 0, "attempts": 1,
+            "argv": ["--task", a01_id, "--local-json", a01_art_rel],
+            "actual_gpuh": None, "result_sha256": a01_art_sha,
+            "attempt_records": [{"attempt": 1, "wall_s": 30.0, "rc": 0}],
+            "codex_general": {"topic": self.topic, "request": a01_id, "attempt": a01_att},
+        }
+
+        # Start a02 and settle it using a PRE-PR#142 legacy proof (no mode, float at, no cpu_seconds_source, cpu=0.0, wall_s=18s/cpu_s=17s + partial crash)
+        a02_mid = self.spawned[-1]
+        bs1 = self.host._state()
+        a02_id = bs1["jobs"][a02_mid]["contract"]["id"]
+        a02_att = bs1["jobs"][a02_mid]["attempt_id"]
+        a02_claim = self.ctrl.start(self.topic, a02_id, a02_att)
+        a02_h_rel = f"{a02_claim['workdir']}/measurement.json"
+        a02_h_p = self.repo / a02_h_rel
+        a02_h_p.parent.mkdir(parents=True, exist_ok=True)
+        a02_raw = json.dumps({
+            "request": a02_id, "attempt": a02_att, "status": "infrastructure",
+            "child_rc": 1, "child_error": "EGL hash assert", "trace": "Traceback...",
+            "partial_trials": [{"seed": 1, "sr": 0}], "wall_s": 18.0, "cpu_s": 17.0,
+        }).encode("utf-8")
+        a02_h_p.write_bytes(a02_raw)
+        a02_sha = hashlib.sha256(a02_raw).hexdigest()
+        gpuh_9 = round(9.0 / 3600.0, 6)
+        pre142_proof = {
+            "schema_version": 1, "request": a02_id, "task_ids": ["T167A2"],
+            "harvest_sha256": a02_sha, "harvest_sha256_by_task": {"T167A2": a02_sha},
+            "harvest_status": "infrastructure", "billed_seconds": 9.0,
+            "cpu_seconds": 0.0, "actual_gpuh": gpuh_9,
+            "tasks": [{
+                "task_id": "T167A2", "node": "l40s-1", "remote_job_id": None,
+                "harvest_path": a02_h_rel, "harvest_sha256": a02_sha,
+                "harvest_status": "infrastructure", "wall_seconds": None,
+                "remote_duration_sec": None, "billed_seconds": 9.0,
+                "cpu_seconds": 0.0, "actual_gpuh": gpuh_9,
+            }],
+            "at": 1798181184.5,
+        }
+        q_a02 = {
+            "id": "T167A2", "topic": self.topic, "status": "done", "node": "l40s-1",
+            "reconcile_needed": False, "harvest_reconciled": True, "argv_task": a02_id,
+            "rc": 0, "attempts": 2, "argv": ["--task", a02_id, "--local-json", a02_h_rel],
+            "actual_gpuh": gpuh_9, "result_sha256": a02_sha,
+            "attempt_records": [{"attempt": 2, "wall_s": 9.0, "rc": 0, "resumed": False}],
+            "codex_general": {"topic": self.topic, "request": a02_id, "attempt": a02_att},
+        }
+        (self.state_path.parent / "gpu_tasks.json").write_text(json.dumps({"version": 1, "next": 3, "tasks": [q_a01, q_a02]}), encoding="utf-8")
+        bs1 = self.host._state()
+        bs1["jobs"][a02_mid].update(status="done", verdict="OK", rc=0, actual_gpuh=gpuh_9, pid=None, worker_pid=None, reconciled_harvest=copy.deepcopy(pre142_proof))
+        bs1["by_request_key"][a02_id].update(status="done", verdict="OK", actual_gpuh=gpuh_9, reconciled_harvest=copy.deepcopy(pre142_proof))
+        self.save(self.state_path, bs1)
+
+        # Ordinary replay on pre-PR142 proof MUST fail and instruct --upgrade-legacy-aliases
+        with self.assertRaisesRegex(ValueError, "pre-PR142 legacy harvest proof"):
+            self.host.reconcile_harvest_actual_cost(a02_id, self.repo, apply=False, science=False)
+        # Tampering pre-PR142 GPUh below R7 floor (9s -> 0.0025) MUST fail EVEN with --upgrade-legacy-aliases!
+        bs_tamp = copy.deepcopy(bs1)
+        bs_tamp["by_request_key"][a02_id]["reconciled_harvest"]["tasks"][0]["actual_gpuh"] = 0.0005
+        bs_tamp["by_request_key"][a02_id]["reconciled_harvest"]["actual_gpuh"] = 0.0005
+        bs_tamp["by_request_key"][a02_id]["actual_gpuh"] = 0.0005
+        self.save(self.state_path, bs_tamp)
+        q_a02_tamp = dict(q_a02, actual_gpuh=0.0005)
+        (self.state_path.parent / "gpu_tasks.json").write_text(json.dumps({"version": 1, "next": 3, "tasks": [q_a01, q_a02_tamp]}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "under-bills verified GPU cost"):
+            self.host.reconcile_harvest_actual_cost(a02_id, self.repo, apply=False, science=False, upgrade_legacy_aliases=True)
+        self.save(self.state_path, bs1)
+        (self.state_path.parent / "gpu_tasks.json").write_text(json.dumps({"version": 1, "next": 3, "tasks": [q_a01, q_a02]}), encoding="utf-8")
+
+        # Put controller state in exact NV501-11 posture: a02 already booked at legacy pre-PR142 cost; a03 just settled via PR143; a04 ready!
+        st_cur = general_local.read_state(area)
+        st_cur["batch"]["items"]["z02"].update(
+            status="not_run", outcome="infrastructure",
+            cost={"gpu_hours": gpuh_9, "cpu_seconds": 0.0},
+            reason="Host harvest-reconciled actual-cost settlement (infrastructure, tasks=T167A2)",
+            harvest_reconciled=True, reconciled_harvest=copy.deepcopy(pre142_proof),
+        )
+        st_cur["requests"][a02_id]["harvest_reconcile"] = {
+            "actual_gpuh": gpuh_9, "cpu_seconds": 0.0, "task_ids": ["T167A2"],
+            "harvest_status": "infrastructure", "harvest_sha256": a02_sha, "budget_overrun": False, "at": "2026-12-25T20:50:07Z",
+        }
+        st_cur["reconciled_harvest_rks"] = [a02_id]
+        st_cur["reconciled_harvest_tids"] = ["T167A2"]
+        st_cur["spent"]["gpu_hours"] = round(st_cur["spent"]["gpu_hours"] + gpuh_9, 6)
+        (area / "state.json").write_text(json.dumps(st_cur, indent=2), encoding="utf-8")
+
+        # Tick advances to spawn a03
+        self.host.tick(spawn=self.spawn)
+        a03_mid = self.spawned[-1]
+        bs2 = self.host._state()
+        a03_id = bs2["jobs"][a03_mid]["contract"]["id"]
+        a03_att = bs2["jobs"][a03_mid]["attempt_id"]
+        a03_claim = self.ctrl.start(self.topic, a03_id, a03_att)
+        a03_h_rel = f"{a03_claim['workdir']}/measurement.json"
+        a03_h_p = self.repo / a03_h_rel
+        a03_h_p.parent.mkdir(parents=True, exist_ok=True)
+        a03_raw = json.dumps({
+            "request": a03_id, "attempt": a03_att, "status": "infrastructure",
+            "child_rc": 1, "child_error": "EGL hash assert", "trace": "Traceback...",
+            "partial_trials": [{"seed": 17, "sr": 0}], "wall_s": 12.0, "cpu_s": 11.0,
+        }).encode("utf-8")
+        a03_h_p.write_bytes(a03_raw)
+        a03_sha = hashlib.sha256(a03_raw).hexdigest()
+        q_a03 = {
+            "id": "T167A3", "topic": self.topic, "status": "done", "node": "l40s-1",
+            "reconcile_needed": False, "argv_task": a03_id, "rc": 0, "attempts": 1,
+            "argv": ["--task", a03_id, "--local-json", a03_h_rel],
+            "actual_gpuh": None, "result_sha256": a03_sha,
+            "attempt_records": [{"attempt": 1, "wall_s": 12.0, "rc": 0}],
+            "codex_general": {"topic": self.topic, "request": a03_id, "attempt": a03_att},
+        }
+        (self.state_path.parent / "gpu_tasks.json").write_text(json.dumps({"version": 1, "next": 4, "tasks": [q_a01, q_a02, q_a03]}), encoding="utf-8")
+        bs2["jobs"][a03_mid].update(status="reconcile_needed", verdict="BLOCKED", rc=-10, actual_gpuh=None, pid=None, worker_pid=None)
+        bs2["by_request_key"][a03_id].update(status="reconcile_needed", verdict="BLOCKED", actual_gpuh=None)
+        self.save(self.state_path, bs2)
+        # Closed engineering review on a03 (snapshot has a01=reported, a02=not_run legacy, a03=started, a04=ready!)
+        general_local.publish_result(
+            self.ctrl, area, general_local.read_state(area), "review",
+            f"{a03_id}: Original local attempt exited without a verified reply (rc=-10)",
+            review_kind=general_local.REVIEW_KIND_ENGINEERING,
+        )
+        res_sha = hashlib.sha256((area / "codex_result.json").read_bytes()).hexdigest()
+        handoff_sha = hashlib.sha256((area / "codex_handoff.json").read_bytes()).hexdigest()
+
+        # Prepare manager approval (bound to a03 + result_sha + protocol_amendment, mirrors NV501-11 exec0009 approval)
+        st_ap = self.ctrl.status(self.topic)
+        dir_name = st_ap["pack"]["direction"]
+        dir_sess = self.ctrl.direction_session(st_ap)
+        a03_req_sha = st_ap["requests"][a03_id]["request_sha256"]
+        ap_dir = self.queue / "general_recoveries" / self.topic
+        ap_dir.mkdir(parents=True, exist_ok=True)
+        ap_path = ap_dir / "plan_a_reopen.json"
+        ap_obj = {
+            "status": "APPROVED", "issued_by": "idea-manager", "topic": self.topic,
+            "generation": st_ap["generation"],
+            "direction": dir_name, "direction_session": dir_sess,
+            "request": a03_id, "request_sha256": a03_req_sha,
+            "result_sha256": res_sha, "handoff_sha256": handoff_sha,
+            "zero_side_effect_verified": False,
+            "source": "Plan A: keep a01, close old a04, fix loss scaling bug",
+            "unavailable": "a03 crashed with partial_trials and sum-vs-mean bug",
+            "protocol_amendment": "Plan A: eval K1 then fix sum->mean before running K2.",
+        }
+        ap_raw = json.dumps(ap_obj).encode("utf-8")
+        ap_path.write_bytes(ap_raw)
+        ap_rec = {"path": f"general_recoveries/{self.topic}/plan_a_reopen.json", "sha256": hashlib.sha256(ap_raw).hexdigest()}
+        dir_env = {
+            "AUTO_RESEARCH_MODE": "explore",
+            "AUTO_RESEARCH_DIRECTION": dir_name,
+            "AUTO_RESEARCH_DIRECTION_SESSION": dir_sess,
+        }
+
+        # Guard 1: While a03 is still started, --close-unstarted-to-accept MUST reject!
+        with mock.patch.dict(os.environ, dir_env):
+            with self.assertRaisesRegex(ValueError, "collected or harvest-reconciled first"):
+                self.ctrl.reopen_handoff(self.topic, self.research, self.due, ap_rec, close_unstarted_to_accept=True)
+
+        # Settle a03 via PR143 reconcile-harvest + G reconcile
+        self.host.reconcile_harvest_actual_cost(a03_id, self.repo, apply=True, science=False)
+        with mock.patch.dict(os.environ, mon_env):
+            self.ctrl.reconcile(self.topic, a03_id, harvest_reconciled=True)
+
+        # Guard 2b: Before manager escalation, ops_recover MUST refuse partial crash artifacts and escalate to scientific review!
+        with mock.patch.dict(os.environ, mon_env):
+            with self.assertRaisesRegex(ValueError, "partial crash artifacts"):
+                self.ctrl.ops_recover(self.topic, self.due, "must escalate partial crash batch")
+
+        # Guard 2: Without --close-unstarted-to-accept, standard reopen_handoff STILL rejects reported batch!
+        with mock.patch.dict(os.environ, dir_env):
+            with self.assertRaisesRegex(ValueError, "cannot archive batch with already reported items"):
+                self.ctrl.reopen_handoff(self.topic, self.research, self.due, ap_rec)
+
+        # Guard 3: Before upgrading legacy pre-PR142 a02, --close-unstarted-to-accept MUST reject a02!
+        with mock.patch.dict(os.environ, dir_env):
+            with self.assertRaises(ValueError):
+                self.ctrl.reopen_handoff(self.topic, self.research, self.due, ap_rec, close_unstarted_to_accept=True)
+
+        # Upgrade pre-PR142 a02 on Bridge, then verify unsynced controller is blocked until G sync-harvest-upgrade!
+        up_a02 = self.host.reconcile_harvest_actual_cost(a02_id, self.repo, apply=True, science=False, upgrade_legacy_aliases=True, note="migrate-a02")
+        self.assertAlmostEqual(up_a02["proof"]["actual_gpuh"], round(18.0 / 3600.0, 6), places=6)
+        self.assertAlmostEqual(up_a02["proof"]["cpu_seconds"], 17.0, places=3)
+        self.assertEqual(up_a02["proof"]["mode"], "infrastructure")
+        self.assertEqual(up_a02["proof"]["cpu_seconds_source"], "reported")
+        self.assertTrue(up_a02["proof"].get("contains_partial_artifacts"))
+        with mock.patch.dict(os.environ, dir_env):
+            with self.assertRaisesRegex(ValueError, "sync-harvest-upgrade"):
+                self.ctrl.reopen_handoff(self.topic, self.research, self.due, ap_rec, close_unstarted_to_accept=True)
+
+        # Sync a02 upgrade into controller (books +0.0025 GPUh / +17s CPU)
+        with mock.patch.dict(os.environ, mon_env):
+            sync_a02 = self.ctrl.sync_harvest_upgrade(self.topic, a02_id)
+        self.assertAlmostEqual(sync_a02["delta_gpuh"], round(9.0 / 3600.0, 6), places=6)
+        self.assertAlmostEqual(sync_a02["delta_cpu_seconds"], 17.0, places=3)
+        spent_before = copy.deepcopy(general_local.read_state(area)["spent"])
+
+        # Guard 4: Approval without protocol_amendment & without close_unstarted_to_accept=true MUST be rejected!
+        ap_no_am = dict(ap_obj)
+        ap_no_am.pop("protocol_amendment")
+        ap_no_am_p = ap_dir / "no_amend.json"
+        ap_no_am_raw = json.dumps(ap_no_am).encode("utf-8")
+        ap_no_am_p.write_bytes(ap_no_am_raw)
+        ap_no_am_rec = {"path": f"general_recoveries/{self.topic}/no_amend.json", "sha256": hashlib.sha256(ap_no_am_raw).hexdigest()}
+        with mock.patch.dict(os.environ, dir_env):
+            with self.assertRaisesRegex(ValueError, "requires manager approval with close_unstarted_to_accept=true"):
+                self.ctrl.reopen_handoff(self.topic, self.research, self.due, ap_no_am_rec, close_unstarted_to_accept=True)
+
+        # Positive full lifecycle: reopen-handoff --close-unstarted-to-accept closes a04 -> arms read-only accept!
+        with mock.patch.dict(os.environ, dir_env):
+            res_close = self.ctrl.reopen_handoff(self.topic, self.research, self.due, ap_rec, close_unstarted_to_accept=True)
+        self.assertEqual(res_close["mode"], "close_unstarted_to_accept")
+        self.assertEqual(res_close["closed_ready_items"], ["z04"])
+        st_after = general_local.read_state(area)
+        self.assertEqual(st_after["spent"], spent_before)  # ZERO double counting!
+        self.assertEqual(st_after["batch"]["items"]["reconcile"]["status"], "reported")
+        self.assertEqual(st_after["batch"]["items"]["z04"]["status"], "not_run")
+        acc_id = st_after["pending_acceptance"]
+        self.assertTrue(acc_id)
+        acc_pkt = json.loads((self.repo / st_after["requests"][acc_id]["packet"]["path"]).read_text(encoding="utf-8"))
+        self.assertEqual(acc_pkt.get("protocol_amendment"), ap_obj["protocol_amendment"])
+
+        # Verify follow-on ops_recover (accept_only) works cleanly if the newly armed accept request stalls!
+        self.host.tick(spawn=self.spawn)
+        acc_mid = self.spawned[-1]
+        bs_ac = self.host._state()
+        bs_ac["jobs"][acc_mid].update(status="reconcile_needed", verdict="BLOCKED", rc=-10, pid=None, worker_pid=None)
+        bs_ac["by_request_key"][acc_id].update(status="reconcile_needed", verdict="BLOCKED")
+        self.save(self.state_path, bs_ac)
+        general_local.publish_result(
+            self.ctrl, area, general_local.read_state(area), "review",
+            f"{acc_id}: Transient read-only accept stall",
+            review_kind=general_local.REVIEW_KIND_ENGINEERING,
+        )
+        with mock.patch.dict(os.environ, mon_env):
+            rec_acc = self.ctrl.ops_recover(self.topic, self.due, "recover accept after close_unstarted_to_accept")
+        self.assertEqual(rec_acc["mode"], "accept_only")
+
+        # Complete accept cleanly -> verify a01 enters history[] & advance() auto-plans with Plan A amendment!
+        self.host.tick(spawn=self.spawn)
+        self.model(decision="continue")
+        self.host.tick(spawn=self.spawn)
+        st_next = general_local.read_state(area)
+        self.assertIsNone(st_next["batch"])
+        self.assertEqual(len(st_next["history"]), 1)
+        self.assertEqual(st_next["history"][-1]["items"]["reconcile"]["outcome"], "completed")
+        self.assertEqual(st_next["history"][-1]["items"]["z04"]["status"], "not_run")
+        next_plan_id = st_next["pending_plan"]
+        self.assertTrue(next_plan_id)
+        next_plan_pkt = json.loads((self.repo / st_next["requests"][next_plan_id]["packet"]["path"]).read_text(encoding="utf-8"))
+        self.assertEqual(next_plan_pkt.get("protocol_amendment"), ap_obj["protocol_amendment"])
+
+    def test_pr166_r2_m2_m3_sf1_sf2_sf3_closure(self):
+        """PR #166 R2 regressions closing remote R1-M2, R1-M3, SF-1, SF-2, SF-3."""
+        import copy
+        import os
+        import general_local
+
+        # SF-3: storage.summary="" allowed without conflict; _has_verified_crash_evidence handles returncode/exit_code & empty-string fallbacks
+        self.assertTrue(self.host._is_valid_storage_diagnostic({"summary": "", "free_bytes": 1024}))
+        self.assertFalse(self.host._is_valid_storage_diagnostic({"summary": {"sr": 0.9}}))
+        self.assertNotIn("summary", self.host.HARVEST_STORAGE_TOP_KEYS)
+        self.assertTrue(self.host._has_verified_crash_evidence(
+            {"returncode": 1, "trace": "", "traceback": "Traceback (most recent call last):\nErr", "child_error": "", "error": "OOM"},
+            "infrastructure",
+        ))
+        self.assertTrue(self.host._has_verified_crash_evidence(
+            {"exit_code": 2, "trace": "Traceback...", "error": "disk full"},
+            "failed",
+        ))
+        self.assertFalse(self.host._has_verified_crash_evidence(
+            {"returncode": 0, "traceback": "Traceback...", "error": "none"},
+            "infrastructure",
+        ))
+
+        self.setup_local(windows_write_stagger_s=0)
+        (self.state_path.parent / "gpu_tasks.json").write_text(
+            json.dumps({"version": 1, "next": 1, "tasks": []}), encoding="utf-8"
+        )
+        orig_plan_answer = self.plan_answer
+
+        def paid_one_item_plan(packet):
+            ans = orig_plan_answer(packet)
+            base_exec = dict(ans["execution"]["reconcile"])
+            ans["execution"] = {"reconcile": dict(base_exec, budget={"gpu_hours": 0.9, "cpu_seconds": 80})}
+            return ans
+
+        with mock.patch.object(self, "plan_answer", side_effect=paid_one_item_plan):
+            self.handoff()
+            self.host.tick(spawn=self.spawn)
+            self.model()
+
+        exec_mid = self.spawned[-1]
+        bs = self.host._state()
+        exec_id = bs["jobs"][exec_mid]["contract"]["id"]
+        att_id = bs["jobs"][exec_mid]["attempt_id"]
+        claimed = self.ctrl.start(self.topic, exec_id, att_id)
+        area = self.ctrl.path(self.topic)
+        mon_cid = "mon-cid-r2"
+        (self.queue / "repo_manager_id.txt").write_text(mon_cid, encoding="utf-8")
+        mon_env = {"AUTO_RESEARCH_MODE": "explore", "ANTIGRAVITY_CONVERSATION_ID": mon_cid}
+
+        # SF-1: done + resumed=True + empty wall aliases (verified_exec_s=0) MUST enforce sum(positive_rec_walls) in BOTH ensure_gpu_available & verify_collected_gpu_cost!
+        sf1_rel = f"{claimed['workdir']}/sf1_no_wall.json"
+        sf1_p = self.repo / sf1_rel
+        sf1_p.parent.mkdir(parents=True, exist_ok=True)
+        sf1_raw = json.dumps({"status": "completed", "metrics": {"sr": 0.8}}).encode("utf-8")
+        sf1_p.write_bytes(sf1_raw)
+        sf1_sha = hashlib.sha256(sf1_raw).hexdigest()
+        bs_sf1 = self.host._state()
+        bs_sf1["jobs"][exec_mid].update(status="done", verdict="OK", rc=0, actual_gpuh=0.001, pid=None, worker_pid=None)
+        bs_sf1["by_request_key"][exec_id].update(status="done", verdict="OK", actual_gpuh=0.001)
+        self.save(self.state_path, bs_sf1)
+        q_sf1 = {
+            "id": "TSF1", "topic": self.topic, "status": "done", "node": "l40s-1",
+            "reconcile_needed": False, "argv_task": exec_id, "rc": 0, "attempts": 1,
+            "argv": ["--task", exec_id, "--local-json", sf1_rel],
+            "actual_gpuh": None, "result_sha256": sf1_sha,
+            "attempt_records": [{"attempt": 1, "wall_s": 360.0, "rc": 0, "resumed": True}],  # 0.10 GPUh!
+            "codex_general": {"topic": self.topic, "request": exec_id, "attempt": att_id},
+        }
+        (self.state_path.parent / "gpu_tasks.json").write_text(json.dumps({"version": 1, "next": 2, "tasks": [q_sf1]}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "under-reports verified GPU execution minimum"):
+            self.ctrl.bridge.ensure_gpu_available(self.topic, exec_id, required=True, accounted_gpu_hours=0.001)
+        with self.assertRaises(Exception):
+            self.ctrl.bridge.verify_collected_gpu_cost(self.topic, exec_id, 0.001, budget_gpu_hours=0.9)
+
+        # R1-M2: Multi-task tampered proof cpu_seconds < sum(tp["cpu_seconds"]) AND stripped contains_partial_artifacts MUST fail _row_is_verified_reconciled_harvest!
+        m2_h1_rel = f"{claimed['workdir']}/m2_1.json"
+        m2_h2_rel = f"{claimed['workdir']}/m2_2.json"
+        m2_h1_raw = json.dumps({
+            "request": exec_id, "status": "infrastructure",
+            "child_rc": 1, "trace": "Traceback...", "child_error": "crash",
+            "partial_trials": [{"seed": 1}], "wall_s": 18.0, "cpu_s": 15.0,
+        }).encode("utf-8")
+        m2_h2_raw = json.dumps({"request": exec_id, "status": "infrastructure", "wall_s": 18.0, "cpu_s": 15.0}).encode("utf-8")
+        (self.repo / m2_h1_rel).write_bytes(m2_h1_raw)
+        (self.repo / m2_h2_rel).write_bytes(m2_h2_raw)
+        m2_sha1 = hashlib.sha256(m2_h1_raw).hexdigest()
+        m2_sha2 = hashlib.sha256(m2_h2_raw).hexdigest()
+        g18 = round(18.0 / 3600.0, 6)
+        good_m2_proof = {
+            "schema_version": 1, "mode": "infrastructure", "request": exec_id,
+            "task_ids": ["TM2A", "TM2B"], "harvest_sha256": "",
+            "harvest_sha256_by_task": {"TM2A": m2_sha1, "TM2B": m2_sha2},
+            "harvest_status": "infrastructure", "billed_seconds": 36.0,
+            "cpu_seconds": 30.0, "cpu_seconds_source": "reported",
+            "actual_gpuh": round(2 * g18, 6), "contains_partial_artifacts": True,
+            "tasks": [
+                {
+                    "task_id": "TM2A", "harvest_path": m2_h1_rel, "harvest_sha256": m2_sha1,
+                    "harvest_status": "infrastructure", "billed_seconds": 18.0,
+                    "cpu_seconds": 15.0, "cpu_seconds_source": "reported", "actual_gpuh": g18,
+                    "contains_partial_artifacts": True,
+                },
+                {
+                    "task_id": "TM2B", "harvest_path": m2_h2_rel, "harvest_sha256": m2_sha2,
+                    "harvest_status": "infrastructure", "billed_seconds": 18.0,
+                    "cpu_seconds": 15.0, "cpu_seconds_source": "reported", "actual_gpuh": g18,
+                },
+            ],
+        }
+        q_m2a = {
+            "id": "TM2A", "topic": self.topic, "status": "done", "node": "l40s-1",
+            "reconcile_needed": False, "harvest_reconciled": True, "argv_task": exec_id,
+            "rc": 0, "attempts": 1, "argv": ["--task", exec_id, "--local-json", m2_h1_rel],
+            "actual_gpuh": g18, "result_sha256": m2_sha1,
+            "attempt_records": [{"attempt": 1, "wall_s": 18.0, "rc": 0}],
+            "codex_general": {"topic": self.topic, "request": exec_id, "attempt": att_id},
+        }
+        q_m2b = {
+            "id": "TM2B", "topic": self.topic, "status": "done", "node": "l40s-1",
+            "reconcile_needed": False, "harvest_reconciled": True, "argv_task": exec_id,
+            "rc": 0, "attempts": 1, "argv": ["--task", exec_id, "--local-json", m2_h2_rel],
+            "actual_gpuh": g18, "result_sha256": m2_sha2,
+            "attempt_records": [{"attempt": 1, "wall_s": 18.0, "rc": 0}],
+            "codex_general": {"topic": self.topic, "request": exec_id, "attempt": att_id},
+        }
+        (self.state_path.parent / "gpu_tasks.json").write_text(json.dumps({"version": 1, "next": 3, "tasks": [q_m2a, q_m2b]}), encoding="utf-8")
+        bs_m2 = self.host._state()
+        bs_m2["jobs"][exec_mid].update(status="done", actual_gpuh=good_m2_proof["actual_gpuh"], reconciled_harvest=copy.deepcopy(good_m2_proof))
+        bs_m2["by_request_key"][exec_id].update(status="done", actual_gpuh=good_m2_proof["actual_gpuh"], reconciled_harvest=copy.deepcopy(good_m2_proof))
+        self.save(self.state_path, bs_m2)
+        self.assertTrue(self.ctrl.bridge._row_is_verified_reconciled_harvest(q_m2a, exec_id))
+
+        # Tamper aggregate cpu_seconds 30 -> 20 (< 15 + 15) -> MUST fail!
+        bs_bad_cpu = copy.deepcopy(bs_m2)
+        bs_bad_cpu["by_request_key"][exec_id]["reconciled_harvest"]["cpu_seconds"] = 20.0
+        bs_bad_cpu["jobs"][exec_mid]["reconciled_harvest"]["cpu_seconds"] = 20.0
+        self.save(self.state_path, bs_bad_cpu)
+        self.assertFalse(self.ctrl.bridge._row_is_verified_reconciled_harvest(q_m2a, exec_id))
+
+        # Strip contains_partial_artifacts while disk JSON has partial_trials -> MUST fail!
+        bs_strip = copy.deepcopy(bs_m2)
+        bs_strip["by_request_key"][exec_id]["reconciled_harvest"].pop("contains_partial_artifacts")
+        bs_strip["by_request_key"][exec_id]["reconciled_harvest"]["tasks"][0].pop("contains_partial_artifacts")
+        bs_strip["jobs"][exec_mid]["reconciled_harvest"] = copy.deepcopy(bs_strip["by_request_key"][exec_id]["reconciled_harvest"])
+        self.save(self.state_path, bs_strip)
+        self.assertFalse(self.ctrl.bridge._row_is_verified_reconciled_harvest(q_m2a, exec_id))
+
+        # R1-M3: Bridge already upgraded -> reconcile/archive propagates legacy_alias_upgrades -> tail-anchored sync_harvest_upgrade succeeds & becomes idempotent; AND _assert_booked_harvest_matches catches unsynced 0-agg-delta upgrade!
+        up_list = [{
+            "previous_actual_gpuh": round(g18, 6), "previous_cpu_seconds": 15.0,
+            "new_actual_gpuh": good_m2_proof["actual_gpuh"], "new_cpu_seconds": 30.0,
+            "delta_gpuh": g18, "delta_cpu_seconds": 15.0,
+            "tasks_delta": [{"task_id": "TM2B", "previous_actual_gpuh": 0.0, "new_actual_gpuh": g18, "delta_gpuh": g18,
+                             "previous_cpu_seconds": 0.0, "new_cpu_seconds": 15.0, "delta_cpu_seconds": 15.0}],
+            "note": "r1-m3", "at": "2026-12-26T00:00:00Z",
+        }]
+        bs_m3 = copy.deepcopy(bs_m2)
+        bs_m3["by_request_key"][exec_id]["reconciled_harvest"]["legacy_alias_upgrades"] = copy.deepcopy(up_list)
+        bs_m3["jobs"][exec_mid]["reconciled_harvest"]["legacy_alias_upgrades"] = copy.deepcopy(up_list)
+        self.save(self.state_path, bs_m3)
+        general_local.publish_result(
+            self.ctrl, area, general_local.read_state(area), "review",
+            f"{exec_id}: Original local attempt exited without a verified reply (rc=-10)",
+            review_kind=general_local.REVIEW_KIND_ENGINEERING,
+        )
+        with mock.patch.dict(os.environ, mon_env):
+            rec_m3 = self.ctrl.reconcile(self.topic, exec_id, harvest_reconciled=True)
+        self.assertEqual(rec_m3["harvest_reconcile"].get("legacy_alias_upgrades"), up_list)
+        # Re-syncing after reconcile already propagated legacy_alias_upgrades MUST be idempotent=True!
+        with mock.patch.dict(os.environ, mon_env):
+            sy_m3 = self.ctrl.sync_harvest_upgrade(self.topic, exec_id)
+        self.assertTrue(sy_m3["idempotent"])
+
+        # Simulate unsynced 0-agg-delta upgrade appended on Bridge -> _assert_booked_harvest_matches MUST reject!
+        up_list_2 = copy.deepcopy(up_list) + [{
+            "previous_actual_gpuh": good_m2_proof["actual_gpuh"], "previous_cpu_seconds": 30.0,
+            "new_actual_gpuh": good_m2_proof["actual_gpuh"], "new_cpu_seconds": 30.0,
+            "delta_gpuh": 0.0, "delta_cpu_seconds": 0.0,
+            "tasks_delta": [{"task_id": "TM2A", "previous_actual_gpuh": g18, "new_actual_gpuh": g18, "delta_gpuh": 0.0,
+                             "previous_cpu_seconds": 15.0, "new_cpu_seconds": 15.002, "delta_cpu_seconds": 0.002}],
+            "note": "0-agg-delta", "at": "2026-12-26T00:01:00Z",
+        }]
+        st_m3 = general_local.read_state(area)
+        with self.assertRaisesRegex(ValueError, "unsynced Bridge legacy_alias_upgrades"):
+            general_local._assert_booked_harvest_matches(
+                st_m3, exec_id, good_m2_proof["actual_gpuh"], 30.0, host_upgrades=up_list_2
+            )
+
+        # Simulate Path A2: reopened_batches direct archive booked upgraded cost WITHOUT legacy_alias_upgrades -> tail-anchored sync backfills then becomes idempotent!
+        st_a2 = copy.deepcopy(st_m3)
+        st_a2["requests"][exec_id].pop("harvest_reconcile", None)
+        orig_b = copy.deepcopy(st_a2["batch"])
+        for s_b in orig_b["items"].values():
+            s_b.pop("reconciled_harvest", None)
+        st_a2["batch"] = None
+        st_a2["reopened_batches"] = [{
+            "reopen_index": 1, "after_history_len": 0, "batch": orig_b,
+            "reconciled_actual_costs": {
+                exec_id: {"actual_gpuh": good_m2_proof["actual_gpuh"], "cpu_seconds": 30.0,
+                          "task_ids": ["TM2A", "TM2B"], "harvest_status": "infrastructure"}
+            },
+        }]
+        (area / "state.json").write_text(json.dumps(st_a2, indent=2), encoding="utf-8")
+        with mock.patch.dict(os.environ, mon_env):
+            sy_a2_1 = self.ctrl.sync_harvest_upgrade(self.topic, exec_id)
+            self.assertFalse(sy_a2_1["idempotent"])
+            self.assertEqual(sy_a2_1["delta_gpuh"], 0.0)
+            sy_a2_2 = self.ctrl.sync_harvest_upgrade(self.topic, exec_id)
+            self.assertTrue(sy_a2_2["idempotent"])
+
+        # SF-2: legacy_done_null_cost MUST reject verdict='OK' or outcome='completed' in _verify_null_cost_replies!
+        req_rec = st_m3["requests"][exec_id]
+        par_rp = (self.repo / req_rec["request"]).with_name("reply.json")
+        bad_leg = {
+            "id": exec_id, "verdict": "OK", "gpuh": None,
+            "kind": req_rec["kind"], "attempt_id": att_id, "evidence_digest": req_rec["evidence_digest"],
+            "general": {"role": "execution", "packet_sha256": req_rec["packet"]["sha256"], "outcome": "infrastructure", "cpu_seconds": None},
+        }
+        bad_raw = json.dumps(bad_leg).encode("utf-8")
+        par_rp.write_bytes(bad_raw)
+        with self.assertRaises(ValueError):
+            self.ctrl._verify_null_cost_replies(
+                req_rec, exec_id, att_id,
+                allowed_outcomes={"infrastructure", "not_run"},
+                override_allowed=True,
+                err_no_override="no", err_invalid="invalid", redirect_label="test",
+                expected_parent_sha=hashlib.sha256(bad_raw).hexdigest(),
+                legacy_done_null_cost=True,
+            )
 
 
 if __name__ == "__main__":

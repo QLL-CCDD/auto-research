@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import contextmanager
+import copy
 from datetime import datetime, timezone
 import json
 import os
@@ -385,9 +386,13 @@ class Controller:
         from general_local import handoff
         return handoff(self, topic, research, due, extra_evidence=extra_evidence)
 
-    def reopen_handoff(self, topic, research, due, record, extra_evidence=None):
+    def reopen_handoff(self, topic, research, due, record, extra_evidence=None, *, close_unstarted_to_accept=False):
         from general_local import reopen_handoff
-        return reopen_handoff(self, topic, research, due, record, extra_evidence=extra_evidence)
+        return reopen_handoff(
+            self, topic, research, due, record,
+            extra_evidence=extra_evidence,
+            close_unstarted_to_accept=close_unstarted_to_accept,
+        )
 
     def ops_recover(self, topic, due, reason, zero_side_effect_verified=False):
         from general_local import ops_recover
@@ -524,14 +529,8 @@ class Controller:
                 protocol_amendment=protocol_amendment,
             )
 
-    def prepare_plan(self, area, state, topic, research, due, record=None, extra_evidence=None,
-                     override_contract=None, protocol_amendment=None):
-        if state["batch"] is not None:
-            raise ValueError("close and accept the current batch before requesting a successor")
-        if state["pending_plan"] is not None:
-            return state["requests"][state["pending_plan"]]
-        self.check_pack(state["pack"], topic)
-        self.check_direction(state)
+    def validate_plan_inputs(self, state, research, extra_evidence=None):
+        """Validate research subject/review/stage and extra_evidence scope without mutating state."""
         if (not isinstance(research, dict) or not {"subject", "research"} <= research.keys()
                 or not research.keys() <= {"subject", "research", "decision", "stage"}):
             raise ValueError("research input requires the scoped subject and original research record")
@@ -558,6 +557,39 @@ class Controller:
             if not any(row["kind"] == "research" and row["stage_complete"] and EARLY.search(row["stage"])
                        for row in base):
                 raise ValueError("Stage-0a quota and scope remain until an accepted Stage-0a closure")
+        if extra_evidence:
+            exp_root = scoped(self.repository, state["pack"]["experiment_dir"]).resolve()
+            repo_root = self.repository.resolve()
+            for raw_ev in extra_evidence:
+                if not text(raw_ev):
+                    raise ValueError("extra_evidence entries must be non-empty file paths")
+                cand = Path(raw_ev)
+                if not cand.is_absolute():
+                    cand = repo_root / cand
+                resolved = cand.resolve()
+                if not resolved.is_file() or resolved != cand.resolve():
+                    raise ValueError(f"extra_evidence file does not exist: {raw_ev}")
+                if cand.is_symlink():
+                    raise ValueError(f"extra_evidence must not be a symlink: {raw_ev}")
+                try:
+                    resolved.relative_to(exp_root)
+                except ValueError:
+                    raise ValueError(
+                        f"extra_evidence must stay inside topic experiment_dir ({state['pack']['experiment_dir']}): {raw_ev}"
+                    ) from None
+        return research_stage
+
+    def prepare_plan(self, area, state, topic, research, due, record=None, extra_evidence=None,
+                     override_contract=None, protocol_amendment=None):
+        if state["batch"] is not None:
+            raise ValueError("close and accept the current batch before requesting a successor")
+        if state["pending_plan"] is not None:
+            return state["requests"][state["pending_plan"]]
+        self.check_pack(state["pack"], topic)
+        self.check_direction(state)
+        predecessor = state["accepted"]
+        base = predecessor["closeout"]["versions"] if predecessor else []
+        research_stage = self.validate_plan_inputs(state, research, extra_evidence=extra_evidence)
         replaces_rejected = None
         replaces_not_run_event = None
         cap_approval = None
@@ -1343,11 +1375,12 @@ class Controller:
                     raise ValueError("reconciled_harvest aggregate actual_gpuh under-bills task sum")
                 if cpu_f + 1e-3 < round(sum_rh_cpu, 6):
                     raise ValueError("reconciled_harvest aggregate cpu_seconds under-bills task sum")
+                is_legacy_done_rh = bool(rh.get("legacy_done_null_cost"))
                 self._verify_null_cost_replies(
                     rec,
                     request_id,
                     slot_attempt,
-                    allowed_outcomes={"infrastructure", "not_run", "completed"},
+                    allowed_outcomes=({"infrastructure", "not_run"} if is_legacy_done_rh else {"infrastructure", "not_run", "completed"}),
                     override_allowed=(rh.get("null_cost_reply_override") is True),
                     err_no_override="attempt already produced a reply.json; collect or audit its original result",
                     err_invalid="attempt already produced an unverified or complete-cost reply.json; collect or audit its original result",
@@ -1358,6 +1391,7 @@ class Controller:
                     job_rc=job.get("rc"),
                     settled_actual_gpuh=actual_f,
                     settled_cpu_seconds=cpu_f,
+                    legacy_done_null_cost=is_legacy_done_rh,
                 )
                 self.bridge.ensure_gpu_available(
                     topic,
@@ -1409,6 +1443,8 @@ class Controller:
                     "budget_overrun": overrun,
                     "at": timestamp(),
                 }
+                if rh.get("legacy_alias_upgrades"):
+                    rec["harvest_reconcile"]["legacy_alias_upgrades"] = copy.deepcopy(rh["legacy_alias_upgrades"])
                 return {"topic": topic, "request": request_id, "harvest_reconcile": rec["harvest_reconcile"]}
             if record is not None:
                 if rec["role"] != "execution":
@@ -1509,6 +1545,7 @@ class Controller:
         job_rc=None,
         settled_actual_gpuh=None,
         settled_cpu_seconds=None,
+        legacy_done_null_cost=False,
     ):
         """Validate parent + isolated attempt reply.json files consistently with host promotion semantics."""
         req_p = self.repository / rec["request"]
@@ -1517,6 +1554,8 @@ class Controller:
         att_replies = sorted(att_root.glob("*/reply.json")) if att_root.is_dir() else []
         parent_raw = None
         has_parent_sha = isinstance(expected_parent_sha, str) and bool(expected_parent_sha.strip())
+        if legacy_done_null_cost and (not has_parent_sha or not override_allowed):
+            raise ValueError(err_invalid)
         if has_parent_sha:
             if not override_allowed:
                 raise ValueError(err_no_override)
@@ -1614,6 +1653,8 @@ class Controller:
                 and pkt_ok
             )
             if not id_ok:
+                raise ValueError(err_invalid)
+            if legacy_done_null_cost and (robj.get("verdict") != "BLOCKED" or robj.get("gpuh") is not None):
                 raise ValueError(err_invalid)
             rgpu = robj.get("gpuh")
             if rgpu is not None:
@@ -1965,6 +2006,8 @@ class Controller:
                 "budget_overrun": overrun,
                 "at": timestamp(),
             }
+            if rsh.get("legacy_alias_upgrades"):
+                rec["science_harvest_collect"]["legacy_alias_upgrades"] = copy.deepcopy(rsh["legacy_alias_upgrades"])
             return {
                 "topic": topic,
                 "item": item_name,
@@ -2131,7 +2174,8 @@ class Controller:
                             raise ValueError(f"legacy_alias_upgrades[{idx_u}] has invalid tasks_delta arithmetic")
                         seen_td_tids.add(td_tid)
                     has_task_progress = bool(td_list)
-                if dg_u <= 1e-9 and dc_u <= 1e-9 and not has_task_progress:
+                is_pre142_schema_only = (idx_u == 0 and u.get("legacy_pre142_schema_migration") is True)
+                if dg_u <= 1e-9 and dc_u <= 1e-9 and not has_task_progress and not is_pre142_schema_only:
                     raise ValueError(f"legacy_alias_upgrades[{idx_u}] has invalid or non-monotonic bounds/deltas")
                 if prev_g is not None and (abs(ug0 - prev_g) > 1e-6 or abs(uc0 - prev_c) > 1e-3):
                     raise ValueError(f"legacy_alias_upgrades[{idx_u}] breaks contiguous audit chain")
@@ -2172,13 +2216,14 @@ class Controller:
             same_agg = abs(new_gpu_r - old_gpu) <= 1e-6 and abs(new_cpu_r - old_cpu) <= 1e-3
             if (same_agg
                     and slots_match_proof
-                    and (prev_synced_upgrades == upgrades or (not prev_synced_upgrades and bool(matched_slots)))
-                    and (rb_match_upgrades or (not prev_synced_upgrades and bool(matched_slots)))):
+                    and prev_synced_upgrades == upgrades
+                    and rb_match_upgrades):
                 return {
                     "topic": topic, "request": request_id, "idempotent": True,
                     "delta_gpuh": 0.0, "delta_cpu_seconds": 0.0, "spent": state["spent"],
                 }
-            if not prev_anchor_found:
+            tail_anchored = (not prev_synced_upgrades and same_agg)
+            if not prev_anchor_found and not tail_anchored:
                 raise ValueError(
                     f"legacy_alias_upgrades chain does not anchor to previously booked cost "
                     f"(gpu={old_gpu}, cpu={old_cpu})"
@@ -2203,7 +2248,11 @@ class Controller:
                     overrun = True
                 if is_science and (has_req_sci or slot.get("receipt") is not None):
                     slot_attempt = slot.get("attempt") or rk.get("attempt_id")
-                    attempt_dir = (self.repository / rec["request"]).parent / "attempts" / str(slot_attempt)
+                    if not isinstance(slot_attempt, str) or not re.fullmatch(r"a[1-9]\d*_[a-f0-9]{8}", slot_attempt):
+                        raise ValueError(f"invalid attempt_id for upgraded science harvest receipt: {slot_attempt!r}")
+                    attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot_attempt
+                    if attempt_dir.resolve() != attempt_dir or not attempt_dir.resolve().is_relative_to(area.resolve()):
+                        raise ValueError(f"redirected attempt directory for upgraded science harvest receipt: {attempt_dir}")
                     up_receipt_path = attempt_dir / f"harvest-receipt-upgrade-{len(upgrades):02d}.json"
                     up_payload = {
                         "schema_version": 1,
@@ -2690,6 +2739,7 @@ def main(argv=None):
             command.add_argument("--record", type=Path, default=None)
         if name == "reopen-handoff":
             command.add_argument("--record", type=Path, required=True)
+            command.add_argument("--close-unstarted-to-accept", action="store_true", default=False)
         if name == "strategy":
             command.add_argument("--research", type=Path)
         if name == "execution-request":
