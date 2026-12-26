@@ -1,0 +1,61 @@
+{
+  "id": "AR109-07",
+  "slug": "mg_cla_pwm",
+  "lane": "AR109",
+  "track": "jepa_wm_transfer",
+  "date": "2026-12-26",
+  "title": "MG-CLA: Manifold-Gated Closed-Loop Adjoints for First-Order Policy Optimization in Latent World Models",
+  "brief": {
+    "loss": "Direct line-level inspection of imgeorgiev/PWM (ICLR 2025, arXiv:2407.02466; src/pwm/algorithms/pwm.py:L68,L319-327) reveals an unreported architectural discrepancy: while its constructor defaults to detach=False and exact-physics SHAC (shac.py:L241) differentiates closed-loop through actor(obs), all 5 official PWM YAML configs (pwm.yaml, pwm_5M/19M/48M/317M.yaml) and pedagogical/double_pendulum.py:L99,134 silently hardcode detach=True, cutting d(actions)/dz at actor(z.detach()) while keeping wm.step(z, actions) differentiable. This substitutes an open-loop adjoint lambda_t^OL for the closed-loop costate lambda_t^CL, propagating both non-optimal policy bias delta_t and terminal critic error epsilon_H exponentially at (gamma*rho(A))^{H-t} on open-loop unstable dynamics even after the policy stabilizes rho(A+BK)<1/gamma; conversely, naively setting detach=False in overparameterized SimNorm latent space (d_z=512-1376 >> d_phys) injects unsupervised off-manifold policy feedback P_perp K_t^T q_t across the high-dimensional dynamical nullspace, which no constant scalar gradient blending beta*z+(1-beta)*z.detach() can suppress without reintroducing open-loop instability.",
+    "prior": "PWM (Georgiev et al., ICLR 2025, arXiv:2407.02466); TD-MPC2 (Hansen et al., ICLR 2024, arXiv:2310.16828); SHAC (Xu et al., ICLR 2022, arXiv:2204.07137); AHAC (Georgiev et al., ICML 2024, arXiv:2405.17784); SAPO (Xing et al., ICLR 2025, arXiv:2412.12089); MAAC (Clavera et al., ICLR 2020, arXiv:2005.08068); Dreamer (Hafner et al., ICLR 2020, arXiv:1912.01603); IVG (Byravan et al., arXiv:1910.04142); SVG (Heess et al., NeurIPS 2015, arXiv:1510.09142); Do Differentiable Simulators Give Better Policy Gradients (Suh et al., ICML 2022, arXiv:2202.00817); Gradients are Not All You Need (Metz et al., arXiv:2111.05803); Do Transformer World Models Give Better Policy Gradients (Ma et al., arXiv:2402.05290); DiffPhysDrone (Zhang et al., arXiv:2407.10648); MB-MIX (Zhang et al., arXiv:2503.01178); DMO (Amigo et al., CoRL 2025, arXiv:2509.00215); Closing Train-Test Gap in World Models (Agrawal et al., arXiv:2512.09929); Coupled Local and Global WMs (Amigo et al., arXiv:2602.06219); Parallel SG Planning (Psenka et al., arXiv:2602.00475); Rectify Don't Regret (arXiv:2603.23393); Does Do Diff Sims Give Better Policy Gradients (ICLR 2026, arXiv:2604.18161); Dream-MPC (Spieler & Behnke, arXiv:2605.04568); Backpropagating Through Policy Memory (Li et al., Sep 2026, arXiv:2609.33169); SuperMimic (arXiv:2610.28480); DRILL (arXiv:2610.30814); Nabla-Mimic (Lu & Chen, Oct 2026, arXiv:2610.41654); Trust What Repeats (Dang & Edelkamp, Nov 2026, arXiv:2611.27648); RetraQ (Liu et al., Nov 2026, arXiv:2611.32148); Nabla-PO (Lu et al., Nov 2026, arXiv:2611.39503); ObjMimic (He et al., Nov 2026, arXiv:2611.39343); TGI (Heyrman & Hutter, Nov 2026, arXiv:2611.41771); CMPO (arXiv:2610.14564); BlinkMimic (arXiv:2611.16422); Latent Policy Barrier (Sun & Song, arXiv:2508.05941).",
+    "gap": "No prior first-order model-based RL or differentiable world-model method (pre-Dec-2026) combines: (1) formal diagnosis and closed-form LQR proof of the unreported actor(z.detach()) open-loop vs closed-loop adjoint discrepancy and asymmetric (gamma*rho(A))^{H-t} error explosion in PWM/TD-MPC2 latent world models; (2) exact SimNorm block-tangent centering (eliminating dead span(1_8) energy before gating with zero downstream bias) paired with online dynamical transition-tangent projection U_r learned from real latent displacements Delta z_t = z_{t+1}-z_t to annihilate off-manifold policy feedback P_perp K_t^T q_t in overparameterized latent space (distinct from isotropic scalar norm capping in Trust What Repeats 2611.27648 / Nabla-PO 2611.39503, contact/terrain gates in ObjMimic 2611.39343 / TGI 2611.41771, and action-space critic filtering in RetraQ 2611.32148); and (3) a purely first-order (zero grad(jvp), <3% overhead) per-sample slack-preserving non-expansive feedback-acceptance gate alpha_t^{*(b)} in [0,1] that avoids hard-zeroing constructive orthogonal feedback while bounding per-step adjoint amplification.",
+    "baseline": "B0_PWM_DetachTrue (official imgeorgiev/PWM default detach=True, actor_grad_norm=1.0); Veto1a_DetachFalse (1-word flip detach=False + actor_grad_norm=1.0); Veto1b_ScalarBlend (1-line beta*z+(1-beta)*z.detach() over beta in {0.1,0.3,0.5,0.8}); Veto1f_z_NablaPO (LETHAL GATEKEEPER #1: 2-line Nabla-PO 2611.39503 per-step batch-median-relative hook clipping on detach=False without U_r); Veto1f_fb_GateNoUr (LETHAL GATEKEEPER #2: SplitAdjointGate with U_r=I, gate without dynamical tangent projection); Veto1f_UrOnly (U_r tangent projection without per-step feedback gate); Veto1g_TrustWhatRepeats (2611.27648 10x batch-median rollout action-gradient cap on detach=False); Veto1h_ExpDecay (DiffPhysDrone 2407.10648 fixed exponential temporal gradient decay).",
+    "change": "Insert a purely first-order reverse-mode torch.autograd.Function SplitAdjointGate immediately after SimNorm inside imagined rollouts: center incoming open-loop costates into the SimNorm block-tangent plane (P_Delta v_t^ol), project policy-feedback costates onto an online dynamical transition-tangent subspace U_r maintained via streaming subspace iteration on real replay transitions Delta z_t = z_{t+1}-z_t (r at 95% explained variance), and solve a closed-form per-sample slack-preserving quadratic acceptance gate alpha_t^{*(b)} in [0,1] enforcing ||bar_v_t^ol + alpha*tilde_v_t^fb||_2 <= max((1+eta)||bar_v_t^ol||_2, kappa||lambda_{t+1}||_2) with terminal z_H norm hook and episode-reset masking (zero 2nd-order autograd, <3% overhead).",
+    "proof": "Phase-0.0 binary hard-kill diagnostic probe (<=0.05 GPUh, strict FP32) verifying: (1) FP64 LQR Theorem 1 discrepancy <1e-13, SimNorm block-centering invariance <1e-13, and SplitAdjointGate autograd/reset parity; (2) live latent transition spectrum r_95%(Delta z_t) <= 0.50*d_z and off-manifold feedback energy eta_perp >= 0.25 under detach=False on acrobot-swingup, hopper-hop, and cup-catch; (3) >= +0.05 MuJoCo FD-sim gradient cosine gain over ALL of {B0_DetachTrue, Veto1a_DetachFalse, Veto1b_BestBeta, Veto1f_z_NablaPO, Veto1f_fb_GateNoUr}; followed by Stage-0a/0b/Tier-1/2 controlled same-WM multi-seed evaluations across 6 online single-task DMC tasks (5M WM) and 8 pretrained multi-task DMC tasks (mt30-5M & mt30_48M) beating all 8 arms with <=1.05x wall-clock.",
+    "falsifier": "HARD-KILL immediately at Phase-0.0 (<=0.05 GPUh, strict FP32) if: (1) FP64 LQR/SimNorm/autograd unit tests fail (>=1e-13) or wall-clock exceeds 1.05x B0; or (2) live replay transition rank r_95%(Delta z_t) > 0.50*d_z or off-manifold feedback energy eta_perp < 0.25 under detach=False on acrobot-swingup/hopper-hop/cup-catch; or (3) B0_DetachTrue shows neither >=3x open-loop adjoint amplification nor cos(g_OL, g_FD_sim) <= 0.45 on >=2/3 tasks; or (4) MG-CLA fails to beat ALL of {B0_DetachTrue, Veto1a_DetachFalse, Veto1b_BestBeta, Veto1f_z_NablaPO, Veto1f_fb_GateNoUr} by >= +0.05 in MuJoCo FD-sim gradient cosine; or (5) at Stage-0a (<=3.95 GPUh, probe_seeds=[101,102]), ANY Veto-1 baseline (Veto1a, Veto1b, Veto1f_z Nabla-PO, Veto1f_fb gate w/o U_r, Veto1g Trust What Repeats) matches MG-CLA within +5% IQM return across the 3 crucible tasks.",
+    "covered": false,
+    "crowding": 3,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.27,
+    "peer_sim_source": "run_p_accept_gate.py search-peers docs/ideas/remote_inbox/20261226_AR109_07_mg_cla_pwm.md --venue ICML --year 2027 --top 10 --k 10 --track main --strict-track (mean_sim=0.270, position_anchors=0/10)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261226_AR109_07_mg_cla_pwm",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "manifold_gated_closed_loop_adjoints_for_first_order_policy_optimization_in_simnorm_latent_world_models",
+    "unit": "percent_iqm_return_gain",
+    "target": 20.0,
+    "minimum": 8.0,
+    "cost_cap": 19.5,
+    "guard": "Official imgeorgiev/PWM and nicklashansen/tdmpc2 world models on pure dm_control + mujoco (MUJOCO_GL=egl; zero dflex, zero Isaac Gym, zero 44 GB offline chunk download via live dm_control start-state sampling / <50 MB replay cache) under strict torch.float32 (allow_tf32=False, cudnn.allow_tf32=False, cudnn.benchmark=False, float32_matmul_precision=highest); 100% first-order reverse-mode autograd (strictly zero grad(jvp) / 2nd-order autograd); identical WM checkpoint, epoch count, and same physical GPU across all arms (G12); exact 5-key arm parity (action_dim, obs_dim, max_steps, action_limit, control_hz); zero navigation/mazes, zero dexterous hands, zero VLA/BC/SFT/action-chunk/flow-diffusion heads, zero 3B+ models; training wall-clock <=1.05x B0_PWM_DetachTrue; single-seed runtime <=1.0-1.5h/seed FP32.",
+    "stop": "Halt after Phase-0.0 (<=0.05 GPUh) if FP64 LQR/SimNorm unit tests >=1e-13, r_95%(Delta z_t) > 0.50*d_z, eta_perp < 0.25, B0_DetachTrue fails open-loop instability criterion on >=2/3 tasks, OR MG-CLA fails >= +0.05 FD-sim gradient cosine over ALL of {B0_DetachTrue, Veto1a_DetachFalse, Veto1b_BestBeta, Veto1f_z_NablaPO, Veto1f_fb_GateNoUr}. Halt after Stage-0a (<=3.95 GPUh, probe_seeds=[101,102] on acrobot-swingup/hopper-hop/cup-catch) if MG-CLA fails >= +8% IQM return over B0_PWM_DetachTrue OR if ANY of Veto1a, Veto1b, Veto1f_z (Nabla-PO), Veto1f_fb (gate w/o U_r), or Veto1g (Trust What Repeats) matches MG-CLA within +5% IQM return OR wall-clock >1.05x B0. Halt after Stage-0b (<=6.50 GPUh, probe_seeds=[101,102,103]) if 3-seed IQM gain over B0 and Veto1f_z/Veto1f_fb fails to hold across both online single-task PWM and pretrained mt30_48M extraction.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Phase-0.0 binary microscope (acrobot-swingup, hopper-hop, cup-catch), Stage-0a controlled H-sweep & 8-arm Veto-1 crucible, and Stage-0b 3-seed expansion + (r, eta, kappa) ablations; locked holdout_seeds=[201, 202, 203, 204, 205] for Tier-1/Tier-2 5-seed confirmation across Suite 1 (6 online single-task DMC tasks, 5M WM) and Suite 2 (8 pretrained multi-task DMC tasks on mt30-5M & mt30_48M).",
+    "ml_models": [
+      "MG-CLA on Online From-Scratch Single-Task PWM (imgeorgiev/PWM 5M SimNorm WM, H=16, SimNorm block-centering + online Delta-z transition tangent U_r + slack-preserving feedback-acceptance gate)",
+      "MG-CLA on Pretrained Multi-Task PWM (imgeorgiev/pwm mt30_48M_4900000.pt & nicklashansen/tdmpc2 mt30-5M.pt, H=16, live dm_control start states)",
+      "Open-Loop & Naive Closed-Loop Baselines (B0_PWM_DetachTrue default, Veto1a_DetachFalse, Veto1b_ScalarBlend beta in {0.1,0.3,0.5,0.8})",
+      "Lethal Scalar-Clipping & Ablation Gatekeepers (Veto1f_z_NablaPO 2611.39503 per-step median clip, Veto1f_fb_GateNoUr U_r=I, Veto1f_UrOnly alpha=1, Veto1g_TrustWhatRepeats 2611.27648, Veto1h_ExpDecay 2407.10648)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "DeepMind Control Online From-Scratch Single-Task Continuous Control Suite (6 open-loop unstable & dynamic tasks: acrobot-swingup, hopper-hop, hopper-stand, cup-catch, cheetah-run, quadruped-run; 500k steps, 5M WM, plus controlled same-WM H in {3,8,16,32} sweep)",
+      "DeepMind Control Pretrained Multi-Task World-Model Policy Extraction Suite (8 hard tasks: acrobot-swingup, hopper-hop, hopper-hop-backwards, hopper-stand, cheetah-run, cup-catch, cartpole-swingup, fish-swim on mt30-5M & mt30_48M with live dm_control start-state sampling)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "phase0_0_binary_kill_gate": 0.05,
+      "stage0a_veto1_crucible": 3.95,
+      "stage0b_core_expansion_and_ablations": 6.5,
+      "tier1_and_tier2_confirm": 9.0
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "cudnn_allow_tf32": false,
+      "zero_second_order_autograd": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
