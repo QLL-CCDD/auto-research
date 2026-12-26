@@ -695,7 +695,7 @@ def main() -> None:
             {"name": "cclp_20ng_8k_3seed_p1_median_rel_gap", "benchmark": "20NG-CC n=8,192 Pure Organic 3-Seed Median Rel Gap (Theorem 2a p=1)",
              "json_path": h_json, "json_keys": {"method": "headlines.cclp_20ng_8k_3seed_p1_median_rel_gap"}, "json_units": {"method": "scalar"}, "method_sr": round(float(hl["cclp_20ng_8k_3seed_p1_median_rel_gap"]), 7)},
             {"name": "cclp_20ng_8k_3seed_unprecond_over_p1_median_gap_ratio", "benchmark": "20NG-CC n=8,192 Pure Organic Median Gap Ratio (Unprecond / Thm2a p=1)",
-             "json_path": h_json, "json_keys": {"method": "headlines.cclp_20ng_8k_3seed_unprecond_over_p1_median_gap_ratio"}, "json_units": {"method": "scalar"}, "method_sr": round(float(hl["cclp_20ng_8k_3seed_unprecond_over_p1_median_gap_ratio"]), 2)},
+             "json_path": h_json, "json_keys": {"method": "headlines.cclp_20ng_8k_3seed_unprecond_over_p1_median_gap_ratio"}, "json_units": {"method": "scalar"}, "method_sr": float(hl["cclp_20ng_8k_3seed_unprecond_over_p1_median_gap_ratio"])},
             {"name": "cclp_20ng_8k_csr_vs_atomic_per_iter_speedup", "benchmark": "20NG-CC n=8,192 3-Tier Counting-Scatter CSR vs AtomicAdd Per-Iter",
              "json_path": h_json, "json_keys": {"method": "headlines.cclp_20ng_8k_csr_vs_atomic_per_iter_speedup"}, "json_units": {"method": "scalar"}, "method_sr": round(float(hl["cclp_20ng_8k_csr_vs_atomic_per_iter_speedup"]), 4)},
             {"name": "cclp_dblp_scholar_4k_3seed_certified_approx_ratio", "benchmark": "DBLP-Scholar ER CC-LP n=4,096 Pure Organic 3-Seed Certified Ratio",
