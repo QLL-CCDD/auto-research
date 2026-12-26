@@ -882,7 +882,7 @@ def verify_suite_parity(suite: str, task: str, sticky: bool, arm_names: List[str
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--suite", choices=["breakout", "metaworld", "all"], required=True)
+    parser.add_argument("--suite", choices=["breakout", "seaquest", "metaworld", "all"], required=True)
     parser.add_argument("--arms", type=str, default="", help="Optional comma-separated subset of arms to run")
     parser.add_argument("--seed", type=int, default=101)
     parser.add_argument("--compile_mode", type=str, default="reduce-overhead")
@@ -921,6 +921,12 @@ def main():
         suites_to_run.append((
             "atari", "breakout", True,
             ["B0_Vanilla", "Veto1b_BatchLOO", "Veto1c_IndepNoise_GradW_G2", "ForkCRN_GradW_G2", "ForkCRN_CriticDecoupled_M1024_G2"],
+            400_000, 50_000, 10,
+        ))
+    if args.suite == "seaquest":
+        suites_to_run.append((
+            "atari", "seaquest", True,
+            ["B0_Vanilla", "Veto1b_BatchLOO", "Veto1c_IndepNoise_GradW_G2", "ForkCRN_GradW_G2"],
             400_000, 50_000, 10,
         ))
     if args.suite in ("metaworld", "all"):
