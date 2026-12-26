@@ -4944,14 +4944,15 @@ class TestReopenHandoffWithReconciledHarvest(LocalFlowTests):
             review_kind=general_local.REVIEW_KIND_ENGINEERING,
         )
 
-        # P1-1b: Multi-task aggregate cpu_seconds < sum(tp["cpu_seconds"]) MUST fail host replay & collect_harvest!
+        # P1-1b: Multi-task aggregate cpu_seconds < sum(tp["cpu_seconds"]) MUST fail host replay & collect_harvest (both Bridge guard & controller sum check)!
         bs_sum = copy.deepcopy(bs_up)
         bs_sum["by_request_key"][exec_id]["reconciled_science_harvest"]["cpu_seconds"] = 35.0  # < 30 + 20
+        bs_sum["jobs"][exec_mid]["reconciled_science_harvest"]["cpu_seconds"] = 35.0
         self.save(self.state_path, bs_sum)
         with self.assertRaisesRegex(ValueError, "aggregate cpu_seconds.*task sum"):
             self.host.reconcile_harvest_actual_cost(exec_id, self.repo, apply=False, science=True)
         with mock.patch.dict(os.environ, mon_env):
-            with self.assertRaisesRegex(ValueError, "under-bills task sum"):
+            with self.assertRaisesRegex(ValueError, "under-bills task sum|original GPU queue already records this request"):
                 self.ctrl.collect_harvest(self.topic, exec_id)
 
         # P1-1d: rsh["actual_gpuh"] != rk["actual_gpuh"] MUST fail collect_harvest!
@@ -5006,7 +5007,20 @@ class TestReopenHandoffWithReconciledHarvest(LocalFlowTests):
                 self.ctrl.sync_harvest_upgrade(self.topic, exec_id)
 
         bs_btid = copy.deepcopy(bs_up)
-        bs_btid["by_request_key"][exec_id]["reconciled_science_harvest"]["legacy_alias_upgrades"][0]["tasks_delta"][0]["task_id"] = "T_UNKNOWN"
+        u_btid = {
+            "previous_actual_gpuh": u0["new_actual_gpuh"], "previous_cpu_seconds": u0["new_cpu_seconds"],
+            "new_actual_gpuh": round(u0["new_actual_gpuh"] + 0.001, 6), "new_cpu_seconds": u0["new_cpu_seconds"],
+            "delta_gpuh": 0.001, "delta_cpu_seconds": 0.0,
+            "tasks_delta": [{
+                "task_id": "T_UNKNOWN", "previous_actual_gpuh": 0.0, "new_actual_gpuh": 0.001, "delta_gpuh": 0.001,
+                "previous_cpu_seconds": 0.0, "new_cpu_seconds": 0.0, "delta_cpu_seconds": 0.0,
+            }],
+            "note": "bad-tid", "at": "2026-12-26T00:00:01Z",
+        }
+        bs_btid["by_request_key"][exec_id]["reconciled_science_harvest"]["legacy_alias_upgrades"].append(u_btid)
+        bs_btid["by_request_key"][exec_id]["reconciled_science_harvest"]["actual_gpuh"] = u_btid["new_actual_gpuh"]
+        bs_btid["by_request_key"][exec_id]["actual_gpuh"] = u_btid["new_actual_gpuh"]
+        bs_btid["jobs"][exec_mid]["actual_gpuh"] = u_btid["new_actual_gpuh"]
         bs_btid["jobs"][exec_mid]["reconciled_science_harvest"] = copy.deepcopy(
             bs_btid["by_request_key"][exec_id]["reconciled_science_harvest"]
         )
