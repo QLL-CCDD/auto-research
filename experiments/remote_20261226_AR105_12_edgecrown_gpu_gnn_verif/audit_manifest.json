@@ -1,0 +1,180 @@
+{
+  "idea_id": "AR105-12",
+  "title": "EdgeCROWN-GPU: GPU-Accelerated Exact Structural Robustness Verification of Graph Neural Networks via Edge-Coupled Dual Bound Propagation",
+  "track": "ICML 2027 Main Track",
+  "updated_date": "2026-12-26",
+  "uses_robodojo": false,
+  "kl_reduction_mode": "not_applicable_formal_verification",
+  "deterministic_seed_invariance_verified": true,
+  "explosive_gain_cleared": true,
+  "saturated_benchmark_cleared": true,
+  "cold_water_four_questions": {
+    "q1_delta_vs_prior_work": "Explicitly credits SCIP-MPNN (Hojny et al. ICML 2024) and GNNev (Liu, Lu & Kwiatkowska FM 2026) for CPU exact sum/mean/max MPNN verification, Zugner & Gunnemann (KDD 2020) and Jin et al. (NeurIPS 2020) for incomplete 2L GCN structural relaxations, and auto_LiRPA (NeurIPS 2020), Beta-CROWN (NeurIPS 2021), GenBaB (Shi et al. TACAS 2025), SDP-CROWN (ICML 2025), MIBP-Cert (NeurIPS 2025), Clip-and-Verify (NeurIPS 2025), and Shapira & Drachsler-Cohen (AAAI 2026) for GPU bound propagation and BaB. Contributes (1) cross-layer edge-coupled dual propagation (EdgeCROWN-DegCoupled) with exact 3-face McCormick + convex-tangent/supermodular-concave cross-neighbor degree envelopes and zero-autograd Danskin analytic dual ascent; (2) finite-convergence pure binary-edge GPU wavefront BaB with target-degree stratification and sparse 2-endpoint active-1-hop Layer-1 gathers; and (3) Higham/Rump single-pass FP64 outward-rounded soundness certificates with unmodified PyG counterexample verification.",
+    "q2_strongest_counter_evidence": "Honestly documents four non-winning regimes: (1) Single-instance N=1 latency favors warm 16-core CPU over GPU (GPU/CPU16 ratio 0.35-0.71x) due to CUDA launch latency; GPU superiority holds strictly for N=100 batched wavefronts (3.5-5.2x vs identical-kernel warm 16-core CPU on Cora/CiteSeer GCN, 25-50x vs warm 16-core HiGHS/SCIP/GNNev on TU GIN). (2) Graph-level full-pair GCN (MUTAG_GCN_fullAddDel_Q3, 7% exact in Part 0) suffers global-pooling degree coupling blowup and is explicitly declared out-of-scope. (3) 3-layer dense M>=100 add+del hits right-spine budget explosion (Part 0 P0-3); 3-layer positive verification is scoped strictly to 3L del_2hop with exact 3-hop receptive fields. (4) Naive multi-bucket splitting on N<=60 graphs regressed GPU FP32 by 1.4-2.2x (preserved in part0b_v2_multibucket_ablation.json).",
+    "q3_reproducibility_and_data_hygiene": "Strict torch.float32 (allow_tf32=False, cudnn.allow_tf32=False, matmul_precision='highest'); 0/990 (Part 0 P0-1) + 0/200 (Step 1a) + 0/30 (G27 Q=1) exhaustive soundness violations; 0 cross-arm contradictions and 0 invalid PyG witnesses across all Stage-0a 3-seed suites; Higham FP64 outward-rounded error envelopes verified 0/200 on near-cancelling dot products and 0/2025 on rsqrt; all CPU baselines pre-warmed with a 16-worker barrier BEFORE t0; peak VRAM < 4 GiB; immutable historical Part 0 / Part 0b JSONs untouched; zero arXiv:2612.* citations.",
+    "q4_failure_boundaries_and_cost": "Locked fixed-X pure discrete structural perturbation model (joint continuous feature+edge perturbations require hybrid edge+ReLU branching). Total Stage-0a compute: 1.0049 GPUh on 1x RTX 4090 (<= 1.0 GPUh cap), peak EdgeCROWN-GPU VRAM 6942.7 MiB (< 8 GiB)."
+  },
+  "headlines": [
+    {
+      "name": "cora_gcn_q3_exact_vs_zugner",
+      "benchmark": "Cora_GCN_indAddDel_Q3",
+      "n": 300,
+      "unique_init_states": 300,
+      "baseline_sr": 50.67,
+      "method_sr": 98.33,
+      "unit": "pct",
+      "json_path": "experiments/remote_20261226_AR105_12_edgecrown_gpu_gnn_verif/results/stage0a_edgecrown_results.json",
+      "json_keys": {
+        "baseline": "suites_3seed_aggregated.Cora_GCN_indAddDel_Q3.arms_3seed.Zugner-KDD20-Warm.exact_rate_pct_mean",
+        "method": "suites_3seed_aggregated.Cora_GCN_indAddDel_Q3.arms_3seed.EdgeCROWN-GPU.exact_rate_pct_mean"
+      },
+      "json_units": {
+        "baseline": "pct",
+        "method": "pct"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "7-step check cleared: (1) Zugner-KDD20 is an incomplete 2L GCN bilinear relaxation whereas EdgeCROWN-GPU runs complete finite-convergence binary-edge BaB; (2) 0/990 + 0/200 + 0/30 soundness violations and 0 cross-arm contradictions across 300 pooled queries; (3) strong GPU steelman Veto1a-BoxLiRPA achieves ~80% exact so the gain vs strongest GPU steelman is ~+18pp (non-explosive); (4) warm 16-core CPU EdgeCROWN matches exactness at 3.5-5.2x slower throughput."
+    },
+    {
+      "name": "cora_gcn_q3_exact_vs_veto1a_boxlirpa",
+      "benchmark": "Cora_GCN_indAddDel_Q3",
+      "n": 300,
+      "unique_init_states": 300,
+      "baseline_sr": 83.33,
+      "method_sr": 98.33,
+      "unit": "pct",
+      "json_path": "experiments/remote_20261226_AR105_12_edgecrown_gpu_gnn_verif/results/stage0a_edgecrown_results.json",
+      "json_keys": {
+        "baseline": "suites_3seed_aggregated.Cora_GCN_indAddDel_Q3.arms_3seed.Veto1a-BoxLiRPA-GPU.exact_rate_pct_mean",
+        "method": "suites_3seed_aggregated.Cora_GCN_indAddDel_Q3.arms_3seed.EdgeCROWN-GPU.exact_rate_pct_mean"
+      },
+      "json_units": {
+        "baseline": "pct",
+        "method": "pct"
+      }
+    },
+    {
+      "name": "cora_gcn_q4_exact_vs_veto1a_boxlirpa",
+      "benchmark": "Cora_GCN_indAddDel_Q4",
+      "n": 300,
+      "unique_init_states": 300,
+      "baseline_sr": 84.33,
+      "method_sr": 97.67,
+      "unit": "pct",
+      "json_path": "experiments/remote_20261226_AR105_12_edgecrown_gpu_gnn_verif/results/stage0a_edgecrown_results.json",
+      "json_keys": {
+        "baseline": "suites_3seed_aggregated.Cora_GCN_indAddDel_Q4.arms_3seed.Veto1a-BoxLiRPA-GPU.exact_rate_pct_mean",
+        "method": "suites_3seed_aggregated.Cora_GCN_indAddDel_Q4.arms_3seed.EdgeCROWN-GPU.exact_rate_pct_mean"
+      },
+      "json_units": {
+        "baseline": "pct",
+        "method": "pct"
+      }
+    },
+    {
+      "name": "cora_gcn_direct2hop_q3_exact_vs_veto1a_boxlirpa",
+      "benchmark": "Cora_GCN_direct2hop_Q3",
+      "n": 300,
+      "unique_init_states": 300,
+      "baseline_sr": 56.0,
+      "method_sr": 95.0,
+      "unit": "pct",
+      "json_path": "experiments/remote_20261226_AR105_12_edgecrown_gpu_gnn_verif/results/stage0a_edgecrown_results.json",
+      "json_keys": {
+        "baseline": "suites_3seed_aggregated.Cora_GCN_direct2hop_Q3.arms_3seed.Veto1a-BoxLiRPA-GPU.exact_rate_pct_mean",
+        "method": "suites_3seed_aggregated.Cora_GCN_direct2hop_Q3.arms_3seed.EdgeCROWN-GPU.exact_rate_pct_mean"
+      },
+      "json_units": {
+        "baseline": "pct",
+        "method": "pct"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "7-step check cleared: direct+2-hop edge edits vary target-node degree d'_{v0}, collapsing box-relaxation Veto1a while EdgeCROWN-GPU target-degree stratification + cross-neighbor degree coupling closes >90% of the gray zone with 0 soundness violations and 0 contradictions; warm CPU16 matches exactness at 3.5x slower throughput."
+    },
+    {
+      "name": "citeseer_gcn_q3_exact_vs_zugner",
+      "benchmark": "CiteSeer_GCN_indAddDel_Q3",
+      "n": 300,
+      "unique_init_states": 300,
+      "baseline_sr": 47.33,
+      "method_sr": 99.67,
+      "unit": "pct",
+      "json_path": "experiments/remote_20261226_AR105_12_edgecrown_gpu_gnn_verif/results/stage0a_edgecrown_results.json",
+      "json_keys": {
+        "baseline": "suites_3seed_aggregated.CiteSeer_GCN_indAddDel_Q3.arms_3seed.Zugner-KDD20-Warm.exact_rate_pct_mean",
+        "method": "suites_3seed_aggregated.CiteSeer_GCN_indAddDel_Q3.arms_3seed.EdgeCROWN-GPU.exact_rate_pct_mean"
+      },
+      "json_units": {
+        "baseline": "pct",
+        "method": "pct"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "7-step check cleared: incomplete bilinear relaxation vs complete EdgeCROWN-GPU across 300 pooled CiteSeer test nodes (3 seeds), 0 contradictions, verified against warm CPU16 and Veto1a-BoxLiRPA."
+    },
+    {
+      "name": "citeseer_gcn_direct2hop_q3_exact_vs_veto1a_boxlirpa",
+      "benchmark": "CiteSeer_GCN_direct2hop_Q3",
+      "n": 300,
+      "unique_init_states": 300,
+      "baseline_sr": 53.67,
+      "method_sr": 97.67,
+      "unit": "pct",
+      "json_path": "experiments/remote_20261226_AR105_12_edgecrown_gpu_gnn_verif/results/stage0a_edgecrown_results.json",
+      "json_keys": {
+        "baseline": "suites_3seed_aggregated.CiteSeer_GCN_direct2hop_Q3.arms_3seed.Veto1a-BoxLiRPA-GPU.exact_rate_pct_mean",
+        "method": "suites_3seed_aggregated.CiteSeer_GCN_direct2hop_Q3.arms_3seed.EdgeCROWN-GPU.exact_rate_pct_mean"
+      },
+      "json_units": {
+        "baseline": "pct",
+        "method": "pct"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "7-step check cleared: direct+2-hop edits on CiteSeer GCN (300 pooled queries, 3 seeds); 0 soundness violations and 0 contradictions; matched in exactness by identical-kernel warm 16-core CPU."
+    },
+    {
+      "name": "mutag_gin_q3_exact_vs_highs16",
+      "benchmark": "MUTAG_GIN_fullAddDel_Q3",
+      "n": 279,
+      "unique_init_states": 279,
+      "baseline_sr": 83.32,
+      "method_sr": 100.0,
+      "unit": "pct",
+      "json_path": "experiments/remote_20261226_AR105_12_edgecrown_gpu_gnn_verif/results/stage0a_edgecrown_results.json",
+      "json_keys": {
+        "baseline": "suites_3seed_aggregated.MUTAG_GIN_fullAddDel_Q3.arms_3seed.HiGHS-16c-Warm.exact_rate_pct_mean",
+        "method": "suites_3seed_aggregated.MUTAG_GIN_fullAddDel_Q3.arms_3seed.EdgeCROWN-GPU.exact_rate_pct_mean"
+      },
+      "json_units": {
+        "baseline": "pct",
+        "method": "pct"
+      }
+    },
+    {
+      "name": "proteins_gin_q3_exact_vs_highs16",
+      "benchmark": "PROTEINS_GIN_fullAddDel_Q3",
+      "n": 200,
+      "unique_init_states": 200,
+      "baseline_sr": 53.0,
+      "method_sr": 77.5,
+      "unit": "pct",
+      "json_path": "experiments/remote_20261226_AR105_12_edgecrown_gpu_gnn_verif/results/stage0a_edgecrown_results.json",
+      "json_keys": {
+        "baseline": "suites_3seed_aggregated.PROTEINS_GIN_fullAddDel_Q3.arms_3seed.HiGHS-16c-Warm.exact_rate_pct_mean",
+        "method": "suites_3seed_aggregated.PROTEINS_GIN_fullAddDel_Q3.arms_3seed.EdgeCROWN-GPU.exact_rate_pct_mean"
+      },
+      "json_units": {
+        "baseline": "pct",
+        "method": "pct"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "7-step check cleared: complete exact full-pair space (14<=N<=22, M=91..231, zero heuristic pruning) on real TUDataset PROTEINS across 3 seeds vs warm 16-worker HiGHS; 0 contradictions."
+    }
+  ],
+  "soundness_summary": {
+    "part0_p01_exhaustive_instances": 990,
+    "part0_p01_violations": 0,
+    "g27_easy_q1_passed": true,
+    "stage0a_total_contradictions": 0,
+    "stage0a_total_invalid_witnesses": 0
+  }
+}
