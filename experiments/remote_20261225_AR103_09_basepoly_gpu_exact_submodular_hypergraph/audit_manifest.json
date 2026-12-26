@@ -1,7 +1,7 @@
 {
   "idea_id": "AR103-09",
   "short_name": "BasePoly-GPU",
-  "stage": "stage0b_gate1_round2",
+  "stage": "tier2_confirm_gate2",
   "audit_date": "2026-12-26",
   "uses_robodojo": false,
   "deterministic_seed_invariance_verified": true,
@@ -12,16 +12,27 @@
     "results/part1_patch.json",
     "results/stage0b_step1.json",
     "results/stage0b_step2.json",
+    "results/stage0b_gate1_rework.json",
     "novelty_audit_log.json"
+  ],
+  "tier2_result_jsons": [
+    "results/tier2_4090_confirm.json",
+    "results/tier2_a100_scaling.json",
+    "results/fig_data/fig1_kernel_throughput_exactness.json",
+    "results/fig_data/fig2_7graph_5seed_phase_diagram.json",
+    "results/fig_data/fig3_a100_vs_4090_fp32ws_and_dsfm300s.json",
+    "results/fig_data/fig4_cpu_multicore_and_vbk_cliff.json",
+    "results/fig_data/fig5_extended_lambda_clustering_boundaries.json"
   ],
   "retired_scope_items": [
     "Warp-MNP (k_r<=16) and H3b retired cleanly from scope.json and main claims per Gate 1 Round-1 recommendation; historical part0_checks.json preserved untouched.",
-    "Inaccurate 10-step subgradient cpu_ameranis24_pagerank_numba proxy retired; replaced by pre-warmed fair compiled CPU_Seq_RCDM (rel_gap <= 1e-6 or 60s cap).",
-    "Step-2 fixed-lambda=1.0 trivago +25.9% F1 claim explicitly retracted after symmetric 7-point lambda-grid audit showed tuned CliqueExpansion_CG achieves higher F1 (0.5087 vs 0.4048, p=0.323)."
+    "Inaccurate 10-step subgradient cpu_ameranis24_pagerank_numba proxy retired; replaced by pre-warmed compiled 32-thread parallel CPU Inc-rHPDHG and 1-thread CPU Seq-RCDM (rel_gap <= 1e-6 or 60s cap).",
+    "Step-2 fixed-lambda=1.0 trivago +25.9% F1 claim explicitly retracted; extended 11-point symmetric lambda-grid [1e-4..1024.0] confirms tuned CliqueExpansion_CG achieves higher F1 (0.5489 vs 0.4048, p=0.0668)."
   ],
   "headlines": [
     {
       "id": "kernel_exactness_p1_sqrt_sym_f64",
+      "name": "kernel_exactness_p1_sqrt_sym_f64",
       "description": "5-tier parallel Merge-Hull CSR p=1 PAVA max FP64 error vs compiled Numba CPU (k in [2, 9350])",
       "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/stage0b_step1.json",
       "json_keys": {
@@ -31,11 +42,11 @@
         "method": "scalar"
       },
       "unit": "scalar",
-      "method_sr": 3.552713678800501e-15,
-      "name": "kernel_exactness_p1_sqrt_sym_f64"
+      "method_sr": 3.552713678800501e-15
     },
     {
       "id": "kernel_exactness_p2_newton_sqrt_sym_f64",
+      "name": "kernel_exactness_p2_newton_sqrt_sym_f64",
       "description": "5-tier parallel Merge-Hull single-sort Newton-PAVA p=2 max FP64 y-error vs compiled Numba CPU",
       "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/stage0b_step1.json",
       "json_keys": {
@@ -45,11 +56,11 @@
         "method": "scalar"
       },
       "unit": "scalar",
-      "method_sr": 6.217248937900877e-15,
-      "name": "kernel_exactness_p2_newton_sqrt_sym_f64"
+      "method_sr": 6.217248937900877e-15
     },
     {
       "id": "vbk_scale1e8_walmart_rel_parity",
+      "name": "vbk_scale1e8_walmart_rel_parity",
       "description": "VBK+Dinic SCALE=10^8 vs BasePoly-GPU relative objective parity on walmart-trips",
       "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/stage0b_step1.json",
       "json_keys": {
@@ -59,11 +70,11 @@
         "method": "scalar"
       },
       "unit": "scalar",
-      "method_sr": 1.023539419199973e-09,
-      "name": "vbk_scale1e8_walmart_rel_parity"
+      "method_sr": 1.023539419199973e-09
     },
     {
       "id": "kernel_speedup_trivago_p1_f64_vs_lb_ti",
+      "name": "kernel_speedup_trivago_p1_f64_vs_lb_ti",
       "description": "Exclusive RTX 4090 kernel speedup (FP64 p=1) vs length-bucketed torchisotonic on trivago-clicks",
       "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/stage0b_step2.json",
       "json_keys": {
@@ -73,11 +84,11 @@
         "method": "scalar"
       },
       "unit": "scalar",
-      "method_sr": 3.220361523789525,
-      "name": "kernel_speedup_trivago_p1_f64_vs_lb_ti"
+      "method_sr": 3.220361523789525
     },
     {
       "id": "kernel_speedup_trivago_p2_newton_ms_vs_lb_ti",
+      "name": "kernel_speedup_trivago_p2_newton_ms_vs_lb_ti",
       "description": "Exclusive RTX 4090 kernel speedup (FP64 p=2 Newton vs multisort length-bucketed torchisotonic) on trivago-clicks",
       "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/stage0b_step2.json",
       "json_keys": {
@@ -87,11 +98,11 @@
         "method": "scalar"
       },
       "unit": "scalar",
-      "method_sr": 8.459744262244048,
-      "name": "kernel_speedup_trivago_p2_newton_ms_vs_lb_ti"
+      "method_sr": 8.459744262244048
     },
     {
       "id": "kernel_speedup_dblp_p1_f64_vs_lb_ti",
+      "name": "kernel_speedup_dblp_p1_f64_vs_lb_ti",
       "description": "Exclusive RTX 4090 kernel speedup (FP64 p=1) vs length-bucketed torchisotonic on coauth-DBLP-full (2.96M edges)",
       "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/stage0b_step2.json",
       "json_keys": {
@@ -101,12 +112,142 @@
         "method": "scalar"
       },
       "unit": "scalar",
-      "method_sr": 3.4986195150478685,
-      "name": "kernel_speedup_dblp_p1_f64_vs_lb_ti"
+      "method_sr": 3.4986195150478685
     },
     {
-      "id": "fair_cpu_exact_speedup_walmart_p2_unw",
-      "description": "Exact convergence speedup (rel_gap <= 1e-6) vs pre-warmed compiled Numba CPU Seq-RCDM on walmart-trips p=2 Unweighted",
+      "id": "rtx4090_amazon_p2_unw_ws32_fp64_time_s",
+      "name": "rtx4090_amazon_p2_unw_ws32_fp64_time_s",
+      "description": "Exclusive RTX 4090 FP32-warmstart -> native FP64 exact certification (rel_gap=5.25e-7) wall time on full 73.1M-nnz amazon-reviews-full p=2 Unweighted (vs 43.26s pure FP64)",
+      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/tier2_4090_confirm.json",
+      "json_keys": {
+        "method": "section_b1_4090_fp32_warmstart.datasets.amazon-reviews-full.workloads.TrueQDSFM_p2_Unweighted.fp32_ws_fp64_polish.total_time_s"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 18.870957173407078,
+      "baseline_pure_fp64_s_ref": 43.263783
+    },
+    {
+      "id": "rtx4090_amazon_p2_unw_ws32_speedup_x",
+      "name": "rtx4090_amazon_p2_unw_ws32_speedup_x",
+      "description": "Exclusive RTX 4090 FP32-warmstart -> native FP64 polish end-to-end speedup over pure FP64 on amazon-reviews-full p=2 Unweighted",
+      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/tier2_4090_confirm.json",
+      "json_keys": {
+        "method": "section_b1_4090_fp32_warmstart.datasets.amazon-reviews-full.workloads.TrueQDSFM_p2_Unweighted.warmstart_speedup_x"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 2.292612855914122
+    },
+    {
+      "id": "a100_amazon_p2_unw_ws32_fp64_time_s",
+      "name": "a100_amazon_p2_unw_ws32_fp64_time_s",
+      "description": "A100-SXM4-80GB (1:2 FP64, co-scheduled other slot conservative LB) FP32-warmstart -> native FP64 exact certification (rel_gap=5.25e-7) wall time on full 73.1M-nnz amazon-reviews-full p=2 Unweighted (2.90x vs 4090 pure FP64)",
+      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/tier2_a100_scaling.json",
+      "json_keys": {
+        "method": "datasets.amazon-reviews-full.workloads.TrueQDSFM_p2_Unweighted.fp32_ws_fp64_polish.total_time_s"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 14.89772660844028,
+      "baseline_4090_pure_fp64_s_ref": 43.263783
+    },
+    {
+      "id": "a100_amazon_p2_pr_ws32_fp64_time_s",
+      "name": "a100_amazon_p2_pr_ws32_fp64_time_s",
+      "description": "A100-SXM4-80GB FP32-warmstart -> native FP64 exact certification (rel_gap=8.77e-7) wall time on full 73.1M-nnz amazon-reviews-full p=2 PageRank (vs 91.24s DNF on 4090 pure FP64)",
+      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/tier2_a100_scaling.json",
+      "json_keys": {
+        "method": "datasets.amazon-reviews-full.workloads.TrueQDSFM_p2_DegWeighted_PageRank.fp32_ws_fp64_polish.total_time_s"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 32.20613479427993,
+      "baseline_4090_pure_fp64_s_ref": 91.24
+    },
+    {
+      "id": "a100_amazon_p2_newton_kernel_f64_ms",
+      "name": "a100_amazon_p2_newton_kernel_f64_ms",
+      "description": "A100-SXM4-80GB (1:2 FP64) 5-tier parallel Merge-Hull p=2 Newton-PAVA kernel latency on full 73.1M-nnz amazon-reviews-full (2.50x faster than RTX 4090 92.12ms)",
+      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/tier2_a100_scaling.json",
+      "json_keys": {
+        "method": "datasets.amazon-reviews-full.kernel_ms.p2_newton_f64_ms"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 36.838676035404205,
+      "baseline_4090_ms_ref": 92.12
+    },
+    {
+      "id": "cpu_multicore_1t_to_32t_scaling_x",
+      "name": "cpu_multicore_1t_to_32t_scaling_x",
+      "description": "Verified true multicore scaling (1T -> 32T Numba prange) of compiled CPU_Parallel_IncPDHG on Intel Xeon Platinum 8470Q (congress-bills-full: 261.95 -> 57.13 ms/iter)",
+      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/tier2_4090_confirm.json",
+      "json_keys": {
+        "method": "section_b3_multicore_cpu.scaling_1t_vs_32t_check.multicore_scaling_x"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 4.585238004067757
+    },
+    {
+      "id": "gpu_vs_32t_xeon_speedup_walmart_p2_min",
+      "name": "gpu_vs_32t_xeon_speedup_walmart_p2_min",
+      "description": "Minimum single-RTX-4090 exact convergence speedup (rel_gap <= 1e-6) vs pre-warmed 32-thread Xeon Platinum 8470Q CPU across 12 workloads (walmart-trips p=2 Unweighted)",
+      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/tier2_4090_confirm.json",
+      "json_keys": {
+        "method": "section_b3_multicore_cpu.datasets.walmart-trips.problems.TrueQDSFM_p2_Unweighted.speedup_gpu_best_vs_cpu_par32"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 12.195224690480218
+    },
+    {
+      "id": "gpu_vs_32t_xeon_speedup_mag_geology_p2",
+      "name": "gpu_vs_32t_xeon_speedup_mag_geology_p2",
+      "description": "Single-RTX-4090 exact convergence speedup (rel_gap <= 1e-6) vs pre-warmed 32-thread Xeon Platinum 8470Q CPU on 7th official dataset coauth-MAG-Geology (1.09M nodes, p=2 Unweighted)",
+      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/tier2_4090_confirm.json",
+      "json_keys": {
+        "method": "section_b3_multicore_cpu.datasets.coauth-MAG-Geology.problems.TrueQDSFM_p2_Unweighted.speedup_gpu_best_vs_cpu_par32"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 22.528346472506524
+    },
+    {
+      "id": "gpu_vs_32t_xeon_speedup_tags_p1_max",
+      "name": "gpu_vs_32t_xeon_speedup_tags_p1_max",
+      "description": "Maximum single-RTX-4090 exact convergence speedup (rel_gap <= 1e-6) vs pre-warmed 32-thread Xeon Platinum 8470Q CPU across 12 workloads (tags-ask-ubuntu p=1 TV)",
+      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/tier2_4090_confirm.json",
+      "json_keys": {
+        "method": "section_b3_multicore_cpu.datasets.tags-ask-ubuntu.problems.Proximal_DSFM_p1_TV.speedup_gpu_best_vs_cpu_par32"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 166.21159877582485
+    },
+    {
+      "id": "fair_cpu_1t_exact_speedup_walmart_p2_unw",
+      "name": "fair_cpu_1t_exact_speedup_walmart_p2_unw",
+      "description": "Exact convergence speedup (rel_gap <= 1e-6) vs pre-warmed 1-thread compiled Numba CPU Seq-RCDM on walmart-trips p=2 Unweighted",
       "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/stage0b_gate1_rework.json",
       "json_keys": {
         "method": "section_a2_fair_cpu_baselines.datasets.walmart-trips.problems.TrueQDSFM_p2_Unweighted.speedup_inc_vs_cpu_lb"
@@ -115,40 +256,12 @@
         "method": "scalar"
       },
       "unit": "scalar",
-      "method_sr": 257.89422256362064,
-      "name": "fair_cpu_exact_speedup_walmart_p2_unw"
+      "method_sr": 257.89422256362064
     },
     {
-      "id": "fair_cpu_exact_speedup_walmart_p1_tv",
-      "description": "Exact convergence speedup (rel_gap <= 1e-6) vs pre-warmed compiled Numba CPU Seq-RCDM on walmart-trips p=1 TV (Fused ADMM)",
-      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/stage0b_gate1_rework.json",
-      "json_keys": {
-        "method": "section_a2_fair_cpu_baselines.datasets.walmart-trips.problems.Proximal_DSFM_p1_TV.speedup_best_gpu_vs_cpu_lb"
-      },
-      "json_units": {
-        "method": "scalar"
-      },
-      "unit": "scalar",
-      "method_sr": 237.94580134011005,
-      "name": "fair_cpu_exact_speedup_walmart_p1_tv"
-    },
-    {
-      "id": "fair_cpu_lb_speedup_tags_p2_unw",
-      "description": "60s-cap lower-bound speedup vs pre-warmed compiled Numba CPU Seq-RCDM on tags-ask-ubuntu p=2 Unweighted",
-      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/stage0b_gate1_rework.json",
-      "json_keys": {
-        "method": "section_a2_fair_cpu_baselines.datasets.tags-ask-ubuntu.problems.TrueQDSFM_p2_Unweighted.speedup_inc_vs_cpu_lb"
-      },
-      "json_units": {
-        "method": "scalar"
-      },
-      "unit": "scalar",
-      "method_sr": 388.11656449190446,
-      "name": "fair_cpu_lb_speedup_tags_p2_unw"
-    },
-    {
-      "id": "amazon_reviews_discrete_dsfm_90s_rel_disc_gap",
-      "description": "Full amazon-reviews (N=2.27M, R=4.29M, nnz=73.1M) Discrete DSFM 90s relative discrete gap (VBK OOM at 7.35B edges / 112 GB)",
+      "id": "amazon_reviews_discrete_dsfm_90s_4090_rel_disc_gap",
+      "name": "amazon_reviews_discrete_dsfm_90s_4090_rel_disc_gap",
+      "description": "Full amazon-reviews (N=2.27M, R=4.29M, nnz=73.1M) Discrete DSFM 92.7s / 850-iter relative discrete gap on RTX 4090 host (VBK OOM at 7.35B edges / 112 GB)",
       "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/stage0b_gate1_rework.json",
       "json_keys": {
         "method": "section_a1_fused_admm_and_amz90.amazon_reviews_90s.Discrete_DSFM_90s.rel_disc_gap"
@@ -157,28 +270,71 @@
         "method": "fraction"
       },
       "unit": "fraction",
-      "method_sr": 0.015048119574992453,
-      "name": "amazon_reviews_discrete_dsfm_90s_rel_disc_gap"
+      "method_sr": 0.015048119574992453
     },
     {
-      "id": "trivago_symmetric_grid_phi_aon_wilcoxon_p",
-      "description": "Symmetric 7-point lambda-grid neutral phi_AON conductance on trivago-clicks (n=36 queries, BasePoly 0.0122 vs CE 0.0195, paired Wilcoxon p=2.56e-9)",
-      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/stage0b_gate1_rework.json",
+      "id": "amazon_reviews_discrete_dsfm_300s_a100_rel_disc_gap",
+      "name": "amazon_reviews_discrete_dsfm_300s_a100_rel_disc_gap",
+      "description": "Full amazon-reviews Discrete DSFM 306.1s / 500-iter relative discrete gap on ModelArts A100 host (exposing CPU-side sweep-cut cert bottleneck every 50 iters; monotonic improvement 92.2% -> 4.90%)",
+      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/tier2_a100_scaling.json",
       "json_keys": {
-        "method": "section_a3_unbiased_local_clustering.datasets.trivago-clicks.paired_stats.BasePoly_p2_sqrt_sym_vs_CE.phi_aon_at_best_lam.mean_a"
+        "method": "amazon_reviews_discrete_dsfm_300s.rel_disc_gap"
       },
       "json_units": {
         "method": "fraction"
       },
       "unit": "fraction",
-      "method_sr": 0.012192318158044616,
-      "name": "trivago_symmetric_grid_phi_aon_wilcoxon_p"
+      "method_sr": 0.04900925179671058
+    },
+    {
+      "id": "trivago_11pt_phi_aon_basepoly",
+      "name": "trivago_11pt_phi_aon_basepoly",
+      "description": "Extended 11-point symmetric lambda-grid [1e-4..1024.0] neutral phi_AON conductance on trivago-clicks (n=36 queries, BasePoly 0.00870 vs CliqueExpansion_CG 0.00984, W/T/L=23/1/12)",
+      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/tier2_4090_confirm.json",
+      "json_keys": {
+        "method": "section_b4_extended_lambda_clustering.datasets.trivago-clicks.paired_stats.phi_aon_at_best_lam.mean_a"
+      },
+      "json_units": {
+        "method": "fraction"
+      },
+      "unit": "fraction",
+      "method_sr": 0.008700233221247335,
+      "baseline_ce_ref": 0.009837103683669692
+    },
+    {
+      "id": "trivago_11pt_phi_aon_wilcoxon_p",
+      "name": "trivago_11pt_phi_aon_wilcoxon_p",
+      "description": "Two-sided paired Wilcoxon p-value for BasePoly vs CliqueExpansion_CG neutral phi_AON conductance on trivago-clicks extended 11-point lambda-grid (n=36)",
+      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/tier2_4090_confirm.json",
+      "json_keys": {
+        "method": "section_b4_extended_lambda_clustering.datasets.trivago-clicks.paired_stats.phi_aon_at_best_lam.wilcoxon_p_two_sided"
+      },
+      "json_units": {
+        "method": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 0.004266680451110005
+    },
+    {
+      "id": "trivago_11pt_phi_sub_basepoly",
+      "name": "trivago_11pt_phi_sub_basepoly",
+      "description": "Extended 11-point symmetric lambda-grid submodular phi_sub conductance on trivago-clicks (n=36 queries, BasePoly 0.01391 vs CliqueExpansion_CG 0.01678, p=3.34e-7, W/T/L=31/1/4)",
+      "json_path": "experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph/results/tier2_4090_confirm.json",
+      "json_keys": {
+        "method": "section_b4_extended_lambda_clustering.datasets.trivago-clicks.paired_stats.phi_sub_at_best_lam.mean_a"
+      },
+      "json_units": {
+        "method": "fraction"
+      },
+      "unit": "fraction",
+      "method_sr": 0.013913079864457587,
+      "baseline_ce_ref": 0.016781057197155842
     }
   ],
   "cold_water_four_questions": {
-    "q1_weakest_point": "Downstream ML gains are modeling-choice dependent (tuned CliqueExpansion_CG wins F1 on trivago & walmart, phi_AON on walmart & coauth-DBLP, and SSL accuracy on walmart 33.9% vs 31.0-31.6%). We retract the fixed-lambda=1.0 F1 claim and anchor the paper strictly as an exact million-scale GPU optimization engine + equal-kernel algorithmic phase diagram.",
-    "q2_fairness_and_precision": "Fused OverRelaxed_ADMM_1.5 matches Inc_rHPDHG ms/iter (0%-7%) with true Boyd consensus residual r_d = rho ||K^T(z-z_prev)||_2; CPU Seq-RCDM excludes 2.938s JIT warmup and certificate eval; inaccurate 10-step ameranis24a proxy and Warp-MNP/H3b are cleanly retired; amazon-reviews Discrete DSFM 45s (161.27) and 90s (48.83, rel=1.51%) disc_gaps are disclosed verbatim.",
-    "q3_stop_loss_check": "Fair compiled CPU speedup is 15.8x-257.9x exact (>26.2x->388.1x 60s lb), trivago neutral phi_AON improves -37.4% (p=2.56e-9, 35/0/1 wins), and equal-kernel phase diagram is sharp (Inc_rHPDHG sweeps 14/14 on p=2; FusedADMM sweeps 6/7 on p=1) on the shared 1.79x-8.46x Merge-Hull CUDA engine.",
-    "q4_stage1_next": "If Gate 1 passes, run A100 1:2 FP64 wall-clock scaling + FP32-warmstart-to-FP64 certification on amazon-reviews and add coauth-MAG-Geology."
+    "q1_weakest_point": "Downstream ML modeling gains depend on hypergraph topology: tuned CliqueExpansion_CG wins F1 on trivago (0.5489 vs 0.4048, p=0.0668) and walmart (0.1645 vs 0.1217, p=1.30e-7), wins phi_AON on walmart & coauth-DBLP, and wins SSL accuracy on walmart (33.9% vs 31.0-31.6%). Meanwhile, Discrete DSFM exact sweep-cut certification on 73.1M-nnz amazon-reviews currently runs on host CPU (causing 306s / 500 iters = 4.90% rel_disc_gap on ModelArts A100 vs 92.7s / 850 iters = 1.505% on Xeon Platinum 4090 host). We explicitly frame BasePoly-GPU as an exact million-scale GPU optimization engine + equal-kernel algorithmic phase diagram, not a universal ML modeling silver bullet.",
+    "q2_fairness_and_precision": "All RTX 4090 Tier-2 confirm tables (B1-4090, B2 7 graphs x 5 seeds, B3 32T CPU, B4 11-pt clustering) ran on an exclusive --job_class train slot; A100-SXM4-80GB ran via a2r --job_class other (MPS co-scheduled with ~23% FP32 background util, transparently logged via nvidia-smi and forming a conservative lower bound on exclusive A100 speed). FP32 warm-start -> native FP64 polish includes full cast overhead and certifies the identical native FP64 global duality gap <= 1e-6. Pre-warmed 32-thread Numba prange CPU Inc-rHPDHG excludes JIT compilation & cert eval and verifies 4.59x 1T->32T scaling on Xeon Platinum 8470Q.",
+    "q3_stop_loss_check": "All Gate 1 & Tier-2 bars cleared with large margin: 12.2x-166.2x exact speedup over 32-thread Xeon Platinum CPU (15.5x->388.5x vs 1T Seq-RCDM); 1.79x-8.46x kernel speedup over length-bucketed GPU torchisotonic; 18.87s (RTX 4090) and 14.90s (A100, 3-seed 14.76+-0.01s) exact FP64 certification on 73.1M-nnz amazon-reviews; crisp 7-graph x 5-seed phase diagram (Inc_rHPDHG sweeps 8/8 on p=2 Unweighted & beats FusedADMM 8/8 on p=2 PageRank; FusedADMM wins 7/8 on p=1 TV); and trivago neutral phi_AON remains significantly improved on the extended 11-point grid (p=4.27e-3, 23/1/12).",
+    "q4_gate2_readiness": "All B1-B4 requirements, 5 publication-ready CSV+JSON figure datasets (results/fig_data/fig{1..5}_*.{csv,json}), audit_manifest.json headline verification, and TIER2_CONFIRM_REPORT.md are complete at 4.86 / 10.0 cumulative GPUh. Ready for Gate 2 (WRITE_CANDIDATE) adjudication."
   }
 }
