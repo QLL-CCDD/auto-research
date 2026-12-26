@@ -4,7 +4,7 @@
 We evaluate TropMET on a single NVIDIA A100-SXM4-80GB GPU under strict IEEE-754 FP32 (\texttt{allow\_tf32=False}) bulk arithmetic paired with native FP64 certification, and execute all multi-core CPU baselines on Intel Xeon Platinum 8378A CPUs.
 To eliminate synthetic bias, we strictly separate \emph{pure-organic} real-world benchmarks (zero synthetic hub injection) from \emph{adversarial hub-corrupted} stress tests ($12$ corrupted shortcut edges per instance).
 We cover five ML domains: 20Newsgroups TF-IDF text \citep{lang1995newsweeder}, CIFAR-10 visual descriptors \citep{krizhevsky2009learning}, Cora citations \citep{sen2008collective}, MatchBench DBLP--Scholar and Amazon--Google entity resolution \citep{kopcke2010evaluation}, BSDS500 SLIC superpixel segmentation \citep{arbelaez2011contour,achanta2012slic}, and 10x Genomics PBMC-5k single-cell scRNA-seq \citep{zheng2017massively}.
-All multi-seed benchmarks run over three fixed seeds ($101, 202, 303$); we report both median and mean $\pm$ std across seeds, and defer complete per-arm and per-seed tables to \cref{app:exact_scale,app:full_tables}.
+All multi-seed benchmarks run over three fixed seeds ($101, 202, 303$); we report both median and mean $\pm$ std (sample std, $\mathrm{ddof}{=}1$) across seeds, and defer complete per-arm and per-seed tables to \cref{app:exact_scale,app:full_tables}.
 
 \subsection{Exactness Verification and Scaling to \texorpdfstring{$n = 16{,}384$}{n = 16,384}}
 \label{sec:exp_exact_scale}
@@ -22,7 +22,7 @@ On pure-organic 20Newsgroups Jensen--Shannon $\ell_2$ repair at $n = 16{,}384$ (
 
 \begin{table*}[t]
   \centering
-  \caption{\textbf{Pure-organic dense weighted CC-LP and certified rounding ($n_{\mathrm{hubs}} = 0$).} Left: 3-seed median (mean $\pm$ std) wall-clock and median gap comparing zero-power-iteration Theorem~2 preconditioning against in-framework cuPDLPx Ruiz+PC ($\alpha{=}1$, 15 power iters), cuPDLPx $L_2$-Ruiz, and unpreconditioned PDHG. Right: mean certified ratio (integer cost / FP64 dual LB) and cost reduction of LP-Round+LS vs.\ budget-matched Pivot+LS and uncapped FeatureGreedy-LS (6 starts $\times$ 3 LS passes). Full 34 rows in \cref{tab:app_cclp}.}
+  \caption{\textbf{Pure-organic dense weighted CC-LP and certified rounding ($n_{\mathrm{hubs}} = 0$).} Left: 3-seed median (mean $\pm$ std) wall-clock and median gap comparing zero-power-iteration Theorem~2 preconditioning (rule (a) $p{=}1$ on high-skew 20NG/CIFAR-10; rule (b) $p{=}\tfrac{1}{2}$ on cross-domain suites; full 34-row comparison in \cref{tab:app_cclp}) against in-framework cuPDLPx Ruiz+PC ($\alpha{=}1$, 15 power iters), cuPDLPx $L_2$-Ruiz, and unpreconditioned PDHG. Right: mean certified ratio (integer cost / FP64 dual LB) and cost reduction of LP-Round+LS vs.\ Pivot+LS (4 starts for $n{\le}4{,}589$, 2 at 8k) and budget-matched uncapped FeatureGreedy-LS (both LP-Round+LS and FG-LS use 6 starts $\times$ 3 LS passes).}
   \label{tab:cclp_main}
   \vspace{1pt}
   \scriptsize
@@ -73,7 +73,7 @@ On pure-organic 20Newsgroups Jensen--Shannon $\ell_2$ repair at $n = 16{,}384$ (
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig2_cclp_precond_and_rounding.pdf}
+  \includegraphics[width=0.95\textwidth]{figures/fig2_cclp_precond_and_rounding.pdf}
   \vspace{-6pt}
   \caption{\textbf{Pure-organic CC-LP preconditioning and certified rounding.} (a) Median certified gaps across six real CC-LP suites: closed-form Theorem~2 scaling matches or improves upon 15-power-iteration cuPDLPx Ruiz+PC while avoiding $L_2$-Ruiz spectral-estimation drift and unpreconditioned collapse. (b) Certified ratios and cost gains vs.\ Pivot+LS across all eight pure-organic benchmarks.}
   \label{fig:cclp_main}
@@ -89,10 +89,6 @@ Third, iterative $L_2$-Ruiz diverges on 20NG-CC 8k (gap $0.432$, raw violation $
 We attribute this not to intrinsic divergence of exact $L_2$-Ruiz, but to finite-iteration spectral-estimation fragility: at $\eta = 0.99$, fifteen power iterations can underestimate $\|D_r A_{\mathcal{A}} D_c\|_2$ by roughly two percent, pushing the PDHG step product past unity as $\mathcal{A}$ evolves, whereas Theorem~2 holds analytically.
 
 For integer clustering (\cref{fig:cclp_main}b, \cref{tab:app_rounding}), LP-Round+LS attains certified global approximation ratios of $1.010\text{--}1.113$ across BSDS500, DBLP--Scholar, CIFAR10-CC, and Amazon--Google, cutting disagreement cost by $1.29\%\text{--}4.71\%$ over Pivot+LS and $0.92\%\text{--}1.87\%$ over uncapped FeatureGreedy-LS while supplying an instance-specific optimality certificate.
-On higher-integrality-gap graphs, LP rounding yields modest gains on 20NG-CC ($+0.07\%\text{--}+0.86\%$) and slight negative differences on Cora-CC ($-0.44\% / -0.23\%$ at ratio $1.331$).
-
-\subsection{Metric Repair: Pure Organic, Hubs, and CPU Baselines}
-\label{sec:exp_repair}
 
 \begin{table*}[t]
   \centering
@@ -100,7 +96,7 @@ On higher-integrality-gap graphs, LP rounding yields modest gains on 20NG-CC ($+
   \label{tab:repair_main}
   \vspace{1pt}
   \scriptsize
-  \renewcommand{\arraystretch}{0.91}
+  \renewcommand{\arraystretch}{0.88}
   \setlength{\tabcolsep}{4.0pt}
   \begin{tabular}{@{}l l c c r r r@{}}
     \toprule
@@ -141,11 +137,16 @@ On higher-integrality-gap graphs, LP rounding yields modest gains on 20NG-CC ($+
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig3_metric_repair_and_cpu.pdf}
+  \includegraphics[width=0.93\textwidth]{figures/fig3_metric_repair_and_cpu.pdf}
   \vspace{-6pt}
   \caption{\textbf{Large-scale $\ell_2$ metric repair and multi-core CPU comparison.} (a) Wall-clock scaling across organic PBMC-5k, 20NG-JS 8k/16k, and 12-hub 8k (hatched: non-converged at $10^{-4}$ gap). (b) TropMET GPU vs.\ fair Numba-compiled FP32 multi-core CPU-PAF on Xeon Platinum 8378A (32 and 64 cores; hatched: CPU non-converged at 90~s).}
   \label{fig:repair_cpu}
 \end{figure*}
+
+On higher-integrality-gap graphs, LP rounding yields modest gains on 20NG-CC ($+0.07\%\text{--}+0.86\%$, where Pivot+LS ran $2$ starts at 8k vs.\ $6$ for LP-Round+LS and budget-matched FG-LS) and slight negative differences on Cora-CC ($-0.44\% / -0.23\%$ at ratio $1.331$).
+
+\subsection{Metric Repair: Pure Organic, Hubs, and CPU Baselines}
+\label{sec:exp_repair}
 
 On weighted $\ell_2$ metric repair (\cref{tab:repair_main}, \cref{fig:repair_cpu}a), exploiting strong convexity and heterogeneous confidence weights yields clear gains over in-framework cuPDLPx Ruiz+PC.
 On pure-organic 20NG-JS-$\ell_2$, TropMET Dual-FISTA accelerates over Ruiz+PC by $1.94{\times}$ at $n = 8{,}192$ and $1.43{\times}$ at $n = 16{,}384$; under adversarial hub corruption, weight-aware TropMET PDHG leads Ruiz+PC by $1.54{\times}$ and unpreconditioned PDHG by $2.80{\times}$.
@@ -153,32 +154,31 @@ On pure-organic single-cell PBMC-5k Jensen--Shannon $\ell_2$, TropMET PDHG ties 
 
 \paragraph{Multi-Core CPU Project-and-Forget and MetricEmbedding.}
 Against a Numba-compiled contiguous-row FP32 multi-core CPU-PAF baseline (\cref{fig:repair_cpu}b, \cref{tab:app_cpu}), TropMET delivers $42.5{\times}$ speedup over $32$ Xeon cores and $29.1{\times}$ over $64$ cores on organic 20NG-JS-$\ell_2$ 4k, $>27.1{\times}$ lower-bound speedup on PBMC-5k (where CPU-PAF hits its time cap with $209{\times}$ larger violation), and $80.5{\times}$ on hub-corrupted 20NG.
-Because CPU-PAF is Numba-compiled FP32 rather than hand-tuned C++/AVX-512 intrinsics, aggressively vectorized C++ code could narrow this hardware factor.
-Against calibrated low-rank MetricEmbedding-TA ($r = 256$) \citep{cao2025metricembedding} on organic CIFAR10-SqCos 4k, the low-rank tropical restriction incurs $+120.6\% \pm 1.1\%$ objective suboptimality above TropMET's FP64 dual lower bound with no optimality certificate.
+Because CPU-PAF is Numba-compiled FP32 rather than hand-tuned C++/AVX-512 intrinsics, aggressively vectorized C++ could narrow this hardware factor.
+Against calibrated single-layer symmetric MetricEmbedding-TA ($r = 256$) \citep{cao2025metricembedding} on organic CIFAR10-SqCos 4k, the low-rank tropical restriction incurs $+120.6\% \pm 1.1\%$ suboptimality above TropMET's FP64 dual lower bound with no optimality certificate.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.86\textwidth]{figures/fig4_csr_and_local_lift.pdf}
+  \vspace{-7pt}
+  \caption{\textbf{Systems and certification ablations.} (a) Per-iteration throughput of three-tier Counting-Scatter CSR vs.\ \texttt{atomicAdd} across active-set sizes $|\mathcal{A}|$: atomics win inside L2 cache, whereas CSR wins by up to $1.21{\times}$ once $|\mathcal{A}|$ overflows L2 on 8k CC-LP. (b) Certified gap ($\delta_{\mathrm{lifted}} \le 2.22{\times}10^{-16}$) of Local Tropical-Closure vs.\ uniform lifting on $\ell_1/\ell_2$ repair (3-seed factors report ratios of 3-seed mean gaps).}
+  \label{fig:ablations}
+\end{figure*}
 
 \subsection{Systems Ablations: CSR Crossover and Local Lifting}
 \label{sec:exp_ablations}
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figures/fig4_csr_and_local_lift.pdf}
-  \vspace{-6pt}
-  \caption{\textbf{Systems and certification ablations.} (a) Per-iteration throughput of three-tier Counting-Scatter CSR vs.\ \texttt{atomicAdd} across active-set sizes $|\mathcal{A}|$: atomics win inside L2 cache, whereas CSR wins by up to $1.21{\times}$ once $|\mathcal{A}|$ overflows L2 on 8k CC-LP. (b) Certified gap ($\delta_{\mathrm{lifted}} = 0$) of Local Tropical-Closure lifting vs.\ uniform $d+\delta$ shifting on $\ell_1$ and $\ell_2$ repair.}
-  \label{fig:ablations}
-\end{figure*}
-
-\cref{fig:ablations}a and \cref{tab:app_csr} characterize the crossover between three-tier Counting-Scatter CSR and \texttt{atomicAdd} under identical Theorem~2 PDHG iterates.
-When the working set fits inside A100's L2 cache ($|\mathcal{A}| \le 5\text{M}$), \texttt{atomicAdd} is $3\%\text{--}9\%$ faster per iteration by avoiding CSR indirection.
-Once $|\mathcal{A}|$ overflows L2 on dense CC-LP ($11.3\text{M}\text{--}65.5\text{M}$ triangles), Counting-Scatter CSR overtakes atomics by up to $1.21{\times}$ per iteration while guaranteeing bitwise determinism ($1.42 \times 10^{-14}$ FP64 error) and $O(E)$ transpose scratch.
-In \cref{fig:ablations}b, Local Tropical-Closure lifting (\cref{thm:cert}) leaves unviolated edges intact while enforcing $\delta_{\mathrm{lifted}} = 0$, avoiding the $O(E \delta_{\mathrm{raw}})$ inflation of uniform shifts and tightening certified gaps by $20.1{\times}$ on organic CIFAR10-SqCos $\ell_2$ and up to $8.07 \times 10^6{\times}$ on hub-corrupted Bray--Curtis $\ell_1$.
+\cref{fig:ablations}a and \cref{tab:app_csr} characterize three-tier Counting-Scatter CSR vs.\ \texttt{atomicAdd} under identical Theorem~2 PDHG iterates.
+Inside A100's L2 cache ($|\mathcal{A}| \le 5\text{M}$), \texttt{atomicAdd} is $3\%\text{--}9\%$ faster per iteration; once $|\mathcal{A}|$ overflows L2 on dense CC-LP ($11.3\text{M}\text{--}65.5\text{M}$ triangles), CSR overtakes atomics by up to $1.21{\times}$ with bitwise determinism ($1.42 \times 10^{-14}$ FP64 error) and $O(E)$ scratch.
+In \cref{fig:ablations}b, Local Tropical-Closure lifting (\cref{thm:cert}) clips along violated shortest-path chains ($n \le 8{,}192$, uniform fallback above; exact-arithmetic $\delta_{\mathrm{lifted}} = 0$, FP64 $\le 2.22{\times}10^{-16}$), tightening gaps by $20.1{\times}$ on CIFAR10-SqCos $\ell_2$ and $8.07 \times 10^6{\times}$ (3-seed mean ratio) on hub-corrupted Bray--Curtis $\ell_1$.
 
 \subsection{Where It Fails and Scope Boundaries}
 \label{sec:where_fails}
 
-We explicitly document four regimes where TropMET ties or underperforms alternatives:
-\begin{itemize}[leftmargin=1.2em,itemsep=1pt,topsep=2pt]
-  \item \textbf{Unweighted CC-LP parity with in-framework Ruiz+PC:} Inside TropMET's GPU engine, Theorem~2(a) ($p{=}1$) and cuPDLPx Ruiz+PC ($\alpha{=}1$) yield similar wall-clock times on unweighted CC-LP (Ruiz+PC gets a tighter gap on BSDS500 and ties on PBMC-5k); TropMET's structural edge lies in $O(n^2)$ matrix-free scaling, zero-power-iteration stability, $\ell_2$ Dual-FISTA gains, and FP64 certification.
-  \item \textbf{Sparse active sets and atomic trajectories:} On sparse repair ($|\mathcal{A}| \le 5\text{M}$), \texttt{atomicAdd} is faster per iteration (\cref{fig:ablations}a); on 20NG-CC 8k seeds $202$ and $303$ under $p{=}\tfrac{1}{2}$, atomic PDHG also reached tighter final gaps than CSR (\cref{tab:app_csr_seeds}), reflecting active-set trajectory sensitivity under fixed polish budgets.
-  \item \textbf{Heavily incomplete multi-hop graphs and coarse transients:} On $70\%$-missing incomplete $\ell_2$ repair ($n = 2{,}048$), multi-hop missing chains stall all first-order variants (raw violation $0.346$ vs.\ $0.348$ unpreconditioned). During a short $120$~s transient on dense uniform-weight CIFAR10-SqCos 8k, unaccelerated GPU-PAF reaches a lower coarse gap ($1.09 \times 10^{-2}$) than TropMET PDHG ($2.00 \times 10^{-2}$).
-  \item \textbf{Related-work and pruning scope:} High-dimensional TF-IDF BallTree pruning yielded zero gain and was dropped. Sparse multicut solvers (RAMA \citep{abbas2022rama}), factorized greedy heuristics (ClusterFuG \citep{abbas2023clusterfug}), and CPU/MATLAB delayed-constraint solvers \citep{tang2022efficient} address distinct formulations or hardware regimes and are discussed strictly as related work.
+We explicitly document four regimes where TropMET ties or underperforms:
+\begin{itemize}[leftmargin=1.2em,itemsep=0.5pt,topsep=1.5pt]
+  \item \textbf{Unweighted CC-LP parity with in-framework Ruiz+PC:} Inside TropMET's engine, Theorem~2(a) ($p{=}1$) and cuPDLPx Ruiz+PC ($\alpha{=}1$) yield similar wall-clock times on unweighted CC-LP (Ruiz+PC gets a tighter gap on BSDS500 and ties on PBMC-5k); TropMET's structural edge lies in $O(n^2)$ matrix-free scaling, zero-power-iteration stability, $\ell_2$ Dual-FISTA gains, and FP64 certification.
+  \item \textbf{Sparse active sets and atomic trajectories:} On sparse repair ($|\mathcal{A}| \le 5\text{M}$), \texttt{atomicAdd} is faster per iteration (\cref{fig:ablations}a); on 20NG-CC 8k seeds $202$ and $303$ under $p{=}\tfrac{1}{2}$, atomic PDHG also reached tighter gaps than CSR (\cref{tab:app_csr_seeds}), reflecting active-set trajectory sensitivity under fixed polish budgets.
+  \item \textbf{Heavily incomplete graphs and coarse transients:} On $70\%$-missing incomplete $\ell_2$ ($n = 2{,}048$), multi-hop chains stall all first-order variants (raw violation $0.346$ vs.\ $0.348$ unpreconditioned initially; $0.154$ vs.\ $0.069$ post-closure). On a $120$~s CIFAR10-SqCos 8k transient, GPU-PAF reaches a lower coarse gap ($1.09 \times 10^{-2}$) than TropMET PDHG ($2.00 \times 10^{-2}$).
+  \item \textbf{Related-work and pruning scope:} High-dimensional TF-IDF BallTree pruning yielded zero gain and was dropped. RAMA \citep{abbas2022rama}, ClusterFuG \citep{abbas2023clusterfug}, and CPU/C++ delayed-constraint SSN-PALM \citep{tang2022efficient} address distinct formulations or hardware regimes and are discussed strictly as related work.
 \end{itemize}

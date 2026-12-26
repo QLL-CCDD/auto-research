@@ -65,7 +65,7 @@ Because the primal projection $\Pi_{[0,U]}$ is $1$-Lipschitz in the $W^2$-norm, 
 
 \subsection{Proof of Theorem~3}
 \begin{proof}
-\textbf{(1) Global dual lower bound and zero-big-$U$ damping.}
+\textbf{(1) Global dual lower bound and multiplicative damping.}
 Extend $\lambda_{\mathcal{A}} \in \mathbb{R}_{\ge 0}^{|\mathcal{A}|}$ to $\tilde{\lambda} \in \mathbb{R}_{\ge 0}^{M_{\mathrm{all}}}$ by setting $\tilde{\lambda}_t = 0$ for all $t \notin \mathcal{A}$.
 For any feasible $d \in [0, U]^E$ satisfying $A d \le 0$ globally, weak Lagrangian duality gives
 \begin{align*}
@@ -78,16 +78,17 @@ where $z = -A^\top \tilde{\lambda} = -A_{\mathcal{A}}^\top \lambda_{\mathcal{A}}
 Explicitly, $z_e = P_e - N_e$, where $P_e = \sum_{t: A_{te} = -1} \lambda_t \ge 0$ sums triangles using $e$ as a short leg ($e_1$ or $e_2$) and $N_e = \sum_{t: A_{te} = +1} \lambda_t \ge 0$ sums triangles using $e$ as the long edge ($e_0$).
 For missing edges ($w_e = 0$), $f_e^*(z_e) = U \max(z_e, 0)$; for $\ell_1$ edges, $f_e^*(z_e) = \max(-w_e d_{0,e}, z_e d_{0,e}, z_e U - w_e (U - d_{0,e}))$, which grows as $U(z_e - w_e)$ whenever $z_e > w_e$.
 Each damping sweep multiplies every triangle multiplier $\lambda_t$ by $s_t = \min(\gamma_{e_1(t)}, \gamma_{e_2(t)}) \in [0, 1]$, where $\gamma_e = \min(1, (N_e + b_e) / P_e)$ for edges with $P_e > N_e + b_e$.
-This strictly preserves $\lambda \ge 0$ (hence global validity $g(\lambda_{\mathrm{clean}}) \le p^*$) while reducing $P_e$ toward $N_e + b_e$ in $O(|\mathcal{A}|)$ per sweep.
+Because scaling $\lambda_t$ can simultaneously reduce $N_{e_0(t)}$ on the long edge $e_0(t)$, finite sweeps are not guaranteed to eliminate every violation $z_e > b_e$ on coupled triangle chains; however, every sweep strictly preserves $\lambda_{\mathrm{clean}} \ge 0$ (hence global dual validity $g(\lambda_{\mathrm{clean}}) \le p^*$ holds unconditionally) while heuristically attenuating excess $P_e - (N_e + b_e)$ in $O(|\mathcal{A}|)$ per sweep across up to $K = 10$ sweeps.
+Certifying with $g_{\mathrm{best}} = \max(g(\lambda_{\mathcal{A}}), g(\lambda_{\mathrm{clean}}))$ therefore always yields a valid global lower bound at least as tight as $g(\lambda_{\mathcal{A}})$.
 
-\textbf{(2) Strict feasibility of uniform and Local Tropical-Closure lifting.}
+\textbf{(2) Strict feasibility of piecewise uniform and Local Tropical-Closure lifting.}
 For any $d \in [0, U]^E$ with $\delta = \delta(d) = \max_{i,j,k} (d_{ij} - d_{ik} - d_{kj})_+$, adding $\delta$ to every edge yields
 \[
   (d_{ij} + \delta) - (d_{ik} + \delta) - (d_{kj} + \delta)
   = (d_{ij} - d_{ik} - d_{kj}) - \delta \le 0.
 \]
-Rescaling by $U/(U+\delta)$ (or $1/(1+\delta)$ on $\MET$) preserves all linear homogeneous inequalities $A d \le 0$ and maps every coordinate into $[0, U]$.
-For Local Tropical-Closure lifting, each pass applies $d_{ij}^{\mathrm{new}} = \min(d_{ij}, (D \odot_{\min,+} D)_{ij}) \in [0, U]$; if $\delta(d^{\mathrm{new}}) = 0$, the iterate is already strictly feasible, and otherwise applying the uniform lift to the tiny residual $\delta_{\mathrm{rem}}$ guarantees $\delta_{\mathrm{lifted}} = 0$ identically.
+On $\Mcone$, if $\max_e d_e + \delta \le U$, then $d^{\mathrm{unif}} = d + \delta \in [0, U]^E$ directly; otherwise rescaling by $U/(U+\delta)$ (or $1/(1+\delta)$ on $\MET$) preserves all linear homogeneous inequalities $A d \le 0$ and maps every coordinate into $[0, U]$.
+For Local Tropical-Closure lifting (enabled on $\Mcone$ for $n \le 8{,}192$, falling back directly to uniform lifting for $n > 8{,}192$), each pass clips violated long edges via $d_{ij}^{\mathrm{new}} = \min(d_{ij}, (D \odot_{\min,+} D)_{ij}) \in [0, U]$ along shortest-path chains for up to $8$ FP64 passes; if $\delta(d^{\mathrm{new}}) = 0$, the iterate is already feasible, and otherwise applying the piecewise uniform lift to any residual $\delta_{\mathrm{rem}}$ yields $\delta_{\mathrm{lifted}} = 0$ in exact arithmetic (and empirically $\le 2.22 \times 10^{-16}$, i.e., $1\text{--}2$ ULP, across all frozen FP64 runs), after which TropMET retains the lower-cost feasible iterate between uniform and local lifting.
 \end{proof}
 
 \section{Exact Reference Verification, Explicit OOM Wall, and \texorpdfstring{$n = 16{,}384$}{n = 16,384} Full Results}
@@ -148,7 +149,7 @@ Notice two important boundary facts disclosed in full: (i) on zero-violation Bra
 
 \begin{table*}[t]
   \centering
-  \caption{\textbf{Full $n = 16{,}384$ ($E = 134{,}209{,}536$, $2.20 \times 10^{12}$ constraints) convergence breakdown} for both pure-organic ($n_{\mathrm{hubs}}{=}0$) and adversarial hub-corrupted ($n_{\mathrm{hubs}}{=}12$) 20Newsgroups Jensen--Shannon $\ell_2$ metric repair.}
+  \caption{\textbf{Full $n = 16{,}384$ ($E = 134{,}209{,}536$, $2.20 \times 10^{12}$ constraints) convergence breakdown} for pure-organic ($n_{\mathrm{hubs}}{=}0$) and adversarial hub-corrupted ($n_{\mathrm{hubs}}{=}12$) 20NG-JS-$\ell_2$ repair. The top four organic rows come from the preconditioner confirmation batch ($\alpha_{\max}{=}1.5$); the remaining six rows come from the initial scaling batch ($\alpha_{\max}{=}1.2$).}
   \label{tab:app_16k}
   \vspace{2pt}
   \scriptsize
@@ -176,6 +177,7 @@ Notice two important boundary facts disclosed in full: (i) on zero-violation Bra
 \label{app:full_tables}
 
 This appendix provides the complete unpruned benchmark results across all eight pure-organic CC-LP suites (\cref{tab:app_cclp,tab:app_rounding}), all pure-organic metric repair suites (\cref{tab:app_repair}), all strictly separated adversarial $12$-hub repair suites (\cref{tab:app_hubs}), fair multi-core CPU Project-and-Forget and calibrated MetricEmbedding comparisons (\cref{tab:app_cpu}), and the CSR vs.\ atomic crossover including per-seed 20NG-CC 8k diagnostics (\cref{tab:app_csr,tab:app_csr_seeds}).
+We also screened in-framework cuPDLPx Ruiz+PC with $\alpha{=}0.5$ (\texttt{cupdlpx\_ruiz\_pc\_p05}) in our preconditioner screening suite: on 3-seed 20NG-CC 4k it converged on only $1/3$ seeds ($35.65$~s median vs.\ $3/3$ at $20.87$~s for $\alpha{=}1$), and on single-seed 20NG-CC 8k ($271.94$~s), CIFAR-10 ($85.33$~s), DBLP ($45.75$~s), Amazon ($38.99$~s), BSDS500 ($35.05$~s, gap $1.43\times 10^{-4}$), and PBMC-5k ($3.66$~s median) it consistently trailed $\alpha{=}1$, so $\alpha{=}1$ was retained as the stronger in-framework cuPDLPx baseline.
 
 \begin{table*}[t]
   \centering
@@ -235,7 +237,7 @@ This appendix provides the complete unpruned benchmark results across all eight 
 
 \begin{table*}[t]
   \centering
-  \caption{\textbf{Complete certified CC-LP rounding comparison (all 8 pure-organic benchmarks).} All rounding baselines use identical budgets (6 multi-starts $\times$ 3 local-search passes, uncapped cluster count).}
+  \caption{\textbf{Complete certified CC-LP rounding comparison (all 8 pure-organic benchmarks).} LP-Round+LS and uncapped FeatureGreedy-LS share an identical budget (6 multi-starts $\times$ 3 LS passes); Pivot+LS executes 4 multi-starts $\times$ 3 LS passes for $n{\le}4{,}589$ and 2 multi-starts $\times$ 3 LS passes on 20NG-CC 8k.}
   \label{tab:app_rounding}
   \vspace{2pt}
   \scriptsize
@@ -260,9 +262,9 @@ This appendix provides the complete unpruned benchmark results across all eight 
   \centering
   \caption{\textbf{Complete pure-organic metric repair results (all 22 rows, $n_{\mathrm{hubs}} = 0$).}}
   \label{tab:app_repair}
-  \vspace{1pt}
+  \vspace{0pt}
   \scriptsize
-  \renewcommand{\arraystretch}{0.88}
+  \renewcommand{\arraystretch}{0.82}
   \setlength{\tabcolsep}{4.0pt}
   \begin{tabular}{@{}l l c r r r r@{}}
     \toprule
@@ -302,9 +304,9 @@ This appendix provides the complete unpruned benchmark results across all eight 
   \centering
   \caption{\textbf{Adversarial hub-corruption repair ($n_{\mathrm{hubs}} = 12$, all 14 rows, strictly separated from organic benchmarks).}}
   \label{tab:app_hubs}
-  \vspace{1pt}
+  \vspace{0pt}
   \scriptsize
-  \renewcommand{\arraystretch}{0.88}
+  \renewcommand{\arraystretch}{0.82}
   \setlength{\tabcolsep}{4.0pt}
   \begin{tabular}{@{}l l c r r r r@{}}
     \toprule
@@ -332,11 +334,11 @@ This appendix provides the complete unpruned benchmark results across all eight 
 
 \begin{table*}[t]
   \centering
-  \caption{\textbf{Fair multi-core CPU-PAF (Numba-compiled contiguous-row FP32, Xeon Platinum 8378A) head-to-head comparison ($n = 4{,}096$).}}
+  \caption{\textbf{Fair multi-core CPU-PAF (Numba-compiled contiguous-row FP32, Xeon Platinum 8378A) head-to-head comparison ($n = 4{,}096$).} All 6 rows are single-seed runs ($s{=}42$ for 20NG/CIFAR-10; $s{=}101$ for PBMC-5k); the \texttt{hub12} GPU row used $\text{tol\_gap}{=}10^{-3}$ (reaching $4.76{\times}10^{-5}$ gap, $\delta_{\mathrm{raw}}{=}4.86{\times}10^{-6}$); on CIFAR10-SqCos 4k neither solver met $10^{-5}$ within cap (TropMET reached $\delta_{\mathrm{raw}}{=}5.35{\times}10^{-5}$ vs.\ CPU $3.89{\times}10^{-1}$).}
   \label{tab:app_cpu}
-  \vspace{1pt}
+  \vspace{0pt}
   \scriptsize
-  \renewcommand{\arraystretch}{0.88}
+  \renewcommand{\arraystretch}{0.82}
   \setlength{\tabcolsep}{4.0pt}
   \begin{tabular}{@{}l l r r l l@{}}
     \toprule
@@ -356,9 +358,9 @@ This appendix provides the complete unpruned benchmark results across all eight 
   \centering
   \caption{\textbf{Three-tier Counting-Scatter CSR vs.\ \texttt{atomicAdd} crossover across active-set scales.} Unit test at $d_{\max} = 500$ verifies FP64 accuracy $1.42 \times 10^{-14}$ and exact bitwise determinism.}
   \label{tab:app_csr}
-  \vspace{1pt}
+  \vspace{0pt}
   \scriptsize
-  \renewcommand{\arraystretch}{0.88}
+  \renewcommand{\arraystretch}{0.82}
   \setlength{\tabcolsep}{3.6pt}
   \begin{tabular}{@{}l r r r r r r r r r@{}}
     \toprule
@@ -368,7 +370,7 @@ This appendix provides the complete unpruned benchmark results across all eight 
     20NG-JS-$\ell_2$ 4k (hub12) & 0.0039 & 2{,}596 & 1.88 & 1.64 & 0.872 & 0.791 & 0.91x & 7.65e-06 & 7.65e-06 \\
     20NG-JS-$\ell_2$ 8k (hub12) & 0.0033 & 4{,}581 & 8.17 & 7.99 & 1.813 & 1.747 & 0.96x & 2.62e-07 & 2.75e-07 \\
     20NG-CC 4k (org, 3-sd) & 1.3500 & 2{,}174 & 30.19 & 32.02 & 1.854 & 2.006 & \textbf{1.08x} & 2.05e-06 & 7.68e-05 \\
-    20NG-CC 8k (org, 3-sd) & 1.9534 & 4{,}652 & 279.54 & 303.16 & 8.549 & 10.353 & \textbf{1.21x} & 6.23e-05 & 2.89e-05 \\
+    20NG-CC 8k (org, 3-sd) & 1.9534 & 4{,}652 & 279.53 & 303.16 & 8.549 & 10.353 & \textbf{1.21x} & 6.23e-05 & 2.89e-05 \\
     \bottomrule
   \end{tabular}
 \end{table*}
@@ -377,8 +379,9 @@ This appendix provides the complete unpruned benchmark results across all eight 
   \centering
   \caption{\textbf{Per-seed diagnostic on pure-organic 20NG-CC 8k ($n = 8{,}192$):} showing Theorem~2(a) ($p{=}1$) vs.\ Theorem~2(b) ($p{=}\tfrac{1}{2}$) CSR vs.\ Atomic PDHG ($p{=}\tfrac{1}{2}$) across seeds $101, 202, 303$.}
   \label{tab:app_csr_seeds}
-  \vspace{2pt}
+  \vspace{0pt}
   \scriptsize
+  \renewcommand{\arraystretch}{0.82}
   \setlength{\tabcolsep}{4.2pt}
   \begin{tabular}{@{}c r r r r r r@{}}
     \toprule
@@ -398,17 +401,17 @@ This appendix provides the complete unpruned benchmark results across all eight 
 
 \paragraph{Datasets and Construction.}
 All benchmarks are constructed deterministically from authentic public datasets with zero synthetic Gaussian toy matrices:
-(1) \textbf{20Newsgroups} \citep{lang1995newsweeder}: $256$-feature sublinear TF-IDF vectors on non-empty articles; unsquared Jensen--Shannon divergence and Bray--Curtis dissimilarity for non-metric repair (median-normalized, log-length edge confidence weights $w_e \in [0.3, 3.0]$), and shifted cosine plus mutual top-$20$ kNN affinity ($85\%$ quantile threshold, boost $1.5$) for dense CC-LP.
-(2) \textbf{CIFAR-10} \citep{krizhevsky2009learning}: $264$-dimensional spatial color/gradient visual descriptors; squared cosine dissimilarity $(1-\cos)^2$ in natural scale for $\ell_2$ repair and shifted cosine plus mutual kNN affinity for CC-LP.
+(1) \textbf{20Newsgroups} \citep{lang1995newsweeder}: $256$-feature sublinear TF-IDF vectors on non-empty articles; unsquared Jensen--Shannon divergence and Bray--Curtis dissimilarity for non-metric repair (median-normalized, log-length edge confidence weights $w_e \in [0.3, 3.0]$), and shifted cosine plus mutual top-$20$ kNN affinity ($88\%$ quantile threshold, boost $2.0$) for dense CC-LP.
+(2) \textbf{CIFAR-10} \citep{krizhevsky2009learning}: $264$-dimensional spatial color/gradient visual descriptors; squared cosine dissimilarity $(1-\cos)^2$ in natural scale for $\ell_2$ repair and shifted cosine plus mutual kNN affinity ($88\%$ quantile threshold, boost $2.0$) for CC-LP.
 (3) \textbf{Cora} \citep{sen2008collective}: all $2{,}708$ papers combining bag-of-words cosine similarity, $1$-hop citations ($+3.0$), and capped $2$-hop co-citations ($+0.25$) into a non-factorized signed affinity matrix.
 (4) \textbf{MatchBench Entity Resolution} \citep{kopcke2010evaluation}: balanced record samples from DBLP--Scholar ($n=4{,}096$) and Amazon--Google ($n=4{,}096$ and full $n=4{,}589$) using $384$-feature word $(1,2)$-gram TF-IDF cosine plus mutual kNN boost ($2.5$, $90\%$ quantile).
 (5) \textbf{BSDS500 SLIC Superpixels} \citep{arbelaez2011contour,achanta2012slic}: three real natural images segmented into $2{,}556\text{--}3{,}151$ SLIC superpixels ($\bar{n} = 2{,}931$) with CIE-Lab color plus spatial RBF affinities combined with exact $4$-neighbor region-adjacency boundary weights.
 (6) \textbf{10x Genomics PBMC-5k} \citep{zheng2017massively}: top-$512$ gene expression counts across $4{,}096$ sampled cells with log-library-size confidence weights under unsquared Jensen--Shannon and Bray--Curtis dissimilarities.
 
 \paragraph{Solver Hyperparameters and Protocols.}
-TropMET enforces \texttt{allow\_tf32=False}, tile size $64 \times 64$ in Triton, working-set cap $\alpha_{\max} = 2.5$ (forgetting trigger $1.2 E$, per-round admission cap $0.15 E$), PDHG contraction margin $\eta = 0.99$, reflected Halpern parameter $\gamma = 1.6$, and three-tier degree thresholds $\deg \le 8$, $9 \le \deg \le 64$, and $\deg > 64$.
+TropMET enforces \texttt{allow\_tf32=False}, tile size $64 \times 64$ in Triton, working-set cap $\alpha_{\max} = 2.5$ (forgetting trigger $1.2 E$, per-round admission cap $0.15 E$), PDHG contraction margin $\eta = 0.99$, reflected Halpern update $\tilde{z} = \gamma \hat{z} + (1-\gamma)z$ with $\gamma = 1.6$ (equivalent to $\gamma_{\mathrm{cuPDLPx}} = 0.6$), and three-tier degree thresholds $\deg \le 8$, $9 \le \deg \le 64$, and $\deg > 64$.
 In-framework cuPDLPx baselines run $10$ equilibration sweeps plus $15$ power iterations (and $18$ power iterations for unpreconditioned PDHG).
-For CC-LP integer rounding, Pivot+LS, uncapped FeatureGreedy-LS, and LP-Round+LS each execute $6$ randomized multi-starts with $3$ greedy node-relocation local-search passes under identical objective evaluation.
+For CC-LP integer rounding, LP-Round+LS and uncapped FeatureGreedy-LS each execute $6$ randomized multi-starts with $3$ greedy node-relocation local-search passes under identical objective evaluation, while Pivot+LS runs $4$ multi-starts $\times$ $3$ LS passes for $n \le 4{,}589$ and $2$ multi-starts $\times$ $3$ LS passes on 20NG-CC 8k.
 The fair CPU-PAF baseline uses Numba-compiled parallel FP32 contiguous-row scanning (\texttt{fastmath=False}) and compiled sorted-key deduplication on $32$ and $64$ Intel Xeon Platinum 8378A cores.
 
 \paragraph{Compute Accounting.}

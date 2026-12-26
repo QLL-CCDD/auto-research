@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Generate all publication-grade vector figures (.pdf + .png) for AR107-06 (TropMET)
+Generate all publication-grade vector figures (.pdf + 300-DPI .png) for AR107-06 (TropMET)
 directly from locked fig_data/*.csv and frozen raw JSONs.
-Enforces G41-2 zero legend occlusion check via experiments.common.tier1_harness.
+Enforces BOTH G41-2 tier1_harness legend occlusion AND strict pixel-bbox collision checks
+for ax.lines vertices, x-tick labels, x-axis labels, annotations, and y-label vs title.
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.transforms import Bbox
 import numpy as np
 
 FIG_DIR = Path(__file__).resolve().parent
@@ -31,12 +33,12 @@ plt.rcParams.update({
     "font.family": "sans-serif",
     "font.sans-serif": ["DejaVu Sans", "Liberation Sans", "Arial"],
     "font.size": 8.0,
-    "axes.titlesize": 8.6,
+    "axes.titlesize": 8.5,
     "axes.titleweight": "bold",
-    "axes.labelsize": 7.9,
-    "xtick.labelsize": 7.0,
-    "ytick.labelsize": 7.0,
-    "legend.fontsize": 6.6,
+    "axes.labelsize": 7.8,
+    "xtick.labelsize": 6.9,
+    "ytick.labelsize": 6.9,
+    "legend.fontsize": 6.5,
     "axes.spines.top": False,
     "axes.spines.right": False,
     "axes.grid": True,
@@ -64,15 +66,80 @@ def _load_csv(p: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
+def _bbox_overlaps(a: Bbox, b: Bbox, pad: float = 0.0) -> bool:
+    return not (
+        a.x1 + pad <= b.x0
+        or b.x1 + pad <= a.x0
+        or a.y1 + pad <= b.y0
+        or b.y1 + pad <= a.y0
+    )
+
+
+def _strict_visual_collision_check(fig: plt.Figure, stem: str) -> dict:
+    """Verify zero legend-vs-line/marker/tick/xlabel/text overlap and zero ylabel-vs-title overlap."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    issues: list[str] = []
+
+    for ai, ax in enumerate(fig.axes):
+        # 1. y-axis label vs title
+        yl = ax.yaxis.label
+        tt = ax.title
+        if yl.get_text().strip() and tt.get_text().strip():
+            yb = yl.get_window_extent(renderer)
+            tb = tt.get_window_extent(renderer)
+            if _bbox_overlaps(yb, tb, pad=1.0):
+                issues.append(f"ax[{ai}] ylabel '{yl.get_text()}' overlaps title '{tt.get_text()}'")
+
+        leg = ax.get_legend()
+        if leg is None:
+            continue
+        lb = leg.get_window_extent(renderer)
+
+        # 2. Legend vs ax.lines data vertices (skip horizontal/vertical axhline/axvline reference lines)
+        for li, line in enumerate(ax.lines):
+            xd = np.asarray(line.get_xdata(), dtype=float)
+            yd = np.asarray(line.get_ydata(), dtype=float)
+            if xd.size <= 2 and (np.all(xd == xd[0]) or np.all(yd == yd[0])):
+                continue
+            pts = ax.transData.transform(np.column_stack([xd, yd]))
+            for px, py in pts:
+                if (lb.x0 - 2.0) <= px <= (lb.x1 + 2.0) and (lb.y0 - 2.0) <= py <= (lb.y1 + 2.0):
+                    issues.append(f"ax[{ai}] line[{li}] ('{line.get_label()}') vertex ({px:.1f},{py:.1f}) occluded by legend")
+
+        # 3. Legend vs x-tick labels & x-axis label
+        for tl in ax.get_xticklabels():
+            if tl.get_text().strip():
+                tb = tl.get_window_extent(renderer)
+                if _bbox_overlaps(lb, tb, pad=1.0):
+                    issues.append(f"ax[{ai}] legend overlaps xtick '{tl.get_text()}'")
+        xl = ax.xaxis.label
+        if xl.get_text().strip():
+            xb = xl.get_window_extent(renderer)
+            if _bbox_overlaps(lb, xb, pad=1.0):
+                issues.append(f"ax[{ai}] legend overlaps xlabel '{xl.get_text()}'")
+
+        # 4. Legend vs annotations / texts
+        for ti, txt in enumerate(ax.texts):
+            if txt.get_text().strip():
+                tb = txt.get_window_extent(renderer)
+                if _bbox_overlaps(lb, tb, pad=1.0):
+                    issues.append(f"ax[{ai}] legend overlaps text[{ti}] '{txt.get_text().splitlines()[0]}'")
+
+    assert not issues, f"Strict visual collision check FAILED for {stem}: {issues}"
+    return {"strict_collision_issues": 0}
+
+
 def _save_and_check(fig: plt.Figure, stem: str) -> None:
     occ = tier1_harness.check_matplotlib_legend_occlusion(fig)
     assert occ["g41_zero_occlusion_ok"], f"G41-2 legend occlusion failed for {stem}: {occ}"
+    sc = _strict_visual_collision_check(fig, stem)
     pdf_path = FIG_DIR / f"{stem}.pdf"
     png_path = FIG_DIR / f"{stem}.png"
     fig.savefig(pdf_path, bbox_inches="tight", pad_inches=0.04)
-    fig.savefig(png_path, dpi=220, bbox_inches="tight", pad_inches=0.04)
+    fig.savefig(png_path, dpi=300, bbox_inches="tight", pad_inches=0.04)
     plt.close(fig)
-    print(f"[OK] {stem}: pdf={pdf_path.stat().st_size/1024:.1f} KB, png={png_path.stat().st_size/1024:.1f} KB, occ={occ}")
+    print(f"[OK] {stem}: pdf={pdf_path.stat().st_size/1024:.1f} KB, png300={png_path.stat().st_size/1024:.1f} KB, occ={occ}, {sc}")
 
 
 def _fmt_m(val: float) -> str:
@@ -106,38 +173,38 @@ def make_fig1() -> None:
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.75, 2.28), gridspec_kw={"width_ratios": [1.10, 1.04]})
 
-    ax1.loglog(ns, csr64_gib, "o-", color=C_RED, lw=1.8, ms=4.0, label=r"Explicit CSR FP64 ($O(n^3)$)")
+    ax1.loglog(ns, csr64_gib, "o-", color=C_RED, lw=1.75, ms=3.8, label=r"Explicit CSR FP64 ($O(n^3)$)")
     ax1.loglog(ns, csr32_gib, "--", color=C_AMBER, lw=1.3, label=r"Explicit CSR FP32 ($O(n^3)$)")
-    ax1.loglog(trop_ns, trop_vram_gib, "s-", color=C_NAVY, lw=1.9, ms=4.5, label=r"TropMET Peak VRAM ($O(n^2)$)")
-    ax1.axhline(80.0, color="#333333", ls=":", lw=1.2)
-    ax1.axhspan(80.0, 3.5e5, color=C_RED, alpha=0.06, zorder=0)
-    ax1.text(58, 120.0, "A100 80 GiB ceiling", fontsize=6.4, color=C_RED, fontweight="bold")
+    ax1.loglog(trop_ns, trop_vram_gib, "s-", color=C_NAVY, lw=1.85, ms=4.4, label=r"TropMET VRAM ($O(n^2)$)")
+    ax1.axhline(80.0, color="#333333", ls=":", lw=1.15)
+    ax1.axhspan(80.0, 4.0e6, color=C_RED, alpha=0.06, zorder=0)
+    ax1.text(56, 125.0, "A100 80 GiB ceiling", fontsize=6.1, color=C_RED, fontweight="bold")
 
     v2k = csr64_gib[ns == 2000][0]
     ax1.annotate(
         f"n=2k: {v2k:.0f} GiB\n(OOM)",
-        xy=(2000, v2k), xytext=(155, 1600),
-        fontsize=6.3, color=C_RED,
-        arrowprops=dict(arrowstyle="->", color=C_RED, lw=0.8),
+        xy=(2000, v2k), xytext=(3900, 360.0),
+        ha="left", va="center", fontsize=6.0, color=C_RED,
+        arrowprops=dict(arrowstyle="->", color=C_RED, lw=0.75),
     )
     ax1.annotate(
         f"n=16,384:\n{csr64_gib[-1]/1024.0:.1f} TiB",
-        xy=(16384, csr64_gib[-1]), xytext=(1450, 3.2e4),
-        fontsize=6.3, color=C_RED, fontweight="bold",
-        arrowprops=dict(arrowstyle="->", color=C_RED, lw=0.8),
+        xy=(16384, csr64_gib[-1]), xytext=(25000, 2.2e5),
+        ha="right", va="bottom", fontsize=6.0, color=C_RED, fontweight="bold",
+        arrowprops=dict(arrowstyle="->", color=C_RED, lw=0.75),
     )
     ax1.annotate(
         f"n=16,384:\n{trop_vram_gib[-1]:.1f} GiB",
-        xy=(16384, trop_vram_gib[-1]), xytext=(1650, 38.0),
-        va="top", fontsize=6.2, color=C_NAVY, fontweight="bold",
-        arrowprops=dict(arrowstyle="->", color=C_NAVY, lw=0.8),
+        xy=(16384, trop_vram_gib[-1]), xytext=(3200, 0.09),
+        ha="left", va="top", fontsize=6.1, color=C_NAVY, fontweight="bold",
+        arrowprops=dict(arrowstyle="->", color=C_NAVY, lw=0.75),
     )
-    ax1.set_xlim(50, 26000)
-    ax1.set_ylim(1.2e-3, 3.0e5)
+    ax1.set_xlim(48, 28000)
+    ax1.set_ylim(1.5e-3, 4.0e6)
     ax1.set_xlabel("Number of Nodes $n$")
     ax1.set_ylabel("Memory Footprint (GiB)")
-    ax1.set_title(r"(a) Explicit $O(n^3)$ OOM Wall vs. TropMET $O(n^2)$")
-    ax1.legend(loc="lower right", frameon=True, framealpha=0.95, edgecolor="#CCCCCC", borderpad=0.35)
+    ax1.set_title(r"(a) Explicit $O(n^3)$ OOM Wall vs. TropMET $O(n^2)$", pad=6)
+    ax1.legend(loc="upper left", frameon=True, framealpha=0.96, edgecolor="#CCCCCC", borderpad=0.30, fontsize=6.0, handlelength=1.7)
 
     g2_16 = f1j["n16384_organic_vs_real_cupdlpx"]
     b1_16 = f1j["n16384_organic_vs_paf_unprecond"]
@@ -162,7 +229,7 @@ def make_fig1() -> None:
         ax2.text(
             rec["wall_time_s"] + 2.2, y_pos[idx],
             f"{rec['wall_time_s']:.1f}s ({status}, {gap_str})",
-            va="center", ha="left", fontsize=6.2,
+            va="center", ha="left", fontsize=6.1,
             fontweight="bold" if idx == 0 else "normal",
             color="#111111",
         )
@@ -171,7 +238,7 @@ def make_fig1() -> None:
     ax2.invert_yaxis()
     ax2.set_xlim(0, 178)
     ax2.set_xlabel(r"Wall-Clock Time (s)  [*hatched: NC at $10^{-4}$ gap]")
-    ax2.set_title(r"(b) $n{=}16{,}384$ Organic Repair ($2.20\times 10^{12}$ Tri.)")
+    ax2.set_title(r"(b) $n{=}16{,}384$ Organic Repair ($2.20\times 10^{12}$ Tri.)", pad=6)
 
     fig.tight_layout(w_pad=1.4)
     _save_and_check(fig, "fig1_oom_and_scale")
@@ -184,7 +251,8 @@ def make_fig2() -> None:
     summary = _load_json(RES_DIR / "tier2_gate2_summary.json")
     f2j = summary["fig2_organic_cclp_3seed"]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.75, 2.34), gridspec_kw={"width_ratios": [1.18, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.75, 2.50), gridspec_kw={"width_ratios": [1.18, 1.0]})
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.88, bottom=0.28, wspace=0.28)
 
     suites_a = [
         ("20NG\n4k", "20NG-CC 4k (3-seed)", "tropmet_pdhg_p1"),
@@ -217,9 +285,9 @@ def make_fig2() -> None:
     )
     ax1.set_xticks(x)
     ax1.set_xticklabels([s[0] for s in suites_a])
-    ax1.set_ylabel("Median Certified Relative Gap")
-    ax1.set_title("(a) Pure-Organic CC-LP Relative Gap (Lower Better)")
-    ax1.legend(loc="upper center", bbox_to_anchor=(0.5, -0.27), ncol=2, frameon=True, edgecolor="#CCCCCC", columnspacing=0.9)
+    ax1.set_ylabel("Median Gap (log)", fontsize=7.6)
+    ax1.set_title("(a) CC-LP Relative Gap (Lower Better)", pad=6)
+    ax1.legend(loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=2, frameon=True, edgecolor="#CCCCCC", columnspacing=0.9)
 
     suites_b = [
         ("BSDS500", "BSDS500 SLIC (3 images)"),
@@ -254,10 +322,9 @@ def make_fig2() -> None:
     ax2.invert_yaxis()
     ax2.set_xlim(0.95, 1.84)
     ax2.set_xlabel("Certified Ratio (Integer Cost / Dual LB)")
-    ax2.set_title("(b) Rounding Ratios (vs. Pivot+LS % Gain)")
-    ax2.legend(loc="upper center", bbox_to_anchor=(0.48, -0.32), ncol=2, frameon=True, edgecolor="#CCCCCC", columnspacing=0.8)
+    ax2.set_title("(b) Rounding Ratios (vs. Pivot+LS % Gain)", pad=6)
+    ax2.legend(loc="upper center", bbox_to_anchor=(0.48, -0.30), ncol=2, frameon=True, edgecolor="#CCCCCC", columnspacing=0.8)
 
-    fig.tight_layout(w_pad=1.4)
     _save_and_check(fig, "fig2_cclp_precond_and_rounding")
 
 
@@ -269,7 +336,8 @@ def make_fig3() -> None:
     f3j = summary["fig3_metric_repair_organic_vs_hub"]
     f1j = summary["fig1_scale_vram_oom"]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.75, 2.34), gridspec_kw={"width_ratios": [1.18, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.75, 2.48), gridspec_kw={"width_ratios": [1.18, 1.0]})
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.88, bottom=0.28, wspace=0.25)
 
     pbmc_arms = f3j["table_a_pure_organic"]["10x PBMC-5k JS-l2 4k (organic)"]["arms"]
     ng8_org = f3j["table_a_pure_organic"]["20NG-JS-l2 8k (organic)"]["arms"]
@@ -310,7 +378,6 @@ def make_fig3() -> None:
     sp_8h = ng8_hub["cupdlpx_ruiz_pc_p1"]["wall_time_s_median"] / ng8_hub["tropmet_pdhg"]["wall_time_s_median"]
     sp_16 = ng16_g2["cupdlpx_ruiz_pc_p1"]["wall_time_s"] / ng16_g2["tropmet_dual_fista"]["wall_time_s"]
 
-    # Place callouts cleanly above each cluster with subtle arrows so zero bars are overlapped
     ax1.annotate(
         f"{sp_pbmc:.1f}x vs PAF",
         xy=(0 - 1 * w, pbmc_arms["tropmet_pdhg"]["wall_time_s_median"]),
@@ -344,9 +411,9 @@ def make_fig3() -> None:
     ax1.set_ylim(1.5, 255)
     ax1.set_xticks(x)
     ax1.set_xticklabels([b[0] for b in benches])
-    ax1.set_ylabel("Median Wall-Clock Time (s)")
-    ax1.set_title(r"(a) $\ell_2$ Metric Repair Scaling (Organic & Hub)")
-    ax1.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=3, frameon=True, edgecolor="#CCCCCC", columnspacing=0.6, handlelength=1.1)
+    ax1.set_ylabel("Median Wall-Clock (s)", fontsize=7.6)
+    ax1.set_title(r"(a) $\ell_2$ Metric Repair Scaling (Organic & Hub)", pad=6)
+    ax1.legend(loc="upper center", bbox_to_anchor=(0.5, -0.25), ncol=3, frameon=True, edgecolor="#CCCCCC", columnspacing=0.6, handlelength=1.1)
 
     h2h = f3j["fair_cpu_paf_opt_head_to_head"]
     c1 = h2h["20ng_js_l2_4k_organic_32t"]
@@ -376,11 +443,10 @@ def make_fig3() -> None:
     ax2.set_ylim(0.06, 380)
     ax2.set_xticks(xc)
     ax2.set_xticklabels([c[0] for c in cpu_cases], fontsize=6.7)
-    ax2.set_ylabel("Wall-Clock Time (s)")
-    ax2.set_title("(b) TropMET vs. Fair Multi-Core CPU PAF")
-    ax2.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2, frameon=True, edgecolor="#CCCCCC", columnspacing=0.8)
+    ax2.set_ylabel("Wall-Clock Time (s)", fontsize=7.6)
+    ax2.set_title("(b) TropMET vs. Fair Multi-Core CPU PAF", pad=6)
+    ax2.legend(loc="upper center", bbox_to_anchor=(0.5, -0.25), ncol=2, frameon=True, edgecolor="#CCCCCC", columnspacing=0.8)
 
-    fig.tight_layout(w_pad=1.4)
     _save_and_check(fig, "fig3_metric_repair_and_cpu")
 
 
@@ -391,7 +457,8 @@ def make_fig4() -> None:
     rows4 = _load_csv(DATA_DIR / "fig4_atomic_vs_csr_crossover.csv")
     rows5 = _load_csv(DATA_DIR / "fig5_local_lift_and_boundaries.csv")
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.75, 2.26), gridspec_kw={"width_ratios": [1.18, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.75, 2.40), gridspec_kw={"width_ratios": [1.18, 1.0]})
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.88, bottom=0.26, wspace=0.27)
 
     by_name = {r["benchmark"]: r for r in rows4}
     n_map = {
@@ -429,7 +496,6 @@ def make_fig4() -> None:
     ax1.axhline(1.0, color=C_RED, ls="--", lw=1.1)
     for i, s in enumerate(sp4):
         if s < 1.0:
-            # Place crisp white label inside top of bar so it never collides with y=1.0 line
             ax1.text(x4[i], s - 0.025, f"{s:.2f}x", ha="center", va="top", fontsize=6.6,
                      fontweight="bold", color="white")
         else:
@@ -442,7 +508,7 @@ def make_fig4() -> None:
     ax1.set_xticklabels(x4_labels, fontsize=6.7)
     ax1.set_xlabel(r"Benchmark (Peak Active Set Size $|\mathcal{A}|$)")
     ax1.set_ylabel("Per-Iter Speedup (Atomic / CSR)")
-    ax1.set_title("(a) 3-Tier CSR vs. atomicAdd Crossover")
+    ax1.set_title("(a) 3-Tier CSR vs. atomicAdd Crossover", pad=7)
 
     labels5 = ["20NG-BC-l1\n(s=42)", "20NG-BC-l1\n(hub12, 3-sd)", "CIFAR-SqCos\n(org, 3-sd)"]
     loc_gaps = [float(r["local_lift_rel_gap"]) for r in rows5]
@@ -461,11 +527,10 @@ def make_fig4() -> None:
                  fontsize=6.3, fontweight="bold", color=C_NAVY)
     ax2.set_xticks(x5)
     ax2.set_xticklabels(labels5, fontsize=6.7)
-    ax2.set_ylabel(r"Certified Rel. Gap ($\delta_{\mathrm{lifted}}{=}0$)")
-    ax2.set_title("(b) Local Tropical-Closure vs. Uniform Lift")
-    ax2.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2, frameon=True, edgecolor="#CCCCCC", columnspacing=0.8)
+    ax2.set_ylabel(r"Certified Gap ($\delta_{\mathrm{lift}} \leq 2.2\times 10^{-16}$)", fontsize=7.2)
+    ax2.set_title("(b) Local Tropical-Closure vs. Uniform Lift", pad=6)
+    ax2.legend(loc="upper center", bbox_to_anchor=(0.5, -0.26), ncol=2, frameon=True, edgecolor="#CCCCCC", columnspacing=0.8)
 
-    fig.tight_layout(w_pad=1.4)
     _save_and_check(fig, "fig4_csr_and_local_lift")
 
 
@@ -474,4 +539,4 @@ if __name__ == "__main__":
     make_fig2()
     make_fig3()
     make_fig4()
-    print("All 4 figures built and verified cleanly.")
+    print("All 4 figures built and verified cleanly (300-DPI PNG + strict collision checks).")

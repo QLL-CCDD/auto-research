@@ -148,6 +148,8 @@ def main() -> int:
     unit = _load("unit_verify.json")
     b1 = _load("tier2_block1_scale_exact_cpu.json")
     b2 = _load("tier2_block2_organic_3seed.json")
+    b3 = _load("tier2_block3_crossdomain_hubs.json")
+    s0b = _load("stage0b_results.json")
     rw = _load("tier2_gate2_rework.json")
 
     tables: dict[str, list[list[str]]] = {}
@@ -390,7 +392,33 @@ def main() -> int:
         _assert_close_fmt(f"cpu:{ck}:cpu", row[3], rec["cpu_paf_opt_s"], "f2")
         checks += 2
 
-    # 10. Verify tab:app_csr (5 rows)
+    # 10. Verify tab:app_csr (5 rows) -- check wall-clock medians directly from raw leaf JSONs (single rounding!)
+    import statistics as _stats
+    def _find_csr_atomic_block(d: dict, tokens: tuple[str, ...]) -> tuple[float, float]:
+        for k, v in d.items():
+            kl = k.lower()
+            if all(t in kl for t in tokens) and isinstance(v, dict):
+                if "tropmet_pdhg" in v and "atomic_pdhg" in v:
+                    return float(v["tropmet_pdhg"]["wall_time_s"]), float(v["atomic_pdhg"]["wall_time_s"])
+                if all(sd in v for sd in ("101", "202", "303")):
+                    return (
+                        _stats.median(float(v[sd]["tropmet_pdhg"]["wall_time_s"]) for sd in ("101", "202", "303")),
+                        _stats.median(float(v[sd]["atomic_pdhg"]["wall_time_s"]) for sd in ("101", "202", "303")),
+                    )
+                if "42" in v and isinstance(v["42"], dict) and "tropmet_pdhg" in v["42"]:
+                    return float(v["42"]["tropmet_pdhg"]["wall_time_s"]), float(v["42"]["atomic_pdhg"]["wall_time_s"])
+        raise KeyError(f"Could not find leaf CSR/atomic block matching {tokens}")
+
+    leaf_csr_walls = {
+        "Cora-CC 2.7k (organic)": (
+            float(s0b["suite1_real_cclp"]["cora_cc_2708"]["tropmet_pdhg"]["wall_time_s"]),
+            float(s0b["suite1_real_cclp"]["cora_cc_2708"]["atomic_pdhg"]["wall_time_s"]),
+        ),
+        "20NG-JS-l2 4k (hubs=12, 3-seed)": _find_csr_atomic_block(b3, ("20ng", "js", "4096")),
+        "20NG-JS-l2 8k (hubs=12, 3-seed)": _find_csr_atomic_block(b3, ("20ng", "js", "8192")),
+        "20NG-CC 4k (organic, 3-seed)": _find_csr_atomic_block(b2, ("cclp", "20ng", "4096")),
+        "20NG-CC 8k (organic, 3-seed)": _find_csr_atomic_block(b2, ("cclp", "20ng", "8192")),
+    }
     rows = tables["tab:app_csr"]
     csr_keys = [
         "Cora-CC 2.7k (organic)",
@@ -402,10 +430,11 @@ def main() -> int:
     assert len(rows) == 5
     for row, ck in zip(rows, csr_keys):
         rec = f4[ck]
+        cw_raw, aw_raw = leaf_csr_walls[ck]
         _assert_close_fmt(f"csr:{ck}:ar", row[1], rec["csr_peak_active_ratio_mean"], "f4")
         _assert_close_fmt(f"csr:{ck}:dmax", row[2], rec["csr_peak_max_deg_mean"], "int")
-        _assert_close_fmt(f"csr:{ck}:cw", row[3], rec["csr_wall_s_median"], "f2")
-        _assert_close_fmt(f"csr:{ck}:aw", row[4], rec["atomic_wall_s_median"], "f2")
+        _assert_close_fmt(f"csr:{ck}:cw", row[3], cw_raw, "f2")
+        _assert_close_fmt(f"csr:{ck}:aw", row[4], aw_raw, "f2")
         _assert_close_fmt(f"csr:{ck}:cm", row[5], rec["csr_ms_per_iter_mean"], "f3")
         _assert_close_fmt(f"csr:{ck}:am", row[6], rec["atomic_ms_per_iter_mean"], "f3")
         _assert_close_fmt(f"csr:{ck}:sp", row[7], rec["csr_vs_atomic_per_iter_speedup"], "f2x")

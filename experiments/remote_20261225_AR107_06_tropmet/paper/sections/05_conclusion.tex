@@ -2,8 +2,8 @@
 \label{sec:conclusion}
 
 We introduced \textbf{TropMET}, a matrix-free GPU active-set solver for exact weighted metric nearness and dense weighted correlation clustering linear programs.
-By recasting complete triangle separation as a fused symmetric Min-Plus Tropical GEMM, replacing sorting-based sparse transposes with an $O(E)$-temporary three-tier Counting-Scatter CSR engine, proving closed-form zero-power-iteration preconditioners that defeat hub spectral collapse, and pairing damped FP64 Fenchel duality with Local Tropical-Closure lifting, TropMET resolves exact metric-constrained problems with trillions of implicit inequalities on a single GPU while delivering globally certified lower bounds.
+By recasting complete triangle separation as fused symmetric Min-Plus Tropical GEMM, replacing sorting-based sparse transposes with an $O(E)$-temporary three-tier Counting-Scatter CSR engine, proving closed-form zero-power-iteration preconditioners that defeat hub spectral collapse, and pairing damped FP64 Fenchel duality with Local Tropical-Closure lifting, TropMET resolves metric-constrained programs with trillions of implicit inequalities on a single GPU with global optimality certificates.
 
-Despite these advances, important limitations remain and motivate future work.
-TropMET's $O(n^2)$ dense distance representation currently bounds single-GPU capacity near twenty thousand nodes, and first-order splitting converges slowly on heavily incomplete multi-hop graphs or dense uniform-weight coarse transients; moreover, on unweighted correlation clustering linear programs, closed-form scaling offers stability and simplicity rather than large speedups over in-framework Pock--Chambolle preconditioning.
-Extending tropical separation to multi-GPU distributed sharding, integrating second-order active-set polishing for multi-hop missing graphs, and embedding certified metric-polytope layers inside differentiable representation learning pipelines are promising directions for future research.
+Important limitations remain.
+TropMET's $O(n^2)$ dense distance representation bounds single-GPU capacity near twenty thousand nodes, first-order splitting converges slowly on heavily incomplete multi-hop graphs or dense uniform-weight coarse transients, and on unweighted CC-LP closed-form scaling offers simplicity and stability rather than large speedups over in-framework Pock--Chambolle scaling.
+Multi-GPU sharded separation, second-order missing-graph polishing, and differentiable metric-polytope layers remain promising directions.

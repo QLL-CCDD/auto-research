@@ -6,7 +6,8 @@ pdflatex -interaction=nonstopmode -halt-on-error -no-shell-escape main.tex
 bibtex main
 pdflatex -interaction=nonstopmode -halt-on-error -no-shell-escape main.tex
 pdflatex -interaction=nonstopmode -halt-on-error -no-shell-escape main.tex
+pdflatex -interaction=nonstopmode -halt-on-error -no-shell-escape main.tex
 echo "=== Compilation complete ==="
 pdfinfo main.pdf | grep -E "Pages|File size" || true
-echo "=== Overfull hbox check ==="
-grep -E "Overfull \\\\hbox|Undefined control|Citation .* undefined|Reference .* undefined" main.log || echo "0 warnings/errors"
+echo "=== Overfull hbox & rerun check ==="
+grep -E "Overfull \\\\hbox|Undefined control|Citation .* undefined|Reference .* undefined|Label\\(s\\) may have changed" main.log || echo "0 warnings/errors"

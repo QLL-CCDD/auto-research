@@ -42,7 +42,7 @@ When $|\mathcal{A}|$ exceeds $1.2 E$, Project-and-Forget pruning \citep{sonthali
 \paragraph{Two-Pass Counting-Scatter Three-Tier CSR.}
 Computing $A_{\mathcal{A}}^\top \lambda$ via naive GPU \texttt{atomicAdd} suffers contention on high-degree hub edges and introduces non-deterministic floating-point summation drift during tight polishing.
 Conversely, building an explicit CSR transpose via general radix sorting (\texttt{torch.sort}) allocates $O(|\mathcal{A}|)$ key-value scratch buffers that exhaust $80$~GiB VRAM at $n = 16{,}384$ ($25\text{--}51$~GiB temporary overhead).
-TropMET instead constructs the transpose in two lightweight passes: (1) count edge degrees $\deg_{\mathcal{A}}[e]$ in an \texttt{int32} array and compute an exclusive prefix sum $\texttt{csr\_ptr}[E+1]$; (2) scatter packed triangle-sign entries $(t \ll 1) \mid s$ into $\texttt{csr\_val}[3|\mathcal{A}|]$ using a single $O(E)$ cursor buffer ($0.54$~GiB at $n = 16{,}384$).
+TropMET instead constructs the transpose in two lightweight passes: (1) count edge degrees $\deg_{\mathcal{A}}[e]$ in an \texttt{int32} array and compute an exclusive prefix sum $\texttt{csr\_ptr}[E+1]$; (2) scatter packed triangle-sign entries $(t \ll 1) \mid s$ into $\texttt{csr\_val}[3|\mathcal{A}|]$ using a single $O(E)$ cursor buffer ($0.50$~GiB at $n = 16{,}384$).
 Edges are bucketed into three degree tiers ($\deg \le 8$, $9 \le \deg \le 64$, and $\deg > 64$), assigning one thread per low/medium-degree edge and one dedicated thread block with parallel reduction per hub edge.
 The resulting SpMV is strictly bitwise deterministic and reaches $1.42 \times 10^{-14}$ FP64 accuracy.
 
@@ -59,8 +59,8 @@ Let $A_{\mathcal{A}} \in \{-1, 0, +1\}^{m \times E}$ be any non-empty active tri
   \item \textbf{Closed-form Primal-Dual step bounds (PDHG).} For any $\eta \in (0, 1)$, primal-dual weight $\omega > 0$, and positive edge scales $\tilde{w}_e > 0$ ($\tilde{w}_e = w_e$ for observed edges, $\operatorname{median}(w_{\mathrm{obs}})$ for missing edges), define diagonal step-size matrices $T = \mathrm{diag}(\tau)$ and $\Sigma = \mathrm{diag}(\sigma)$ under any of three closed-form rules:
   \begin{align}
     \text{(W)}\;\; & \tau_e = \frac{\eta\omega}{\tilde{w}_e \bar{d}_e},\;\; \sigma_t = \frac{\eta}{\omega \sum_{e \in t} \tilde{w}_e^{-1}}, \label{eq:thm2_w} \\
-    \text{(}p{=}1\text{)}\;\; & \tau_e = \frac{\eta\omega}{\bar{d}_e},\;\; \sigma_t = \frac{\eta}{3\omega}, \label{eq:thm2_p1} \\
-    \text{(}p{=}\tfrac{1}{2}\text{)}\;\; & \tau_e = \frac{\eta\omega}{\sqrt{\bar{d}_e}},\;\; \sigma_t = \frac{\eta}{\omega \sum_{e \in t} \sqrt{\bar{d}_e}}, \label{eq:thm2_p05}
+    \text{(a, }p{=}1\text{)}\;\; & \tau_e = \frac{\eta\omega}{\bar{d}_e},\;\; \sigma_t = \frac{\eta}{3\omega}, \label{eq:thm2_p1} \\
+    \text{(b, }p{=}\tfrac{1}{2}\text{)}\;\; & \tau_e = \frac{\eta\omega}{\sqrt{\bar{d}_e}},\;\; \sigma_t = \frac{\eta}{\omega \sum_{e \in t} \sqrt{\bar{d}_e}}, \label{eq:thm2_p05}
   \end{align}
   where $\bar{d}_e = \max(\deg_{\mathcal{A}}(e), 1)$.
   Then $\|\Sigma^{1/2} A_{\mathcal{A}} T^{1/2}\|_2 \le \eta < 1$ holds unconditionally with zero power iterations.
@@ -76,7 +76,7 @@ All proofs are given in \cref{app:proofs}.
 \cref{thm:precond} explains two critical empirical phenomena.
 First, unlike iterative $L_2$-Ruiz equilibration paired with finite power iterations (which can slightly underestimate $\|D_r A_{\mathcal{A}} D_c\|_2$ when $\eta = 0.99$, triggering PDHG instability on large dense CC-LP), \cref{eq:thm2_w,eq:thm2_p1,eq:thm2_p05,eq:thm2_fista} guarantee unconditional non-expansiveness analytically at $O(|\mathcal{A}|)$ cost.
 Second, on observed weighted $\ell_2$ problems, \cref{eq:thm2_fista} enables zero-host-sync GPU Dual-FISTA \citep{beck2009fast} with Nesterov acceleration and $M$-weighted O'Donoghue--Cand\`es adaptive gradient restarts \citep{odonoghue2015adaptive}; dropping momentum recovers degree-weighted GPU Pierra--Dykstra (GPU-PAF) \citep{pierra1984decomposition}.
-For $\ell_1$, incomplete $\ell_2$, and CC-LP, TropMET runs reflected Halpern PDHG ($\gamma = 1.6$, $\eta = 0.99$) \citep{lu2025cupdlpx} with primal-dual weight $\omega$ updates on adaptive restarts and mandatory anchor resets whenever $\mathcal{A}$ changes.
+For $\ell_1$, incomplete $\ell_2$, and CC-LP, TropMET runs reflected Halpern PDHG ($\tilde{z} = \gamma \hat{z} + (1-\gamma)z$ with $\gamma = 1.6$, equivalent to $\gamma_{\mathrm{cuPDLPx}} = 0.6$, and $\eta = 0.99$) \citep{lu2025cupdlpx} with primal-dual weight $\omega$ updates on adaptive restarts and mandatory anchor resets whenever $\mathcal{A}$ changes.
 
 \subsection{FP64 Fenchel Certificates and Local Tropical Lifting}
 \label{sec:cert}
@@ -88,8 +88,8 @@ To certify global optimality over the \emph{full} $3\binom{n}{3}$-constraint pol
 \label{thm:cert}
 Let $\lambda_{\mathcal{A}} \in \mathbb{R}_{\ge 0}^{|\mathcal{A}|}$ be extended by zero to all $M_{\mathrm{all}}$ triangles and set $z = -A_{\mathcal{A}}^\top \lambda_{\mathcal{A}}$.
 \begin{enumerate}[leftmargin=1.3em,itemsep=1pt,topsep=2pt]
-  \item \textbf{Global dual lower bound and zero-big-$U$ cleanup.} $g(\lambda_{\mathcal{A}}) = -\sum_{e \in E} f_e^*(z_e) \le p^*$ holds globally over all $3\binom{n}{3}$ constraints. On $\ell_1$ or incomplete $\ell_2$ problems, any edge violating $z_e \le b_e$ ($b_e = 0$ for missing edges, $b_e = w_e$ for $\ell_1$) incurs a $-U(z_e - b_e)$ penalty in $g$. Multiplicatively damping $\lambda_t \leftarrow \lambda_t \min(\gamma_{e_1}, \gamma_{e_2})$ with $\gamma_e = \min(1, (N_e + b_e)/P_e)$ preserves $\lambda \ge 0$, enforces $z_e \le b_e$ in $O(|\mathcal{A}|)$ time, and eliminates big-$U$ dual collapse.
-  \item \textbf{Strict feasibility lifting.} Both the uniform lift ($d^{\mathrm{unif}} = \min(U, d + \delta_{\mathrm{raw}})$ on $\Mcone$, or $(d+\delta_{\mathrm{raw}})/(1+\delta_{\mathrm{raw}})$ on $\MET$) and the Local Tropical-Closure lift---iteratively applying $d_{ij} \leftarrow \min(d_{ij}, (D \odot_{\min,+} D)_{ij})$ for up to $8$ FP64 passes followed by uniform lifting of any remaining residual---produce a strictly feasible metric ($\delta_{\mathrm{lifted}} = 0$) whose certified relative gap $(f(d^{\mathrm{lift}}) - g(\lambda_{\mathcal{A}}))/\max(1, |g|, |f|)$ rigorously upper-bounds global suboptimality.
+  \item \textbf{Global dual lower bound and multiplicative damping.} $g(\lambda_{\mathcal{A}}) = -\sum_{e \in E} f_e^*(z_e) \le p^*$ holds globally over all $3\binom{n}{3}$ constraints. On $\ell_1$ or incomplete $\ell_2$, edges with $z_e > b_e$ ($b_e = 0$ if missing, $w_e$ for $\ell_1$) incur a $-U(z_e - b_e)$ penalty. Up to $K=10$ sweeps of $O(|\mathcal{A}|)$ multiplicative damping $\lambda_t \leftarrow \lambda_t \min(\gamma_{e_1}, \gamma_{e_2})$ ($\gamma_e = \min(1, (N_e + b_e)/P_e)$) strictly preserve $\lambda \ge 0$ (unconditional $g(\lambda_{\mathrm{clean}}) \le p^*$) while heuristically attenuating excess $P_e - (N_e + b_e)$; TropMET certifies with $g_{\mathrm{best}} = \max(g(\lambda_{\mathcal{A}}), g(\lambda_{\mathrm{clean}}))$.
+  \item \textbf{Strict feasibility lifting.} Both piecewise uniform lifting ($d + \delta_{\mathrm{raw}}$ if $\max_e d_e + \delta_{\mathrm{raw}} \le U$ else $U(d+\delta_{\mathrm{raw}})/(U+\delta_{\mathrm{raw}})$ on $\Mcone$; $(d+\delta_{\mathrm{raw}})/(1+\delta_{\mathrm{raw}})$ on $\MET$) and Local Tropical-Closure lifting (on $\Mcone$, $n \le 8{,}192$, uniform fallback above $8{,}192$; up to $8$ FP64 passes $d_{ij} \leftarrow \min(d_{ij}, (D \odot_{\min,+} D)_{ij})$ plus residual uniform lift, keeping the lower-cost iterate) yield exact-arithmetic feasibility ($\delta_{\mathrm{lifted}} = 0$; FP64 $\le 2.22{\times}10^{-16}$), upper-bounding global suboptimality via $(f(d^{\mathrm{lift}}) - g_{\mathrm{best}})/\max(1, |g_{\mathrm{best}}|, |f|)$.
 \end{enumerate}
 \end{theorem}
 
@@ -109,7 +109,7 @@ When $d_0$ on an observed metric-repair problem already satisfies $\delta_{\math
       \STATE \quad Forget $\lambda_t=0$ if $|\mathcal{A}|>1.2E$; admit $\le 0.15E$; build 3-tier CSR.
       \STATE \quad Inner \cref{thm:precond} Dual-FISTA (obs.\ $\ell_2$) or Halpern PDHG ($\gamma=1.6$).
     \STATE \textbf{Phase 2 (FP64 Polish):} Promote $(d,\lambda)$ to FP64; run $R_{\mathrm{pol}}$ no-forget rounds.
-    \STATE \textbf{Phase 3 (FP64 Cert):} Compute $\delta_{\mathrm{raw}}$, Local Tropical / uniform lift ($\delta_{\mathrm{lifted}}=0$), and damped Fenchel dual LB $g(\lambda)$ (\cref{thm:cert}).
-    \STATE \textbf{Return:} Strictly feasible $d^{\mathrm{lift}}$, dual LB $g(\lambda)$, certified relative gap.
+    \STATE \textbf{Phase 3 (FP64 Cert):} Compute $\delta_{\mathrm{raw}}$, Local Tropical / uniform lift ($\delta_{\mathrm{lifted}}\!\le\!2.22{\times}10^{-16}$), and $\max(g(\lambda), g(\lambda_{\mathrm{clean}}))$ (\cref{thm:cert}).
+    \STATE \textbf{Return:} Feasible $d^{\mathrm{lift}}$, dual LB $g_{\mathrm{best}}$, certified relative gap.
   \end{algorithmic}
 \end{algorithm}
