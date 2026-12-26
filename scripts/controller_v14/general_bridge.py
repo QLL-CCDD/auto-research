@@ -210,8 +210,16 @@ class Bridge:
                 cg_att = str(cg.get("attempt") or "").strip()
                 if cg_att:
                     bstate_c = self.state()
-                    rk_c = (bstate_c.get("by_request_key") or {}).get(request_id)
-                    if isinstance(rk_c, dict) and rk_c.get("attempt_id") and cg_att != rk_c.get("attempt_id"):
+                    by_rk_c = bstate_c.get("by_request_key")
+                    jobs_c = bstate_c.get("jobs")
+                    if not isinstance(by_rk_c, dict) or not isinstance(jobs_c, dict):
+                        return False
+                    rk_c = by_rk_c.get(request_id)
+                    if not isinstance(rk_c, dict) or rk_c.get("attempt_id") != cg_att:
+                        return False
+                    mid_c = rk_c.get("primary_mail")
+                    job_c = jobs_c.get(mid_c) if isinstance(mid_c, str) else None
+                    if not isinstance(job_c, dict) or job_c.get("attempt_id") != cg_att:
                         return False
             for idx_a, tok_a in enumerate(argv):
                 if tok_a == "--task":
@@ -306,17 +314,19 @@ class Bridge:
             return False
         bstate = self.state()
         by_rk = bstate.get("by_request_key")
-        if isinstance(by_rk, dict):
-            rk_row = by_rk.get(request_id)
-            if not isinstance(rk_row, dict):
-                return False
-            br_att = str(rk_row.get("attempt_id") or "").strip()
-            if not br_att or br_att != cg_att:
-                return False
-            mid = rk_row.get("primary_mail")
-            job_row = (bstate.get("jobs") or {}).get(mid) if isinstance(mid, str) else None
-            if isinstance(job_row, dict) and job_row.get("attempt_id") and job_row.get("attempt_id") != br_att:
-                return False
+        jobs_map = bstate.get("jobs")
+        if not isinstance(by_rk, dict) or not isinstance(jobs_map, dict):
+            return False
+        rk_row = by_rk.get(request_id)
+        if not isinstance(rk_row, dict):
+            return False
+        br_att = str(rk_row.get("attempt_id") or "").strip()
+        if not br_att or br_att != cg_att:
+            return False
+        mid = rk_row.get("primary_mail")
+        job_row = jobs_map.get(mid) if isinstance(mid, str) else None
+        if not isinstance(job_row, dict) or job_row.get("attempt_id") != br_att:
+            return False
         argv = row.get("argv")
         if not isinstance(argv, list) or not argv or not all(isinstance(token, str) for token in argv):
             return False
@@ -404,7 +414,7 @@ class Bridge:
                 if (ev.get("by") != "monitor"
                         or bf_f is None or bf_f != 0.0
                         or not src_low
-                        or any(bad_tok in src_low for bad_tok in ("not_", "no_", "non_", "remote_executed"))
+                        or "remote_executed" in src_low
                         or not pre_staging_source_re.fullmatch(src_low)):
                     return False
                 has_monitor_zero_backfill = True

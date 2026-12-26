@@ -1319,33 +1319,17 @@ class Controller:
                 cpu_f = self._safe_finite_float(rh["cpu_seconds"])
                 if cpu_f is None or cpu_f < 0:
                     raise ValueError("reconciled_harvest requires non-negative finite cpu_seconds")
-                attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot_attempt
-                parent_reply_h = (self.repository / rec["request"]).with_name("reply.json")
-                existing_replies_h = [
-                    p for p in (attempt_dir / "reply.json", parent_reply_h)
-                    if p.is_file()
-                ]
-                if existing_replies_h:
-                    if rh.get("null_cost_reply_override") is not True:
-                        raise ValueError("attempt already produced a reply.json; collect or audit its original result")
-                    for rp in existing_replies_h:
-                        if rp.resolve() != rp:
-                            raise ValueError("redirected original reply.json during harvest reconcile")
-                        robj = read_object(rp.read_bytes())
-                        rgen = robj.get("general") if isinstance(robj, dict) else None
-                        ev_dig_h = rec.get("evidence_digest")
-                        id_ok = (
-                            isinstance(robj, dict)
-                            and isinstance(ev_dig_h, str) and bool(ev_dig_h.strip())
-                            and robj.get("id") == request_id
-                            and robj.get("attempt_id") == slot_attempt
-                            and robj.get("evidence_digest") == ev_dig_h
-                            and isinstance(rgen, dict)
-                            and rgen.get("role") == "execution"
-                            and rgen.get("outcome") in {"infrastructure", "not_run"}
-                        )
-                        if not (id_ok and (robj.get("gpuh") is None or rgen.get("cpu_seconds") is None)):
-                            raise ValueError("attempt already produced an unverified or complete-cost reply.json; collect or audit its original result")
+                self._verify_null_cost_replies(
+                    rec,
+                    request_id,
+                    slot_attempt,
+                    allowed_outcomes={"infrastructure", "not_run"},
+                    override_allowed=(rh.get("null_cost_reply_override") is True),
+                    err_no_override="attempt already produced a reply.json; collect or audit its original result",
+                    err_invalid="attempt already produced an unverified or complete-cost reply.json; collect or audit its original result",
+                    redirect_label="during harvest reconcile",
+                    expected_parent_sha=job.get("reply_sha256"),
+                )
                 self.bridge.ensure_gpu_available(
                     topic,
                     request_id,
@@ -1479,6 +1463,80 @@ class Controller:
             rec["rejection"] = pointer(self.repository, reply)
             return {"topic": topic, "request": request_id, "rejection": rec["rejection"]}
 
+    def _verify_null_cost_replies(
+        self,
+        rec,
+        request_id,
+        slot_attempt,
+        *,
+        allowed_outcomes,
+        override_allowed,
+        err_no_override,
+        err_invalid,
+        redirect_label,
+        expected_parent_sha=None,
+    ):
+        """Validate parent + isolated attempt reply.json files consistently with host promotion semantics."""
+        req_p = self.repository / rec["request"]
+        parent_reply_p = req_p.with_name("reply.json")
+        att_root = req_p.parent / "attempts"
+        att_replies = sorted(att_root.glob("*/reply.json")) if att_root.is_dir() else []
+        parent_raw = None
+        if isinstance(expected_parent_sha, str) and expected_parent_sha.strip():
+            if not override_allowed:
+                raise ValueError(err_no_override)
+            if not parent_reply_p.is_file() or parent_reply_p.resolve() != parent_reply_p:
+                raise ValueError(err_invalid)
+            parent_raw = parent_reply_p.read_bytes()
+            if digest(parent_raw) != expected_parent_sha.strip().lower():
+                raise ValueError(err_invalid)
+        existing_replies = [
+            p for p in (parent_reply_p, *att_replies)
+            if p.is_file() or (p == parent_reply_p and parent_raw is not None)
+        ]
+        if not existing_replies:
+            return
+        if not override_allowed:
+            raise ValueError(err_no_override)
+        expected_fields = {
+            "attempt_id": slot_attempt,
+            "evidence_digest": rec.get("evidence_digest"),
+            "kind": rec.get("kind"),
+        }
+        if not all(isinstance(v, str) and bool(v.strip()) for v in expected_fields.values()):
+            raise ValueError(err_invalid)
+        first_norm = None
+        for rp in existing_replies:
+            is_parent = rp == parent_reply_p
+            if not is_parent and rp.parent.name != slot_attempt:
+                raise ValueError(err_invalid)
+            if is_parent and parent_raw is not None:
+                rp_raw = parent_raw
+            else:
+                if rp.resolve() != rp:
+                    raise ValueError(f"redirected original reply.json {redirect_label}")
+                rp_raw = rp.read_bytes()
+            robj = read_object(rp_raw)
+            rgen = robj.get("general") if isinstance(robj, dict) else None
+            fields_ok = isinstance(robj, dict) and all(
+                (robj.get(fk) == fexp) if is_parent else (robj.get(fk) in (None, "", fexp))
+                for fk, fexp in expected_fields.items()
+            )
+            id_ok = (
+                fields_ok
+                and robj.get("id") == request_id
+                and isinstance(rgen, dict)
+                and rgen.get("role") == "execution"
+                and rgen.get("outcome") in allowed_outcomes
+            )
+            if not (id_ok and (robj.get("gpuh") is None or rgen.get("cpu_seconds") is None)):
+                raise ValueError(err_invalid)
+            norm = {**robj, **expected_fields, **({"gpuh": None} if "gpuh" not in robj else {})}
+            if first_norm is None:
+                first_norm = norm
+            elif norm != first_norm:
+                raise ValueError(err_invalid)
+
     def collect_harvest(self, topic, request_id):
         """Collect a host-verified completed done/rc=0 scientific harvest in-place so the batch can enter read-only accept."""
         with self.transaction(topic, shared=True) as (area, state):
@@ -1546,33 +1604,17 @@ class Controller:
             if cpu_f is None or cpu_f < 0:
                 raise ValueError("reconciled_science_harvest requires non-negative finite cpu_seconds")
             attempt_dir = (self.repository / rec["request"]).parent / "attempts" / slot_attempt
-            parent_reply_p = (self.repository / rec["request"]).with_name("reply.json")
-            existing_replies = [
-                p for p in (attempt_dir / "reply.json", parent_reply_p)
-                if p.is_file()
-            ]
-            if existing_replies:
-                allow_null_override = rsh.get("null_cost_reply_override") is True
-                if not allow_null_override:
-                    raise ValueError("attempt already produced a reply.json; use normal collect instead of collect-harvest")
-                for rp in existing_replies:
-                    if rp.resolve() != rp:
-                        raise ValueError("redirected original reply.json during collect-harvest")
-                    robj = read_object(rp.read_bytes())
-                    rgen = robj.get("general") if isinstance(robj, dict) else None
-                    ev_dig_s = rec.get("evidence_digest")
-                    id_ok = (
-                        isinstance(robj, dict)
-                        and isinstance(ev_dig_s, str) and bool(ev_dig_s.strip())
-                        and robj.get("id") == request_id
-                        and robj.get("attempt_id") == slot_attempt
-                        and robj.get("evidence_digest") == ev_dig_s
-                        and isinstance(rgen, dict)
-                        and rgen.get("role") == "execution"
-                        and rgen.get("outcome") == "completed"
-                    )
-                    if not (id_ok and (robj.get("gpuh") is None or rgen.get("cpu_seconds") is None)):
-                        raise ValueError("attempt already produced an unverified or complete-cost reply.json; use normal collect instead of collect-harvest")
+            self._verify_null_cost_replies(
+                rec,
+                request_id,
+                slot_attempt,
+                allowed_outcomes={"completed"},
+                override_allowed=(rsh.get("null_cost_reply_override") is True),
+                err_no_override="attempt already produced a reply.json; use normal collect instead of collect-harvest",
+                err_invalid="attempt already produced an unverified or complete-cost reply.json; use normal collect instead of collect-harvest",
+                redirect_label="during collect-harvest",
+                expected_parent_sha=job.get("reply_sha256"),
+            )
             self.bridge.ensure_gpu_available(
                 topic,
                 request_id,

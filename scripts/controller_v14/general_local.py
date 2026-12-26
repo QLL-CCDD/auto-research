@@ -34,12 +34,15 @@ _WORK_SEG_RE = re.compile(r"gpt-work/[A-Za-z0-9._-]+/")
 
 
 _DISPUTED_QUEUE_RE = re.compile(
-    r"^([A-Za-z0-9._-]+): queue_reconcile_required disputed_tasks=([A-Za-z0-9_,.-]+) \|"
+    r"^([A-Za-z0-9._-]+): queue_reconcile_required disputed_tasks=([A-Za-z0-9_,@.-]+) \|"
 )
 
 
+_DISPUTED_TOKEN_PART_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
 def _disputed_queue_task_ids(controller, topic, request_id):
-    """Collect task IDs in gpu_tasks.json that belong to request_id or active/reconcile_needed topic work."""
+    """Collect task IDs + original binding snapshots (tid@orig_rk or tid@TOPIC) from gpu_tasks.json."""
     from general_bridge import queue_row_belongs_to
     path = controller.bridge.state_path.parent / "gpu_tasks.json"
     if not path.is_file():
@@ -50,7 +53,8 @@ def _disputed_queue_task_ids(controller, topic, request_id):
         return None
     if not isinstance(tasks, list):
         return None
-    ids: list[str] = []
+    by_tid: dict[str, str] = {}
+    has_unparseable = False
     for row in tasks:
         if not isinstance(row, dict):
             continue
@@ -60,10 +64,38 @@ def _disputed_queue_task_ids(controller, topic, request_id):
             or row.get("reconcile_needed") is True
         )
         if same_req or same_active:
-            tid = str(row.get("id") or "").strip()
-            if tid and tid not in ids:
-                ids.append(tid)
-    return sorted(ids) if ids else None
+            raw_tid = row.get("id")
+            if not isinstance(raw_tid, str) or not raw_tid or raw_tid != raw_tid.strip() or not _DISPUTED_TOKEN_PART_RE.fullmatch(raw_tid):
+                has_unparseable = True
+                continue
+            tid = raw_tid
+            raw_av = row.get("argv_task")
+            cg = row.get("codex_general")
+            if raw_av is not None and (not isinstance(raw_av, str) or raw_av != raw_av.strip()):
+                bind = "CONFLICT"
+            elif cg is not None and not isinstance(cg, dict):
+                bind = "CONFLICT"
+            else:
+                av = raw_av or ""
+                raw_cgr = cg.get("request") if isinstance(cg, dict) else None
+                if raw_cgr is not None and (not isinstance(raw_cgr, str) or raw_cgr != raw_cgr.strip()):
+                    bind = "CONFLICT"
+                else:
+                    cgr = raw_cgr or ""
+                    if av and cgr and av != cgr:
+                        bind = "CONFLICT"
+                    elif av or cgr:
+                        cand_b = av or cgr
+                        bind = cand_b if _DISPUTED_TOKEN_PART_RE.fullmatch(cand_b) else "CONFLICT"
+                    else:
+                        bind = "TOPIC"
+            if tid in by_tid and by_tid[tid] != bind:
+                by_tid[tid] = "CONFLICT"
+            else:
+                by_tid[tid] = bind
+    if has_unparseable:
+        by_tid["UNPARSEABLE"] = "CONFLICT"
+    return [f"{tid}@{by_tid[tid]}" for tid in sorted(by_tid)] if by_tid else None
 
 
 def _book_archived_zero_gpu_cpu_seconds(controller, next_state, batch_rec, archived_zero_rks, batch):
@@ -98,7 +130,8 @@ def _book_archived_zero_gpu_cpu_seconds(controller, next_state, batch_rec, archi
             except (OSError, ValueError):
                 continue
             gen = robj.get("general") if isinstance(robj, dict) else None
-            if isinstance(gen, dict):
+            if (isinstance(robj, dict) and robj.get("id") == rid
+                    and isinstance(gen, dict) and gen.get("role") == "execution"):
                 cv = _safe_nonneg_float(gen.get("cpu_seconds"))
                 if cv is not None and cv > 0.0:
                     cpu_vals.append(cv)
@@ -1052,7 +1085,27 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                 raw_tids = m_disp.group(2)
                 reason_rk = m_disp.group(1)
                 if raw_tids != "NONE":
-                    expected_tids = [t for t in raw_tids.split(",") if t]
+                    expected_entries: list[tuple[str, str]] = []
+                    for tok in (t for t in raw_tids.split(",") if t):
+                        if tok.count("@") > 1:
+                            raise ValueError(
+                                f"ops-recover history queue reconciliation refused: ambiguous disputed token {tok!r}"
+                            )
+                        if "@" in tok:
+                            tid_p, orig_bind = tok.split("@", 1)
+                        else:
+                            tid_p, orig_bind = tok, reason_rk
+                        if (not _DISPUTED_TOKEN_PART_RE.fullmatch(tid_p)
+                                or not _DISPUTED_TOKEN_PART_RE.fullmatch(orig_bind)
+                                or orig_bind == "CONFLICT"):
+                            raise ValueError(
+                                f"ops-recover history queue reconciliation refused: malformed or conflicting disputed token {tok!r}"
+                            )
+                        expected_entries.append((tid_p, orig_bind))
+                    if not expected_entries:
+                        raise ValueError(
+                            f"ops-recover history queue reconciliation refused: empty disputed task list {raw_tids!r}"
+                        )
                     qpath = controller.bridge.state_path.parent / "gpu_tasks.json"
                     if not qpath.is_file():
                         raise ValueError("ops-recover history queue reconciliation failed: gpu_tasks.json is missing")
@@ -1062,17 +1115,18 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                         raise ValueError("ops-recover history queue reconciliation failed: gpu_tasks.json is malformed")
                     rows_by_tid: dict[str, list[dict]] = {}
                     for r in qtasks:
-                        rtid = str(r.get("id") or "").strip()
-                        if rtid:
-                            rows_by_tid.setdefault(rtid, []).append(r)
-                    missing_tids = sorted(set(expected_tids) - set(rows_by_tid))
+                        raw_rtid = r.get("id")
+                        if isinstance(raw_rtid, str) and raw_rtid and raw_rtid == raw_rtid.strip():
+                            rows_by_tid.setdefault(raw_rtid, []).append(r)
+                    missing_tids = sorted({tid_p for tid_p, _ in expected_entries} - set(rows_by_tid))
                     if missing_tids:
                         raise ValueError(
                             f"ops-recover history queue reconciliation refused: disputed GPU task(s) "
                             f"{missing_tids} vanished from gpu_tasks.json without affirmative settlement"
                         )
-                    # Prevent disputed-task laundering (e.g. hollow {"id":"T1"} or rebinding T1 to a foreign request).
-                    for tid in expected_tids:
+                    # Prevent disputed-task laundering (e.g. hollow {"id":"T1"} or rebinding T1@rk_1 to a foreign/prior request)
+                    # while supporting legitimate multi-slot (T2@rk_2) and topic-wide (T3@rk_0 or T3@TOPIC) settlement.
+                    for tid, orig_bind in expected_entries:
                         trows = rows_by_tid[tid]
                         if len(trows) != 1:
                             raise ValueError(
@@ -1080,24 +1134,31 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                             )
                         trow = trows[0]
                         raw_av = trow.get("argv_task")
-                        if raw_av is not None and raw_av != "" and raw_av != reason_rk:
+                        cg_t = trow.get("codex_general")
+                        if orig_bind == "CONFLICT" or (cg_t is not None and not isinstance(cg_t, dict)):
                             bound_ok = False
+                        elif orig_bind == "TOPIC":
+                            raw_cgr = cg_t.get("request") if isinstance(cg_t, dict) else None
+                            bound_ok = (
+                                trow.get("topic") == topic
+                                and raw_av in (None, "")
+                                and raw_cgr in (None, "")
+                            )
                         else:
-                            cg_t = trow.get("codex_general")
-                            if cg_t is not None and not isinstance(cg_t, dict):
+                            if raw_av is not None and raw_av != "" and raw_av != orig_bind:
                                 bound_ok = False
                             else:
                                 raw_cgr = cg_t.get("request") if isinstance(cg_t, dict) else None
-                                if raw_cgr is not None and raw_cgr != "" and raw_cgr != reason_rk:
+                                if raw_cgr is not None and raw_cgr != "" and raw_cgr != orig_bind:
                                     bound_ok = False
                                 else:
-                                    bound_ok = (raw_av == reason_rk) or (raw_cgr == reason_rk)
+                                    bound_ok = (raw_av == orig_bind) or (raw_cgr == orig_bind)
                         if (not bound_ok
                                 or trow.get("status") not in {"done", "failed", "cancelled"}
                                 or trow.get("reconcile_needed") is True):
                             raise ValueError(
                                 f"ops-recover history queue reconciliation refused: disputed GPU task {tid} "
-                                f"is unbound or not affirmatively settled for {reason_rk}"
+                                f"is unbound, rebound, or not affirmatively settled for {orig_bind}"
                             )
                 try:
                     has_history_queue_reconcile = bool(can_retry_engineering(controller, state))
@@ -1993,12 +2054,23 @@ def _engineering_sign_streak(state, *, controller=None, area=None):
             # pre-GPU-submission ops recoveries (zero trailing infra history & zero trailing GPU spend)
             # can re-run the original authorized scientific plan without tripping the 0.15 GPUh cap.
             streak_batches, streak_gpuh = _trailing_engineering_streak(state, controller=controller, area=area)
-            trailing_ops_all_zse = bool(trailing_reopens) and all(
-                isinstance(rb.get("ops_recovery"), dict)
-                and rb["ops_recovery"].get("ops_recovery") is True
-                and rb["ops_recovery"].get("zero_side_effect_verified") is True
-                and not rb.get("reconciled_actual_costs")
-                for rb in trailing_reopens
+            trailing_ops_all_zse = (
+                bool(trailing_reopens)
+                and any(
+                    isinstance(rb.get("ops_recovery"), dict) and rb["ops_recovery"].get("ops_recovery") is True
+                    for rb in trailing_reopens
+                )
+                and all(
+                    not rb.get("reconciled_actual_costs")
+                    and (
+                        not isinstance(rb.get("ops_recovery"), dict)
+                        or (
+                            rb["ops_recovery"].get("ops_recovery") is True
+                            and rb["ops_recovery"].get("zero_side_effect_verified") is True
+                        )
+                    )
+                    for rb in trailing_reopens
+                )
             )
             if streak_batches == 0 or (not hist_tail_is_eng and streak_gpuh == 0.0 and trailing_ops_all_zse):
                 return False, 0.0

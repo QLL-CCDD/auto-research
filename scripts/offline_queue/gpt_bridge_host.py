@@ -1141,6 +1141,10 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
         if actual is not None and (type(actual) not in (int, float) or actual != 0):
             raise ValueError(f"refusing to zero-reconcile request {rk} with non-zero or invalid actual_gpuh={actual!r}")
     req_raw = (job or {}).get("request") if isinstance(job, dict) else None
+    stored_reply_sha = (job or {}).get("reply_sha256") if isinstance(job, dict) else None
+    has_stored_sha = isinstance(stored_reply_sha, str) and bool(stored_reply_sha.strip())
+    if has_stored_sha and not req_raw:
+        raise ValueError(f"refusing to zero-reconcile request {rk}: reply_sha256 recorded but request path missing")
     verified_receipt = None
     blocked_null_gpuh_receipt = None
     contract = (job or {}).get("contract", {})
@@ -1149,12 +1153,36 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
         req_p = Path(req_raw)
         candidates = [req_p.with_name("reply.json")]
         candidates.extend(sorted((req_p.parent / "attempts").glob("*/reply.json")))
+        parent_raw_cache: bytes | None = None
+        if has_stored_sha:
+            parent_p_chk = candidates[0]
+            if not parent_p_chk.is_file() or parent_p_chk.resolve() != parent_p_chk:
+                raise ValueError(f"refusing to zero-reconcile request {rk}: promoted reply.json missing or redirected")
+            try:
+                parent_raw_cache = parent_p_chk.read_bytes()
+            except OSError as exc:
+                raise ValueError(f"refusing to zero-reconcile request {rk}: unreadable promoted reply ({exc})") from None
+            if hashlib.sha256(parent_raw_cache).hexdigest() != stored_reply_sha.strip().lower():
+                raise ValueError(f"refusing to zero-reconcile request {rk}: promoted reply.json missing or sha256 tampered")
+
+        def _no_dup_pairs_z(pairs):
+            out = {}
+            for k, v in pairs:
+                if k in out:
+                    raise ValueError(f"duplicate JSON key {k!r}")
+                out[k] = v
+            return out
+
         for rep_p in candidates:
-            if rep_p.is_file():
+            if rep_p.is_file() or (rep_p == candidates[0] and parent_raw_cache is not None):
                 try:
-                    if rep_p.resolve() != rep_p:
-                        raise ValueError("redirected original reply")
-                    rep = json.loads(rep_p.read_text(encoding="utf-8-sig"))
+                    if rep_p == candidates[0] and parent_raw_cache is not None:
+                        raw_rep_bytes = parent_raw_cache
+                    else:
+                        if rep_p.resolve() != rep_p:
+                            raise ValueError("redirected original reply")
+                        raw_rep_bytes = rep_p.read_bytes()
+                    rep = json.loads(raw_rep_bytes.decode("utf-8-sig"), object_pairs_hook=_no_dup_pairs_z)
                     if not isinstance(rep, dict):
                         raise ValueError("original reply is not an object")
                 except (OSError, ValueError) as exc:
@@ -1164,9 +1192,9 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                 is_blocked_null_gpuh = (
                     gpuh is None
                     and allow_unknown_without_reply
-                    and rep.get("verdict") == "BLOCKED"
-                    and row.get("verdict") == "BLOCKED"
-                    and isinstance(job, dict) and job.get("verdict") == "BLOCKED"
+                    and rep.get("verdict") in {"OK", "DONE", "BLOCKED"}
+                    and row.get("verdict") == rep.get("verdict")
+                    and isinstance(job, dict) and job.get("verdict") == rep.get("verdict")
                 )
                 if not is_zero_gpuh and not is_blocked_null_gpuh:
                     raise ValueError(f"refusing to zero-reconcile request {rk}: original reply has gpuh={gpuh!r}")
@@ -1177,7 +1205,7 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                         or contract.get("evidence_digest") != fields["evidence_digest"]
                         or (job or {}).get("attempt_id") != att_id
                         or (not parent_reply and rep_p.parent.name != att_id)
-                        or any((parent_reply or key in rep) and rep.get(key) != expect for key, expect in fields.items())
+                        or any((parent_reply or rep.get(key) not in (None, "")) and rep.get(key) != expect for key, expect in fields.items())
                         or not isinstance(gen, dict) or gen.get("role") != "execution"
                         or gen.get("outcome") not in {"infrastructure", "not_run"}):
                     if is_blocked_null_gpuh:
@@ -1212,10 +1240,21 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
             tasks = json.loads(store.read_bytes())["tasks"]
             if isinstance(tasks, list) and all(isinstance(task, dict) for task in tasks):
                 has_queue_store = True
+                _rk_word_pat = re.compile(r"(?<![\w-])" + re.escape(rk) + r"(?![\w-])")
+
+                def _matches_zero_cost_task(task_obj: dict) -> bool:
+                    av_m = str(task_obj.get("argv_task") or "").strip()
+                    cg_m = task_obj.get("codex_general")
+                    cgr_m = str(cg_m.get("request") or "").strip() if isinstance(cg_m, dict) else ""
+                    if av_m == rk or cgr_m == rk:
+                        return True
+                    if av_m or cgr_m:
+                        return False
+                    return bool(_rk_word_pat.search(str(task_obj.get("note") or "")))
+
                 matching_tasks = [
                     task for task in tasks
-                    if any(rk in str(task.get(field, "")) for field in ("argv_task", "note"))
-                    or (isinstance(task.get("codex_general"), dict) and rk in str(task["codex_general"].get("request") or ""))
+                    if _matches_zero_cost_task(task)
                 ]
                 queue_clear = not matching_tasks
                 _cfg_repo: Path | None = REPO
@@ -1482,7 +1521,7 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
                                     or not _is_finite_number(ev.get("actual_gpuh"))
                                     or float(ev.get("actual_gpuh")) != 0.0
                                     or not src_low
-                                    or any(bad_tok in src_low for bad_tok in ("not_", "no_", "non_", "remote_executed"))
+                                    or "remote_executed" in src_low
                                     or not pre_staging_source_re.fullmatch(src_low)):
                                 return False
                             has_monitor_zero_backfill = True
@@ -1803,15 +1842,44 @@ def _verify_harvest_actual_cost_candidate(
     reply_reported_cpu_s: float = 0.0
     reply_reported_gpu_h: float = 0.0
     req_file_raw_pre = job.get("request")
+    stored_rsha_pre = job.get("reply_sha256")
+    has_stored_rsha_pre = isinstance(stored_rsha_pre, str) and bool(stored_rsha_pre.strip())
     att_pre = job.get("attempt_id")
     if (not isinstance(att_pre, str) or not att_pre.strip() or row.get("attempt_id") != att_pre):
         raise ValueError(f"harvest reconcile for {rk} requires matching non-empty attempt_id on row and job")
+    if has_stored_rsha_pre and not req_file_raw_pre:
+        kind_lbl = "science" if science else "infrastructure"
+        raise ValueError(
+            f"{kind_lbl} harvest for {rk} has recorded reply_sha256 but missing request path; does not qualify for null-cost override"
+        )
     if req_file_raw_pre:
         req_fp_pre = Path(req_file_raw_pre)
         parent_rp_pre = req_fp_pre.with_name("reply.json")
         att_root_pre = req_fp_pre.parent / "attempts"
         att_replies_pre = sorted(att_root_pre.glob("*/reply.json")) if att_root_pre.is_dir() else []
-        existing_r_pre = [p for p in (parent_rp_pre, *att_replies_pre) if p.is_file()]
+        parent_raw_pre: bytes | None = None
+        if has_stored_rsha_pre:
+            if not parent_rp_pre.is_file() or parent_rp_pre.resolve() != parent_rp_pre:
+                kind_lbl = "science" if science else "infrastructure"
+                raise ValueError(
+                    f"{kind_lbl} harvest for {rk} promoted reply.json missing or reply_sha256 mismatch; does not qualify for null-cost override"
+                )
+            try:
+                parent_raw_pre = parent_rp_pre.read_bytes()
+            except OSError:
+                kind_lbl = "science" if science else "infrastructure"
+                raise ValueError(
+                    f"{kind_lbl} harvest for {rk} promoted reply.json unreadable; does not qualify for null-cost override"
+                ) from None
+            if hashlib.sha256(parent_raw_pre).hexdigest() != stored_rsha_pre.strip().lower():
+                kind_lbl = "science" if science else "infrastructure"
+                raise ValueError(
+                    f"{kind_lbl} harvest for {rk} promoted reply.json missing or reply_sha256 mismatch; does not qualify for null-cost override"
+                )
+        existing_r_pre = [
+            p for p in (parent_rp_pre, *att_replies_pre)
+            if p.is_file() or (p == parent_rp_pre and parent_raw_pre is not None)
+        ]
         if existing_r_pre:
             def _no_dup_pairs(pairs):
                 out = {}
@@ -1822,36 +1890,59 @@ def _verify_harvest_actual_cost_candidate(
                 return out
 
             ev_dig_pre = row.get("evidence_digest")
-            att_valid_pre = isinstance(ev_dig_pre, str) and bool(ev_dig_pre.strip())
+            kind_pre = row.get("kind")
+            expected_fields_pre = {
+                "attempt_id": att_pre,
+                "evidence_digest": ev_dig_pre,
+                "kind": kind_pre,
+            }
+            att_valid_pre = (
+                all(isinstance(v, str) and bool(v.strip()) for v in expected_fields_pre.values())
+                and (job.get("kind") in (None, kind_pre))
+            )
             allowed_outcomes = {"completed"} if science else {"infrastructure", "not_run"}
             all_valid_null_cost = att_valid_pre
             seen_reply_cpus: list[float] = []
             seen_reply_gpus: list[float] = []
+            first_norm_pre: dict | None = None
             for rp in existing_r_pre:
                 if not all_valid_null_cost:
                     break
-                if rp != parent_rp_pre and rp.parent.name != att_pre:
-                    all_valid_null_cost = False
-                    break
-                if rp.resolve() != rp:
+                is_parent_rp = rp == parent_rp_pre
+                if not is_parent_rp and rp.parent.name != att_pre:
                     all_valid_null_cost = False
                     break
                 try:
-                    robj = json.loads(rp.read_text(encoding="utf-8-sig"), object_pairs_hook=_no_dup_pairs)
+                    if is_parent_rp and parent_raw_pre is not None:
+                        rp_bytes = parent_raw_pre
+                    else:
+                        if rp.resolve() != rp:
+                            all_valid_null_cost = False
+                            break
+                        rp_bytes = rp.read_bytes()
+                    robj = json.loads(rp_bytes.decode("utf-8-sig"), object_pairs_hook=_no_dup_pairs)
                 except (OSError, ValueError):
                     all_valid_null_cost = False
                     break
                 rgen = robj.get("general") if isinstance(robj, dict) else None
+                fields_ok = isinstance(robj, dict) and all(
+                    (robj.get(fk) == fexp) if is_parent_rp else (robj.get(fk) in (None, "", fexp))
+                    for fk, fexp in expected_fields_pre.items()
+                )
                 id_ok = (
-                    isinstance(robj, dict)
+                    fields_ok
                     and robj.get("id") == rk
-                    and robj.get("attempt_id") == att_pre
-                    and robj.get("evidence_digest") == ev_dig_pre
                     and isinstance(rgen, dict)
                     and rgen.get("role") == "execution"
                     and rgen.get("outcome") in allowed_outcomes
                 )
                 if not (id_ok and (robj.get("gpuh") is None or rgen.get("cpu_seconds") is None)):
+                    all_valid_null_cost = False
+                    break
+                norm_rp = {**robj, **expected_fields_pre, **({"gpuh": None} if "gpuh" not in robj else {})}
+                if first_norm_pre is None:
+                    first_norm_pre = norm_rp
+                elif norm_rp != first_norm_pre:
                     all_valid_null_cost = False
                     break
                 rgpu = robj.get("gpuh")
