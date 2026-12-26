@@ -1,0 +1,2021 @@
+{
+  "experiment_id": "AR108-07",
+  "suite": "stage0a_S1_stochastic_fork_billiards_64rgb",
+  "split_mode": "sym_half",
+  "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "t0_leakage_receipt": {
+    "zero_t0_leakage_verified": true,
+    "window": "t=0",
+    "max_abs_diff": 0.0,
+    "atol": 1e-06,
+    "regimes": [
+      "fork_upper",
+      "fork_lower"
+    ]
+  },
+  "arm_parity_receipt": {
+    "arm_parity_verified": true,
+    "arms_checked": [
+      "CocycleFlow_WM",
+      "Veto1b_DirectMultiHorizon_FM",
+      "Veto1b_EqWallClock",
+      "Veto1a_AR_1step_Shortcut",
+      "Veto1c_FastLeWM_Det",
+      "Veto1d_DetSemigroup_L2"
+    ],
+    "matched_fields": {
+      "action_dim": 2,
+      "obs_dim": 24576,
+      "max_steps": 32,
+      "action_limit": 1.0,
+      "control_hz": 10.0
+    }
+  },
+  "probe_seeds": [
+    101,
+    202
+  ],
+  "steps": 5000,
+  "throughput": {
+    "batch_size": 32,
+    "H16_jump_2nfe_ms": 22.57390022277832,
+    "H16_jump_4nfe_d0_ms": 44.746226258575916,
+    "H16_jump_1nfe_ms": 11.551662534475327,
+    "H16_ar_2nfe_ms": 362.38351464271545,
+    "H16_ar_4nfe_d0_ms": 714.5746804773808,
+    "H16_ar_1nfe_ms": 184.23852492123842,
+    "H16_speedup_2nfe_vs_ar2nfe": 16.053207955488805,
+    "H16_speedup_4nfe_d0_vs_ar2nfe": 8.098638587947116,
+    "H16_speedup_4nfe_d0_vs_ar4nfe_d0": 15.969495982701506,
+    "H16_speedup_1nfe_vs_ar1nfe": 15.94909168887061,
+    "H32_jump_2nfe_ms": 45.18260769546032,
+    "H32_jump_4nfe_d0_ms": 89.25150968134403,
+    "H32_ar_2nfe_ms": 725.6339000537992,
+    "H32_speedup_2nfe_vs_ar2nfe": 16.060027011825316,
+    "H32_speedup_4nfe_d0_vs_ar2nfe": 8.130214297153522
+  },
+  "aggregate_nfe2_sc": {
+    "CocycleFlow_WM": {
+      "train_wall_clock_s": 442.8858026266098,
+      "n_params": 7995350,
+      "factual_H16_w2_px": 5.448124858527077,
+      "factual_H32_w2_px": 11.257292018040216,
+      "cf_H16_w2_px": 10.43516869186611,
+      "cf_H32_w2_px": 13.92850238419241,
+      "fork_recall_pct": 18.75,
+      "factual_fork_recall_pct": 36.45833333333333,
+      "cf_fork_recall_pct": 1.0416666666666665
+    },
+    "Veto1b_DirectMultiHorizon_FM": {
+      "train_wall_clock_s": 371.3357714433223,
+      "n_params": 7995350,
+      "factual_H16_w2_px": 4.718285231279153,
+      "factual_H32_w2_px": 7.817838410307612,
+      "cf_H16_w2_px": 18.356952923071546,
+      "cf_H32_w2_px": 12.796795129830937,
+      "fork_recall_pct": 23.4375,
+      "factual_fork_recall_pct": 46.875,
+      "cf_fork_recall_pct": 0.0
+    },
+    "Veto1b_EqWallClock": {
+      "train_wall_clock_s": 443.6745447292924,
+      "n_params": 7995350,
+      "factual_H16_w2_px": 4.51168375313809,
+      "factual_H32_w2_px": 8.334881965854745,
+      "cf_H16_w2_px": 17.722298465815093,
+      "cf_H32_w2_px": 12.937952991705956,
+      "fork_recall_pct": 19.791666666666664,
+      "factual_fork_recall_pct": 39.58333333333333,
+      "cf_fork_recall_pct": 0.0
+    },
+    "Veto1a_AR_1step_Shortcut": {
+      "train_wall_clock_s": 459.1487538795918,
+      "n_params": 7995350,
+      "factual_H16_w2_px": 4.240610671814823,
+      "factual_H32_w2_px": 7.609039867593845,
+      "cf_H16_w2_px": 6.387509384116437,
+      "cf_H32_w2_px": 10.602935205608588,
+      "fork_recall_pct": 29.166666666666668,
+      "factual_fork_recall_pct": 42.708333333333336,
+      "cf_fork_recall_pct": 15.625
+    },
+    "Veto1c_FastLeWM_Det": {
+      "train_wall_clock_s": 224.15331613644958,
+      "n_params": 7995350,
+      "factual_H16_w2_px": 2.2950412878891138,
+      "factual_H32_w2_px": 3.23096199359133,
+      "cf_H16_w2_px": 5.268122336164179,
+      "cf_H32_w2_px": 10.29328009467688,
+      "fork_recall_pct": 22.395833333333332,
+      "factual_fork_recall_pct": 17.708333333333332,
+      "cf_fork_recall_pct": 27.08333333333333
+    },
+    "Veto1d_DetSemigroup_L2": {
+      "train_wall_clock_s": 262.6641822960228,
+      "n_params": 7995350,
+      "factual_H16_w2_px": 2.328912595217308,
+      "factual_H32_w2_px": 3.0078958096919695,
+      "cf_H16_w2_px": 6.858223585461263,
+      "cf_H32_w2_px": 8.91924894621857,
+      "fork_recall_pct": 5.729166666666667,
+      "factual_fork_recall_pct": 10.416666666666668,
+      "cf_fork_recall_pct": 1.0416666666666665
+    }
+  },
+  "gate_checks_nfe2_sc": {
+    "S1_cf_H16_cut_vs_Veto1b_ge_30pct": {
+      "eq_steps_pct": 43.154134917724335,
+      "eq_wall_pct": 41.11842370788009,
+      "passed": true
+    },
+    "S1_cf_H32_cut_vs_Veto1b_ge_30pct": {
+      "eq_steps_pct": -8.843677208860843,
+      "eq_wall_pct": -7.656152353633209,
+      "passed": false
+    },
+    "S1_fork_recall_gain_vs_Veto1c_Veto1d_ge_25pp": {
+      "ours_pct": 18.75,
+      "v1c_pct": 22.395833333333332,
+      "v1d_pct": 5.729166666666667,
+      "gain_vs_v1c_pp": -3.645833333333332,
+      "gain_vs_v1d_pp": 13.020833333333332,
+      "passed": false
+    },
+    "S1_H16_speedup_ge_5x": {
+      "speedup_x": 16.053207955488805,
+      "H32_speedup_x": 16.060027011825316,
+      "passed": true
+    },
+    "S1_factual_H16_vs_Veto1a": {
+      "ours_px": 5.448124858527077,
+      "v1a_px": 4.240610671814823,
+      "ours_H32_px": 11.257292018040216,
+      "v1a_H32_px": 7.609039867593845
+    },
+    "S1_train_wall_ratio_vs_Veto1b": {
+      "ratio": 1.1926828403985537,
+      "le_1_60x": true
+    }
+  },
+  "aggregate_nfe4_d0": {
+    "CocycleFlow_WM": {
+      "train_wall_clock_s": 442.8858026266098,
+      "n_params": 7995350,
+      "factual_H16_w2_px": 5.615236031596458,
+      "factual_H32_w2_px": 12.43495327299182,
+      "cf_H16_w2_px": 11.911718797842019,
+      "cf_H32_w2_px": 15.179163115519861,
+      "fork_recall_pct": 11.979166666666666,
+      "factual_fork_recall_pct": 23.958333333333332,
+      "cf_fork_recall_pct": 0.0
+    },
+    "Veto1b_DirectMultiHorizon_FM": {
+      "train_wall_clock_s": 371.3357714433223,
+      "n_params": 7995350,
+      "factual_H16_w2_px": 4.909786976559536,
+      "factual_H32_w2_px": 8.845220703871442,
+      "cf_H16_w2_px": 17.183382059584112,
+      "cf_H32_w2_px": 13.649579261514848,
+      "fork_recall_pct": 15.104166666666666,
+      "factual_fork_recall_pct": 30.208333333333332,
+      "cf_fork_recall_pct": 0.0
+    },
+    "Veto1b_EqWallClock": {
+      "train_wall_clock_s": 443.6745447292924,
+      "n_params": 7995350,
+      "factual_H16_w2_px": 4.482508272256135,
+      "factual_H32_w2_px": 8.615302024428583,
+      "cf_H16_w2_px": 16.281991004221013,
+      "cf_H32_w2_px": 13.322225844936774,
+      "fork_recall_pct": 15.625,
+      "factual_fork_recall_pct": 31.25,
+      "cf_fork_recall_pct": 0.0
+    },
+    "Veto1a_AR_1step_Shortcut": {
+      "train_wall_clock_s": 459.1487538795918,
+      "n_params": 7995350,
+      "factual_H16_w2_px": 3.6378897241762207,
+      "factual_H32_w2_px": 6.625910891760588,
+      "cf_H16_w2_px": 5.886957701988768,
+      "cf_H32_w2_px": 9.587498320869491,
+      "fork_recall_pct": 34.89583333333333,
+      "factual_fork_recall_pct": 46.875,
+      "cf_fork_recall_pct": 22.916666666666664
+    },
+    "Veto1c_FastLeWM_Det": {
+      "train_wall_clock_s": 224.15331613644958,
+      "n_params": 7995350,
+      "factual_H16_w2_px": 2.2950412878891138,
+      "factual_H32_w2_px": 3.23096199359133,
+      "cf_H16_w2_px": 5.268122336164179,
+      "cf_H32_w2_px": 10.29328009467688,
+      "fork_recall_pct": 22.395833333333332,
+      "factual_fork_recall_pct": 17.708333333333332,
+      "cf_fork_recall_pct": 27.08333333333333
+    },
+    "Veto1d_DetSemigroup_L2": {
+      "train_wall_clock_s": 262.6641822960228,
+      "n_params": 7995350,
+      "factual_H16_w2_px": 2.328912595217308,
+      "factual_H32_w2_px": 3.0078958096919695,
+      "cf_H16_w2_px": 6.858223585461263,
+      "cf_H32_w2_px": 8.91924894621857,
+      "fork_recall_pct": 5.729166666666667,
+      "factual_fork_recall_pct": 10.416666666666668,
+      "cf_fork_recall_pct": 1.0416666666666665
+    }
+  },
+  "gate_checks_nfe4_d0": {
+    "S1_cf_H16_cut_vs_Veto1b_ge_30pct": {
+      "eq_steps_pct": 30.67884566299216,
+      "eq_wall_pct": 26.84114126611436,
+      "passed": false
+    },
+    "S1_cf_H32_cut_vs_Veto1b_ge_30pct": {
+      "eq_steps_pct": -11.20608792915466,
+      "eq_wall_pct": -13.938641276591417,
+      "passed": false
+    },
+    "S1_fork_recall_gain_vs_Veto1c_Veto1d_ge_25pp": {
+      "ours_pct": 11.979166666666666,
+      "v1c_pct": 22.395833333333332,
+      "v1d_pct": 5.729166666666667,
+      "gain_vs_v1c_pp": -10.416666666666666,
+      "gain_vs_v1d_pp": 6.249999999999999,
+      "passed": false
+    },
+    "S1_H16_speedup_ge_5x": {
+      "speedup_x": 8.098638587947116,
+      "H32_speedup_x": 8.130214297153522,
+      "passed": true
+    },
+    "S1_factual_H16_vs_Veto1a": {
+      "ours_px": 5.615236031596458,
+      "v1a_px": 3.6378897241762207,
+      "ours_H32_px": 12.43495327299182,
+      "v1a_H32_px": 6.625910891760588
+    },
+    "S1_train_wall_ratio_vs_Veto1b": {
+      "ratio": 1.1926828403985537,
+      "le_1_60x": true
+    }
+  },
+  "per_seed": {
+    "101": {
+      "arms": {
+        "CocycleFlow_WM": {
+          "train": {
+            "n_params": 7995350,
+            "steps": 5000,
+            "train_wall_clock_s": 438.00421722978354,
+            "ms_per_step": 87.60084344595671,
+            "final_loss": 0.031216293573379517,
+            "split_mode": "sym_half"
+          },
+          "eval": {
+            "factual_H16": {
+              "centroid_w2_px": 4.226998145421841,
+              "ball_detect_rate_pct": 99.88839285714286,
+              "psnr_db": 29.09573578063712
+            },
+            "cf_rev_H16": {
+              "centroid_w2_px": 8.417809969955066,
+              "ball_detect_rate_pct": 99.66517857142857,
+              "psnr_db": 24.51104824184198
+            },
+            "cf_turn90_H16": {
+              "centroid_w2_px": 6.926798937969891,
+              "ball_detect_rate_pct": 99.66517857142857,
+              "psnr_db": 26.00633709787814
+            },
+            "factual_H32": {
+              "centroid_w2_px": 10.330890605177098,
+              "ball_detect_rate_pct": 98.10267857142857,
+              "psnr_db": 27.791247779495734
+            },
+            "cf_rev_H32": {
+              "centroid_w2_px": 15.462448184939321,
+              "ball_detect_rate_pct": 93.86160714285714,
+              "psnr_db": 25.257299812124945
+            },
+            "cf_turn90_H32": {
+              "centroid_w2_px": 10.494000157905441,
+              "ball_detect_rate_pct": 96.98660714285714,
+              "psnr_db": 25.942409063147334
+            },
+            "factual_fork_H16": {
+              "centroid_w2_px": 9.244849120251308,
+              "ball_detect_rate_pct": 97.13541666666666,
+              "psnr_db": 26.999899693593278,
+              "branch_recall_pct": 50.0,
+              "ghost_mean_rate_pct": 45.703125
+            },
+            "cf_fork_H16": {
+              "centroid_w2_px": 15.498758497766355,
+              "ball_detect_rate_pct": 98.95833333333334,
+              "psnr_db": 25.99805690588894,
+              "branch_recall_pct": 0.0,
+              "ghost_mean_rate_pct": 51.5625
+            },
+            "summary_cf_H16_w2_px": 7.672304453962479,
+            "summary_cf_H32_w2_px": 12.978224171422381,
+            "summary_fork_recall_pct": 25.0
+          },
+          "by_infer_mode": {
+            "nfe2_sc": {
+              "factual_H16": {
+                "centroid_w2_px": 4.226998145421841,
+                "ball_detect_rate_pct": 99.88839285714286,
+                "psnr_db": 29.09573578063712
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 8.417809969955066,
+                "ball_detect_rate_pct": 99.66517857142857,
+                "psnr_db": 24.51104824184198
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 6.926798937969891,
+                "ball_detect_rate_pct": 99.66517857142857,
+                "psnr_db": 26.00633709787814
+              },
+              "factual_H32": {
+                "centroid_w2_px": 10.330890605177098,
+                "ball_detect_rate_pct": 98.10267857142857,
+                "psnr_db": 27.791247779495734
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 15.462448184939321,
+                "ball_detect_rate_pct": 93.86160714285714,
+                "psnr_db": 25.257299812124945
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 10.494000157905441,
+                "ball_detect_rate_pct": 96.98660714285714,
+                "psnr_db": 25.942409063147334
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 9.244849120251308,
+                "ball_detect_rate_pct": 97.13541666666666,
+                "psnr_db": 26.999899693593278,
+                "branch_recall_pct": 50.0,
+                "ghost_mean_rate_pct": 45.703125
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 15.498758497766355,
+                "ball_detect_rate_pct": 98.95833333333334,
+                "psnr_db": 25.99805690588894,
+                "branch_recall_pct": 0.0,
+                "ghost_mean_rate_pct": 51.5625
+              },
+              "summary_cf_H16_w2_px": 7.672304453962479,
+              "summary_cf_H32_w2_px": 12.978224171422381,
+              "summary_fork_recall_pct": 25.0
+            },
+            "nfe4_d0": {
+              "factual_H16": {
+                "centroid_w2_px": 4.053022533914406,
+                "ball_detect_rate_pct": 99.21875,
+                "psnr_db": 29.193261027327633
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 8.734439282015634,
+                "ball_detect_rate_pct": 98.4375,
+                "psnr_db": 24.595357900892235
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 7.321830666231068,
+                "ball_detect_rate_pct": 98.32589285714286,
+                "psnr_db": 26.225585290589443
+              },
+              "factual_H32": {
+                "centroid_w2_px": 9.813700870418291,
+                "ball_detect_rate_pct": 95.53571428571429,
+                "psnr_db": 28.020232054432398
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 15.825777549673882,
+                "ball_detect_rate_pct": 77.12053571428571,
+                "psnr_db": 25.213639337754422
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 11.887133304638791,
+                "ball_detect_rate_pct": 91.96428571428571,
+                "psnr_db": 25.814214917480577
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 11.504378590597447,
+                "ball_detect_rate_pct": 86.19791666666666,
+                "psnr_db": 26.743814743483,
+                "branch_recall_pct": 31.25,
+                "ghost_mean_rate_pct": 51.302083333333336
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 15.63137139193558,
+                "ball_detect_rate_pct": 95.83333333333334,
+                "psnr_db": 25.814526764257096,
+                "branch_recall_pct": 0.0,
+                "ghost_mean_rate_pct": 58.723958333333336
+              },
+              "summary_cf_H16_w2_px": 8.02813497412335,
+              "summary_cf_H32_w2_px": 13.856455427156337,
+              "summary_fork_recall_pct": 15.625
+            }
+          }
+        },
+        "Veto1b_DirectMultiHorizon_FM": {
+          "train": {
+            "n_params": 7995350,
+            "steps": 5000,
+            "train_wall_clock_s": 351.8995059430599,
+            "ms_per_step": 70.37990118861198,
+            "final_loss": 0.00561492471024394,
+            "split_mode": "none"
+          },
+          "eval": {
+            "factual_H16": {
+              "centroid_w2_px": 3.2770676108404895,
+              "ball_detect_rate_pct": 99.21875,
+              "psnr_db": 30.667633510026313
+            },
+            "cf_rev_H16": {
+              "centroid_w2_px": 22.9922825456434,
+              "ball_detect_rate_pct": 70.53571428571429,
+              "psnr_db": 23.82268685515928
+            },
+            "cf_turn90_H16": {
+              "centroid_w2_px": 9.80475887097309,
+              "ball_detect_rate_pct": 95.87053571428571,
+              "psnr_db": 24.88725822118543
+            },
+            "factual_H32": {
+              "centroid_w2_px": 5.946360835105378,
+              "ball_detect_rate_pct": 99.21875,
+              "psnr_db": 28.676168375463995
+            },
+            "cf_rev_H32": {
+              "centroid_w2_px": 13.371941450669416,
+              "ball_detect_rate_pct": 74.21875,
+              "psnr_db": 25.03462205372961
+            },
+            "cf_turn90_H32": {
+              "centroid_w2_px": 9.517297887749853,
+              "ball_detect_rate_pct": 94.86607142857143,
+              "psnr_db": 26.168646728677647
+            },
+            "factual_fork_H16": {
+              "centroid_w2_px": 8.594038951358984,
+              "ball_detect_rate_pct": 94.140625,
+              "psnr_db": 26.86366253454536,
+              "branch_recall_pct": 70.83333333333334,
+              "ghost_mean_rate_pct": 53.255208333333336
+            },
+            "cf_fork_H16": {
+              "centroid_w2_px": 24.28889886733728,
+              "ball_detect_rate_pct": 73.56770833333334,
+              "psnr_db": 25.75439354181442,
+              "branch_recall_pct": 0.0,
+              "ghost_mean_rate_pct": 63.151041666666664
+            },
+            "summary_cf_H16_w2_px": 16.398520708308244,
+            "summary_cf_H32_w2_px": 11.444619669209635,
+            "summary_fork_recall_pct": 35.41666666666667
+          },
+          "by_infer_mode": {
+            "nfe2_sc": {
+              "factual_H16": {
+                "centroid_w2_px": 3.2770676108404895,
+                "ball_detect_rate_pct": 99.21875,
+                "psnr_db": 30.667633510026313
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 22.9922825456434,
+                "ball_detect_rate_pct": 70.53571428571429,
+                "psnr_db": 23.82268685515928
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 9.80475887097309,
+                "ball_detect_rate_pct": 95.87053571428571,
+                "psnr_db": 24.88725822118543
+              },
+              "factual_H32": {
+                "centroid_w2_px": 5.946360835105378,
+                "ball_detect_rate_pct": 99.21875,
+                "psnr_db": 28.676168375463995
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 13.371941450669416,
+                "ball_detect_rate_pct": 74.21875,
+                "psnr_db": 25.03462205372961
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 9.517297887749853,
+                "ball_detect_rate_pct": 94.86607142857143,
+                "psnr_db": 26.168646728677647
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 8.594038951358984,
+                "ball_detect_rate_pct": 94.140625,
+                "psnr_db": 26.86366253454536,
+                "branch_recall_pct": 70.83333333333334,
+                "ghost_mean_rate_pct": 53.255208333333336
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 24.28889886733728,
+                "ball_detect_rate_pct": 73.56770833333334,
+                "psnr_db": 25.75439354181442,
+                "branch_recall_pct": 0.0,
+                "ghost_mean_rate_pct": 63.151041666666664
+              },
+              "summary_cf_H16_w2_px": 16.398520708308244,
+              "summary_cf_H32_w2_px": 11.444619669209635,
+              "summary_fork_recall_pct": 35.41666666666667
+            },
+            "nfe4_d0": {
+              "factual_H16": {
+                "centroid_w2_px": 3.3736667467070833,
+                "ball_detect_rate_pct": 97.99107142857143,
+                "psnr_db": 31.002653332951127
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 17.85863484720975,
+                "ball_detect_rate_pct": 68.19196428571429,
+                "psnr_db": 23.925334157847708
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 9.928881354078632,
+                "ball_detect_rate_pct": 90.51339285714286,
+                "psnr_db": 25.12899332584833
+              },
+              "factual_H32": {
+                "centroid_w2_px": 7.153190283301224,
+                "ball_detect_rate_pct": 96.98660714285714,
+                "psnr_db": 28.798787962346573
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 13.457655588194916,
+                "ball_detect_rate_pct": 58.25892857142857,
+                "psnr_db": 25.184084949640802
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 12.5765405705311,
+                "ball_detect_rate_pct": 85.37946428571429,
+                "psnr_db": 26.035246625141724
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 11.771300558171987,
+                "ball_detect_rate_pct": 75.91145833333334,
+                "psnr_db": 26.930051549663887,
+                "branch_recall_pct": 45.83333333333333,
+                "ghost_mean_rate_pct": 59.505208333333336
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 19.582154398229388,
+                "ball_detect_rate_pct": 55.729166666666664,
+                "psnr_db": 25.93916600096736,
+                "branch_recall_pct": 0.0,
+                "ghost_mean_rate_pct": 80.72916666666666
+              },
+              "summary_cf_H16_w2_px": 13.893758100644192,
+              "summary_cf_H32_w2_px": 13.017098079363008,
+              "summary_fork_recall_pct": 22.916666666666664
+            }
+          }
+        },
+        "Veto1b_EqWallClock": {
+          "train": {
+            "n_params": 7995350,
+            "steps": 6215,
+            "train_wall_clock_s": 438.7242527604103,
+            "ms_per_step": 70.59119111189224,
+            "final_loss": 0.008718395605683327,
+            "split_mode": "none"
+          },
+          "eval": {
+            "factual_H16": {
+              "centroid_w2_px": 3.0425712991992584,
+              "ball_detect_rate_pct": 99.10714285714286,
+              "psnr_db": 31.075302143488962
+            },
+            "cf_rev_H16": {
+              "centroid_w2_px": 21.626012435250693,
+              "ball_detect_rate_pct": 83.92857142857143,
+              "psnr_db": 24.012599611870147
+            },
+            "cf_turn90_H16": {
+              "centroid_w2_px": 9.401511271772096,
+              "ball_detect_rate_pct": 98.21428571428571,
+              "psnr_db": 25.036631931329072
+            },
+            "factual_H32": {
+              "centroid_w2_px": 6.433984406169136,
+              "ball_detect_rate_pct": 99.77678571428571,
+              "psnr_db": 28.991773610671668
+            },
+            "cf_rev_H32": {
+              "centroid_w2_px": 15.107817824975161,
+              "ball_detect_rate_pct": 86.71875,
+              "psnr_db": 25.04624116241981
+            },
+            "cf_turn90_H32": {
+              "centroid_w2_px": 9.399139340937138,
+              "ball_detect_rate_pct": 96.76339285714286,
+              "psnr_db": 26.33565337004359
+            },
+            "factual_fork_H16": {
+              "centroid_w2_px": 9.07005031424746,
+              "ball_detect_rate_pct": 93.48958333333334,
+              "psnr_db": 27.09289552317969,
+              "branch_recall_pct": 56.25,
+              "ghost_mean_rate_pct": 43.75
+            },
+            "cf_fork_H16": {
+              "centroid_w2_px": 22.532073935100602,
+              "ball_detect_rate_pct": 78.25520833333334,
+              "psnr_db": 25.82015762956013,
+              "branch_recall_pct": 0.0,
+              "ghost_mean_rate_pct": 58.59375
+            },
+            "summary_cf_H16_w2_px": 15.513761853511394,
+            "summary_cf_H32_w2_px": 12.253478582956149,
+            "summary_fork_recall_pct": 28.125
+          },
+          "by_infer_mode": {
+            "nfe2_sc": {
+              "factual_H16": {
+                "centroid_w2_px": 3.0425712991992584,
+                "ball_detect_rate_pct": 99.10714285714286,
+                "psnr_db": 31.075302143488962
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 21.626012435250693,
+                "ball_detect_rate_pct": 83.92857142857143,
+                "psnr_db": 24.012599611870147
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 9.401511271772096,
+                "ball_detect_rate_pct": 98.21428571428571,
+                "psnr_db": 25.036631931329072
+              },
+              "factual_H32": {
+                "centroid_w2_px": 6.433984406169136,
+                "ball_detect_rate_pct": 99.77678571428571,
+                "psnr_db": 28.991773610671668
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 15.107817824975161,
+                "ball_detect_rate_pct": 86.71875,
+                "psnr_db": 25.04624116241981
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 9.399139340937138,
+                "ball_detect_rate_pct": 96.76339285714286,
+                "psnr_db": 26.33565337004359
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 9.07005031424746,
+                "ball_detect_rate_pct": 93.48958333333334,
+                "psnr_db": 27.09289552317969,
+                "branch_recall_pct": 56.25,
+                "ghost_mean_rate_pct": 43.75
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 22.532073935100602,
+                "ball_detect_rate_pct": 78.25520833333334,
+                "psnr_db": 25.82015762956013,
+                "branch_recall_pct": 0.0,
+                "ghost_mean_rate_pct": 58.59375
+              },
+              "summary_cf_H16_w2_px": 15.513761853511394,
+              "summary_cf_H32_w2_px": 12.253478582956149,
+              "summary_fork_recall_pct": 28.125
+            },
+            "nfe4_d0": {
+              "factual_H16": {
+                "centroid_w2_px": 3.258885406597458,
+                "ball_detect_rate_pct": 97.87946428571429,
+                "psnr_db": 31.52894791443781
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 16.593101965193988,
+                "ball_detect_rate_pct": 72.54464285714286,
+                "psnr_db": 24.263299529572812
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 9.280021394530928,
+                "ball_detect_rate_pct": 93.63839285714286,
+                "psnr_db": 25.22152489390146
+              },
+              "factual_H32": {
+                "centroid_w2_px": 6.966030866769037,
+                "ball_detect_rate_pct": 98.10267857142857,
+                "psnr_db": 28.800808233160883
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 15.096699148176898,
+                "ball_detect_rate_pct": 70.75892857142857,
+                "psnr_db": 25.18042369980415
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 12.036872459708912,
+                "ball_detect_rate_pct": 90.40178571428571,
+                "psnr_db": 26.075994473766485
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 11.820204846419236,
+                "ball_detect_rate_pct": 78.77604166666666,
+                "psnr_db": 27.04187712605358,
+                "branch_recall_pct": 43.75,
+                "ghost_mean_rate_pct": 50.520833333333336
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 19.399007629893262,
+                "ball_detect_rate_pct": 59.244791666666664,
+                "psnr_db": 25.95141627753864,
+                "branch_recall_pct": 0.0,
+                "ghost_mean_rate_pct": 77.34375
+              },
+              "summary_cf_H16_w2_px": 12.936561679862457,
+              "summary_cf_H32_w2_px": 13.566785803942905,
+              "summary_fork_recall_pct": 21.875
+            }
+          }
+        },
+        "Veto1a_AR_1step_Shortcut": {
+          "train": {
+            "n_params": 7995350,
+            "steps": 5000,
+            "train_wall_clock_s": 415.57377192378044,
+            "ms_per_step": 83.11475438475608,
+            "final_loss": 0.0059068514965474606,
+            "split_mode": "none"
+          },
+          "eval": {
+            "factual_H16": {
+              "centroid_w2_px": 3.3375752182612493,
+              "ball_detect_rate_pct": 99.55357142857143,
+              "psnr_db": 30.297326992160713
+            },
+            "cf_rev_H16": {
+              "centroid_w2_px": 6.444990697972239,
+              "ball_detect_rate_pct": 99.44196428571429,
+              "psnr_db": 25.243516211369705
+            },
+            "cf_turn90_H16": {
+              "centroid_w2_px": 5.246392396864411,
+              "ball_detect_rate_pct": 99.10714285714286,
+              "psnr_db": 25.780083848675936
+            },
+            "factual_H32": {
+              "centroid_w2_px": 7.029065746304694,
+              "ball_detect_rate_pct": 96.42857142857143,
+              "psnr_db": 27.921960723917653
+            },
+            "cf_rev_H32": {
+              "centroid_w2_px": 11.670918661669395,
+              "ball_detect_rate_pct": 95.64732142857143,
+              "psnr_db": 24.581412509997527
+            },
+            "cf_turn90_H32": {
+              "centroid_w2_px": 8.3595089250722,
+              "ball_detect_rate_pct": 96.42857142857143,
+              "psnr_db": 25.88853727329731
+            },
+            "factual_fork_H16": {
+              "centroid_w2_px": 11.561503421542918,
+              "ball_detect_rate_pct": 77.34375,
+              "psnr_db": 26.777060898452742,
+              "branch_recall_pct": 50.0,
+              "ghost_mean_rate_pct": 57.03125
+            },
+            "cf_fork_H16": {
+              "centroid_w2_px": 9.783951766574614,
+              "ball_detect_rate_pct": 79.16666666666666,
+              "psnr_db": 26.169012951487147,
+              "branch_recall_pct": 25.0,
+              "ghost_mean_rate_pct": 46.875
+            },
+            "summary_cf_H16_w2_px": 5.845691547418324,
+            "summary_cf_H32_w2_px": 10.015213793370798,
+            "summary_fork_recall_pct": 37.5
+          },
+          "by_infer_mode": {
+            "nfe2_sc": {
+              "factual_H16": {
+                "centroid_w2_px": 3.3375752182612493,
+                "ball_detect_rate_pct": 99.55357142857143,
+                "psnr_db": 30.297326992160713
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 6.444990697972239,
+                "ball_detect_rate_pct": 99.44196428571429,
+                "psnr_db": 25.243516211369705
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 5.246392396864411,
+                "ball_detect_rate_pct": 99.10714285714286,
+                "psnr_db": 25.780083848675936
+              },
+              "factual_H32": {
+                "centroid_w2_px": 7.029065746304694,
+                "ball_detect_rate_pct": 96.42857142857143,
+                "psnr_db": 27.921960723917653
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 11.670918661669395,
+                "ball_detect_rate_pct": 95.64732142857143,
+                "psnr_db": 24.581412509997527
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 8.3595089250722,
+                "ball_detect_rate_pct": 96.42857142857143,
+                "psnr_db": 25.88853727329731
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 11.561503421542918,
+                "ball_detect_rate_pct": 77.34375,
+                "psnr_db": 26.777060898452742,
+                "branch_recall_pct": 50.0,
+                "ghost_mean_rate_pct": 57.03125
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 9.783951766574614,
+                "ball_detect_rate_pct": 79.16666666666666,
+                "psnr_db": 26.169012951487147,
+                "branch_recall_pct": 25.0,
+                "ghost_mean_rate_pct": 46.875
+              },
+              "summary_cf_H16_w2_px": 5.845691547418324,
+              "summary_cf_H32_w2_px": 10.015213793370798,
+              "summary_fork_recall_pct": 37.5
+            },
+            "nfe4_d0": {
+              "factual_H16": {
+                "centroid_w2_px": 2.9533753940550467,
+                "ball_detect_rate_pct": 99.44196428571429,
+                "psnr_db": 30.943245627968157
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 6.0773674354961305,
+                "ball_detect_rate_pct": 99.44196428571429,
+                "psnr_db": 25.299062721789817
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 4.950619371960863,
+                "ball_detect_rate_pct": 99.44196428571429,
+                "psnr_db": 25.720930061901264
+              },
+              "factual_H32": {
+                "centroid_w2_px": 6.542391205037382,
+                "ball_detect_rate_pct": 96.98660714285714,
+                "psnr_db": 27.992968513269055
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 11.387321766009835,
+                "ball_detect_rate_pct": 96.31696428571429,
+                "psnr_db": 24.25004651716612
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 7.6132734067863845,
+                "ball_detect_rate_pct": 96.98660714285714,
+                "psnr_db": 25.917419725796368
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 10.855589901032731,
+                "ball_detect_rate_pct": 80.078125,
+                "psnr_db": 27.00278305296294,
+                "branch_recall_pct": 62.5,
+                "ghost_mean_rate_pct": 54.947916666666664
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 9.363182119148908,
+                "ball_detect_rate_pct": 81.38020833333334,
+                "psnr_db": 26.151689478825343,
+                "branch_recall_pct": 37.5,
+                "ghost_mean_rate_pct": 45.83333333333333
+              },
+              "summary_cf_H16_w2_px": 5.513993403728497,
+              "summary_cf_H32_w2_px": 9.50029758639811,
+              "summary_fork_recall_pct": 50.0
+            }
+          }
+        },
+        "Veto1c_FastLeWM_Det": {
+          "train": {
+            "n_params": 7995350,
+            "steps": 5000,
+            "train_wall_clock_s": 188.86496220901608,
+            "ms_per_step": 37.77299244180322,
+            "final_loss": 0.003722874680534005,
+            "split_mode": "none"
+          },
+          "eval": {
+            "factual_H16": {
+              "centroid_w2_px": 2.108498329440707,
+              "ball_detect_rate_pct": 96.42857142857143,
+              "psnr_db": 34.91692456610679
+            },
+            "cf_rev_H16": {
+              "centroid_w2_px": 6.633445195478148,
+              "ball_detect_rate_pct": 100.0,
+              "psnr_db": 23.097435894669502
+            },
+            "cf_turn90_H16": {
+              "centroid_w2_px": 3.991114953193628,
+              "ball_detect_rate_pct": 100.0,
+              "psnr_db": 26.35119237365055
+            },
+            "factual_H32": {
+              "centroid_w2_px": 3.480033547823794,
+              "ball_detect_rate_pct": 100.0,
+              "psnr_db": 35.06812402627067
+            },
+            "cf_rev_H32": {
+              "centroid_w2_px": 10.701495213540772,
+              "ball_detect_rate_pct": 71.42857142857143,
+              "psnr_db": 24.37586150286155
+            },
+            "cf_turn90_H32": {
+              "centroid_w2_px": 8.203218613141294,
+              "ball_detect_rate_pct": 92.85714285714286,
+              "psnr_db": 25.354498079395146
+            },
+            "factual_fork_H16": {
+              "centroid_w2_px": 17.892361406399917,
+              "ball_detect_rate_pct": 45.83333333333333,
+              "psnr_db": 29.973892915054346,
+              "branch_recall_pct": 22.916666666666664,
+              "ghost_mean_rate_pct": 54.166666666666664
+            },
+            "cf_fork_H16": {
+              "centroid_w2_px": 13.299140329212761,
+              "ball_detect_rate_pct": 95.83333333333334,
+              "psnr_db": 26.241098950108665,
+              "branch_recall_pct": 45.83333333333333,
+              "ghost_mean_rate_pct": 4.166666666666666
+            },
+            "summary_cf_H16_w2_px": 5.312280074335888,
+            "summary_cf_H32_w2_px": 9.452356913341033,
+            "summary_fork_recall_pct": 34.375
+          },
+          "by_infer_mode": {
+            "nfe1_det": {
+              "factual_H16": {
+                "centroid_w2_px": 2.108498329440707,
+                "ball_detect_rate_pct": 96.42857142857143,
+                "psnr_db": 34.91692456610679
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 6.633445195478148,
+                "ball_detect_rate_pct": 100.0,
+                "psnr_db": 23.097435894669502
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 3.991114953193628,
+                "ball_detect_rate_pct": 100.0,
+                "psnr_db": 26.35119237365055
+              },
+              "factual_H32": {
+                "centroid_w2_px": 3.480033547823794,
+                "ball_detect_rate_pct": 100.0,
+                "psnr_db": 35.06812402627067
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 10.701495213540772,
+                "ball_detect_rate_pct": 71.42857142857143,
+                "psnr_db": 24.37586150286155
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 8.203218613141294,
+                "ball_detect_rate_pct": 92.85714285714286,
+                "psnr_db": 25.354498079395146
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 17.892361406399917,
+                "ball_detect_rate_pct": 45.83333333333333,
+                "psnr_db": 29.973892915054346,
+                "branch_recall_pct": 22.916666666666664,
+                "ghost_mean_rate_pct": 54.166666666666664
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 13.299140329212761,
+                "ball_detect_rate_pct": 95.83333333333334,
+                "psnr_db": 26.241098950108665,
+                "branch_recall_pct": 45.83333333333333,
+                "ghost_mean_rate_pct": 4.166666666666666
+              },
+              "summary_cf_H16_w2_px": 5.312280074335888,
+              "summary_cf_H32_w2_px": 9.452356913341033,
+              "summary_fork_recall_pct": 34.375
+            }
+          }
+        },
+        "Veto1d_DetSemigroup_L2": {
+          "train": {
+            "n_params": 7995350,
+            "steps": 5000,
+            "train_wall_clock_s": 220.94549453631043,
+            "ms_per_step": 44.189098907262085,
+            "final_loss": 0.0033724585082381964,
+            "split_mode": "sym_half"
+          },
+          "eval": {
+            "factual_H16": {
+              "centroid_w2_px": 2.139284012784084,
+              "ball_detect_rate_pct": 96.42857142857143,
+              "psnr_db": 33.78550226446105
+            },
+            "cf_rev_H16": {
+              "centroid_w2_px": 7.994121559037443,
+              "ball_detect_rate_pct": 92.85714285714286,
+              "psnr_db": 22.961055179296206
+            },
+            "cf_turn90_H16": {
+              "centroid_w2_px": 6.221361282127328,
+              "ball_detect_rate_pct": 96.42857142857143,
+              "psnr_db": 23.825459109878853
+            },
+            "factual_H32": {
+              "centroid_w2_px": 3.3579879379331707,
+              "ball_detect_rate_pct": 96.42857142857143,
+              "psnr_db": 33.56112790379099
+            },
+            "cf_rev_H32": {
+              "centroid_w2_px": 9.8107286844382,
+              "ball_detect_rate_pct": 57.14285714285714,
+              "psnr_db": 24.777161419478208
+            },
+            "cf_turn90_H32": {
+              "centroid_w2_px": 7.978630004971379,
+              "ball_detect_rate_pct": 92.85714285714286,
+              "psnr_db": 25.057771080684272
+            },
+            "factual_fork_H16": {
+              "centroid_w2_px": 20.41746589275742,
+              "ball_detect_rate_pct": 0.0,
+              "psnr_db": 27.961986583852156,
+              "branch_recall_pct": 0.0,
+              "ghost_mean_rate_pct": 100.0
+            },
+            "cf_fork_H16": {
+              "centroid_w2_px": 10.347263447827705,
+              "ball_detect_rate_pct": 0.0,
+              "psnr_db": 27.11424917584129,
+              "branch_recall_pct": 0.0,
+              "ghost_mean_rate_pct": 100.0
+            },
+            "summary_cf_H16_w2_px": 7.107741420582386,
+            "summary_cf_H32_w2_px": 8.89467934470479,
+            "summary_fork_recall_pct": 0.0
+          },
+          "by_infer_mode": {
+            "nfe1_det": {
+              "factual_H16": {
+                "centroid_w2_px": 2.139284012784084,
+                "ball_detect_rate_pct": 96.42857142857143,
+                "psnr_db": 33.78550226446105
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 7.994121559037443,
+                "ball_detect_rate_pct": 92.85714285714286,
+                "psnr_db": 22.961055179296206
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 6.221361282127328,
+                "ball_detect_rate_pct": 96.42857142857143,
+                "psnr_db": 23.825459109878853
+              },
+              "factual_H32": {
+                "centroid_w2_px": 3.3579879379331707,
+                "ball_detect_rate_pct": 96.42857142857143,
+                "psnr_db": 33.56112790379099
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 9.8107286844382,
+                "ball_detect_rate_pct": 57.14285714285714,
+                "psnr_db": 24.777161419478208
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 7.978630004971379,
+                "ball_detect_rate_pct": 92.85714285714286,
+                "psnr_db": 25.057771080684272
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 20.41746589275742,
+                "ball_detect_rate_pct": 0.0,
+                "psnr_db": 27.961986583852156,
+                "branch_recall_pct": 0.0,
+                "ghost_mean_rate_pct": 100.0
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 10.347263447827705,
+                "ball_detect_rate_pct": 0.0,
+                "psnr_db": 27.11424917584129,
+                "branch_recall_pct": 0.0,
+                "ghost_mean_rate_pct": 100.0
+              },
+              "summary_cf_H16_w2_px": 7.107741420582386,
+              "summary_cf_H32_w2_px": 8.89467934470479,
+              "summary_fork_recall_pct": 0.0
+            }
+          }
+        }
+      },
+      "throughput": {
+        "batch_size": 32,
+        "H16_jump_2nfe_ms": 16.574035584926605,
+        "H16_jump_4nfe_d0_ms": 32.85184223204851,
+        "H16_jump_1nfe_ms": 8.426446840167046,
+        "H16_ar_2nfe_ms": 265.05968905985355,
+        "H16_ar_4nfe_d0_ms": 525.8274314925075,
+        "H16_ar_1nfe_ms": 134.58869643509388,
+        "H16_speedup_2nfe_vs_ar2nfe": 15.992465305246135,
+        "H16_speedup_4nfe_d0_vs_ar2nfe": 8.068335625978241,
+        "H16_speedup_4nfe_d0_vs_ar4nfe_d0": 16.006025713210633,
+        "H16_speedup_1nfe_vs_ar1nfe": 15.97217652801638,
+        "H32_jump_2nfe_ms": 33.10395199805498,
+        "H32_jump_4nfe_d0_ms": 65.66750761121511,
+        "H32_ar_2nfe_ms": 529.9948515370488,
+        "H32_speedup_2nfe_vs_ar2nfe": 16.010017522022405,
+        "H32_speedup_4nfe_d0_vs_ar2nfe": 8.070884228999319
+      }
+    },
+    "202": {
+      "arms": {
+        "CocycleFlow_WM": {
+          "train": {
+            "n_params": 7995350,
+            "steps": 5000,
+            "train_wall_clock_s": 447.76738802343607,
+            "ms_per_step": 89.55347760468722,
+            "final_loss": 0.012315635569393635,
+            "split_mode": "sym_half"
+          },
+          "eval": {
+            "factual_H16": {
+              "centroid_w2_px": 6.669251571632314,
+              "ball_detect_rate_pct": 92.74553571428571,
+              "psnr_db": 27.397064346724484
+            },
+            "cf_rev_H16": {
+              "centroid_w2_px": 13.81831399288453,
+              "ball_detect_rate_pct": 69.53125,
+              "psnr_db": 24.635207059534704
+            },
+            "cf_turn90_H16": {
+              "centroid_w2_px": 12.577751866654953,
+              "ball_detect_rate_pct": 83.92857142857143,
+              "psnr_db": 25.450871914840985
+            },
+            "factual_H32": {
+              "centroid_w2_px": 12.183693430903334,
+              "ball_detect_rate_pct": 86.27232142857143,
+              "psnr_db": 30.22819732269372
+            },
+            "cf_rev_H32": {
+              "centroid_w2_px": 13.67920187215823,
+              "ball_detect_rate_pct": 59.82142857142857,
+              "psnr_db": 24.919241726096676
+            },
+            "cf_turn90_H32": {
+              "centroid_w2_px": 16.07835932176664,
+              "ball_detect_rate_pct": 75.78125,
+              "psnr_db": 25.80453542279222
+            },
+            "factual_fork_H16": {
+              "centroid_w2_px": 14.261682867615505,
+              "ball_detect_rate_pct": 65.75520833333334,
+              "psnr_db": 26.901441751965603,
+              "branch_recall_pct": 22.916666666666664,
+              "ghost_mean_rate_pct": 68.61979166666666
+            },
+            "cf_fork_H16": {
+              "centroid_w2_px": 12.083197393963161,
+              "ball_detect_rate_pct": 51.302083333333336,
+              "psnr_db": 26.576466300248068,
+              "branch_recall_pct": 2.083333333333333,
+              "ghost_mean_rate_pct": 67.83854166666666
+            },
+            "summary_cf_H16_w2_px": 13.198032929769742,
+            "summary_cf_H32_w2_px": 14.878780596962436,
+            "summary_fork_recall_pct": 12.499999999999998
+          },
+          "by_infer_mode": {
+            "nfe2_sc": {
+              "factual_H16": {
+                "centroid_w2_px": 6.669251571632314,
+                "ball_detect_rate_pct": 92.74553571428571,
+                "psnr_db": 27.397064346724484
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 13.81831399288453,
+                "ball_detect_rate_pct": 69.53125,
+                "psnr_db": 24.635207059534704
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 12.577751866654953,
+                "ball_detect_rate_pct": 83.92857142857143,
+                "psnr_db": 25.450871914840985
+              },
+              "factual_H32": {
+                "centroid_w2_px": 12.183693430903334,
+                "ball_detect_rate_pct": 86.27232142857143,
+                "psnr_db": 30.22819732269372
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 13.67920187215823,
+                "ball_detect_rate_pct": 59.82142857142857,
+                "psnr_db": 24.919241726096676
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 16.07835932176664,
+                "ball_detect_rate_pct": 75.78125,
+                "psnr_db": 25.80453542279222
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 14.261682867615505,
+                "ball_detect_rate_pct": 65.75520833333334,
+                "psnr_db": 26.901441751965603,
+                "branch_recall_pct": 22.916666666666664,
+                "ghost_mean_rate_pct": 68.61979166666666
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 12.083197393963161,
+                "ball_detect_rate_pct": 51.302083333333336,
+                "psnr_db": 26.576466300248068,
+                "branch_recall_pct": 2.083333333333333,
+                "ghost_mean_rate_pct": 67.83854166666666
+              },
+              "summary_cf_H16_w2_px": 13.198032929769742,
+              "summary_cf_H32_w2_px": 14.878780596962436,
+              "summary_fork_recall_pct": 12.499999999999998
+            },
+            "nfe4_d0": {
+              "factual_H16": {
+                "centroid_w2_px": 7.177449529278511,
+                "ball_detect_rate_pct": 88.16964285714286,
+                "psnr_db": 27.53589730095654
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 15.963774658189932,
+                "ball_detect_rate_pct": 54.12946428571429,
+                "psnr_db": 24.593730695497488
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 15.62683058493144,
+                "ball_detect_rate_pct": 68.08035714285714,
+                "psnr_db": 25.32231792642737
+              },
+              "factual_H32": {
+                "centroid_w2_px": 15.056205675565346,
+                "ball_detect_rate_pct": 77.56696428571429,
+                "psnr_db": 29.81240400564949
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 13.675463546266528,
+                "ball_detect_rate_pct": 44.419642857142854,
+                "psnr_db": 24.90554385797315
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 19.328278061500246,
+                "ball_detect_rate_pct": 58.59375,
+                "psnr_db": 25.551081995434007
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 16.228471712989947,
+                "ball_detect_rate_pct": 50.520833333333336,
+                "psnr_db": 26.77771174519437,
+                "branch_recall_pct": 16.666666666666664,
+                "ghost_mean_rate_pct": 78.64583333333334
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 11.848545076900683,
+                "ball_detect_rate_pct": 40.49479166666667,
+                "psnr_db": 26.488801683852895,
+                "branch_recall_pct": 0.0,
+                "ghost_mean_rate_pct": 79.42708333333334
+              },
+              "summary_cf_H16_w2_px": 15.795302621560687,
+              "summary_cf_H32_w2_px": 16.501870803883385,
+              "summary_fork_recall_pct": 8.333333333333332
+            }
+          }
+        },
+        "Veto1b_DirectMultiHorizon_FM": {
+          "train": {
+            "n_params": 7995350,
+            "steps": 5000,
+            "train_wall_clock_s": 390.7720369435847,
+            "ms_per_step": 78.15440738871693,
+            "final_loss": 0.01030709594488144,
+            "split_mode": "none"
+          },
+          "eval": {
+            "factual_H16": {
+              "centroid_w2_px": 6.159502851717816,
+              "ball_detect_rate_pct": 92.85714285714286,
+              "psnr_db": 28.117573630223127
+            },
+            "cf_rev_H16": {
+              "centroid_w2_px": 24.499496056997593,
+              "ball_detect_rate_pct": 64.0625,
+              "psnr_db": 23.600939036216168
+            },
+            "cf_turn90_H16": {
+              "centroid_w2_px": 16.131274218672107,
+              "ball_detect_rate_pct": 85.9375,
+              "psnr_db": 23.50668979254086
+            },
+            "factual_H32": {
+              "centroid_w2_px": 9.689315985509845,
+              "ball_detect_rate_pct": 93.41517857142857,
+              "psnr_db": 31.08624805920781
+            },
+            "cf_rev_H32": {
+              "centroid_w2_px": 14.502932741553163,
+              "ball_detect_rate_pct": 53.34821428571429,
+              "psnr_db": 24.927715126657493
+            },
+            "cf_turn90_H32": {
+              "centroid_w2_px": 13.795008439351317,
+              "ball_detect_rate_pct": 83.81696428571429,
+              "psnr_db": 26.636067985736798
+            },
+            "factual_fork_H16": {
+              "centroid_w2_px": 14.226991767002682,
+              "ball_detect_rate_pct": 66.14583333333334,
+              "psnr_db": 26.865978602194684,
+              "branch_recall_pct": 22.916666666666664,
+              "ghost_mean_rate_pct": 69.40104166666666
+            },
+            "cf_fork_H16": {
+              "centroid_w2_px": 29.668691013425644,
+              "ball_detect_rate_pct": 90.36458333333334,
+              "psnr_db": 24.737982380545464,
+              "branch_recall_pct": 0.0,
+              "ghost_mean_rate_pct": 79.296875
+            },
+            "summary_cf_H16_w2_px": 20.315385137834852,
+            "summary_cf_H32_w2_px": 14.14897059045224,
+            "summary_fork_recall_pct": 11.458333333333332
+          },
+          "by_infer_mode": {
+            "nfe2_sc": {
+              "factual_H16": {
+                "centroid_w2_px": 6.159502851717816,
+                "ball_detect_rate_pct": 92.85714285714286,
+                "psnr_db": 28.117573630223127
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 24.499496056997593,
+                "ball_detect_rate_pct": 64.0625,
+                "psnr_db": 23.600939036216168
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 16.131274218672107,
+                "ball_detect_rate_pct": 85.9375,
+                "psnr_db": 23.50668979254086
+              },
+              "factual_H32": {
+                "centroid_w2_px": 9.689315985509845,
+                "ball_detect_rate_pct": 93.41517857142857,
+                "psnr_db": 31.08624805920781
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 14.502932741553163,
+                "ball_detect_rate_pct": 53.34821428571429,
+                "psnr_db": 24.927715126657493
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 13.795008439351317,
+                "ball_detect_rate_pct": 83.81696428571429,
+                "psnr_db": 26.636067985736798
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 14.226991767002682,
+                "ball_detect_rate_pct": 66.14583333333334,
+                "psnr_db": 26.865978602194684,
+                "branch_recall_pct": 22.916666666666664,
+                "ghost_mean_rate_pct": 69.40104166666666
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 29.668691013425644,
+                "ball_detect_rate_pct": 90.36458333333334,
+                "psnr_db": 24.737982380545464,
+                "branch_recall_pct": 0.0,
+                "ghost_mean_rate_pct": 79.296875
+              },
+              "summary_cf_H16_w2_px": 20.315385137834852,
+              "summary_cf_H32_w2_px": 14.14897059045224,
+              "summary_fork_recall_pct": 11.458333333333332
+            },
+            "nfe4_d0": {
+              "factual_H16": {
+                "centroid_w2_px": 6.445907206411988,
+                "ball_detect_rate_pct": 90.84821428571429,
+                "psnr_db": 28.451684863104305
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 24.536410900839762,
+                "ball_detect_rate_pct": 56.69642857142857,
+                "psnr_db": 23.693836576428993
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 16.409601136208302,
+                "ball_detect_rate_pct": 81.13839285714286,
+                "psnr_db": 23.58673914593902
+              },
+              "factual_H32": {
+                "centroid_w2_px": 10.537251124441662,
+                "ball_detect_rate_pct": 89.50892857142857,
+                "psnr_db": 31.33526757766279
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 14.09645613321725,
+                "ball_detect_rate_pct": 45.089285714285715,
+                "psnr_db": 24.941190382251936
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 14.467664754116132,
+                "ball_detect_rate_pct": 79.57589285714286,
+                "psnr_db": 26.711873143312584
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 15.12562581500071,
+                "ball_detect_rate_pct": 58.723958333333336,
+                "psnr_db": 26.79409987732429,
+                "branch_recall_pct": 14.583333333333334,
+                "ghost_mean_rate_pct": 73.95833333333334
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 28.01865500076966,
+                "ball_detect_rate_pct": 80.20833333333334,
+                "psnr_db": 25.119606356590765,
+                "branch_recall_pct": 0.0,
+                "ghost_mean_rate_pct": 82.421875
+              },
+              "summary_cf_H16_w2_px": 20.473006018524032,
+              "summary_cf_H32_w2_px": 14.28206044366669,
+              "summary_fork_recall_pct": 7.291666666666667
+            }
+          }
+        },
+        "Veto1b_EqWallClock": {
+          "train": {
+            "n_params": 7995350,
+            "steps": 5570,
+            "train_wall_clock_s": 448.6248366981745,
+            "ms_per_step": 80.54305865317316,
+            "final_loss": NaN,
+            "split_mode": "none"
+          },
+          "eval": {
+            "factual_H16": {
+              "centroid_w2_px": 5.980796207076922,
+              "ball_detect_rate_pct": 93.30357142857143,
+              "psnr_db": 28.514316560044318
+            },
+            "cf_rev_H16": {
+              "centroid_w2_px": 24.147856074179632,
+              "ball_detect_rate_pct": 65.51339285714286,
+              "psnr_db": 23.632351893372583
+            },
+            "cf_turn90_H16": {
+              "centroid_w2_px": 15.713814082057947,
+              "ball_detect_rate_pct": 86.94196428571429,
+              "psnr_db": 23.479367497776387
+            },
+            "factual_H32": {
+              "centroid_w2_px": 10.235779525540355,
+              "ball_detect_rate_pct": 92.96875,
+              "psnr_db": 31.469654277389935
+            },
+            "cf_rev_H32": {
+              "centroid_w2_px": 14.283875219760318,
+              "ball_detect_rate_pct": 57.8125,
+              "psnr_db": 24.898458139942168
+            },
+            "cf_turn90_H32": {
+              "centroid_w2_px": 12.960979581151204,
+              "ball_detect_rate_pct": 87.38839285714286,
+              "psnr_db": 26.638467239172087
+            },
+            "factual_fork_H16": {
+              "centroid_w2_px": 13.00907258148473,
+              "ball_detect_rate_pct": 73.4375,
+              "psnr_db": 26.868837987385415,
+              "branch_recall_pct": 22.916666666666664,
+              "ghost_mean_rate_pct": 68.22916666666666
+            },
+            "cf_fork_H16": {
+              "centroid_w2_px": 28.85320135563913,
+              "ball_detect_rate_pct": 87.890625,
+              "psnr_db": 24.843534120089632,
+              "branch_recall_pct": 0.0,
+              "ghost_mean_rate_pct": 79.55729166666666
+            },
+            "summary_cf_H16_w2_px": 19.93083507811879,
+            "summary_cf_H32_w2_px": 13.622427400455761,
+            "summary_fork_recall_pct": 11.458333333333332
+          },
+          "by_infer_mode": {
+            "nfe2_sc": {
+              "factual_H16": {
+                "centroid_w2_px": 5.980796207076922,
+                "ball_detect_rate_pct": 93.30357142857143,
+                "psnr_db": 28.514316560044318
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 24.147856074179632,
+                "ball_detect_rate_pct": 65.51339285714286,
+                "psnr_db": 23.632351893372583
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 15.713814082057947,
+                "ball_detect_rate_pct": 86.94196428571429,
+                "psnr_db": 23.479367497776387
+              },
+              "factual_H32": {
+                "centroid_w2_px": 10.235779525540355,
+                "ball_detect_rate_pct": 92.96875,
+                "psnr_db": 31.469654277389935
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 14.283875219760318,
+                "ball_detect_rate_pct": 57.8125,
+                "psnr_db": 24.898458139942168
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 12.960979581151204,
+                "ball_detect_rate_pct": 87.38839285714286,
+                "psnr_db": 26.638467239172087
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 13.00907258148473,
+                "ball_detect_rate_pct": 73.4375,
+                "psnr_db": 26.868837987385415,
+                "branch_recall_pct": 22.916666666666664,
+                "ghost_mean_rate_pct": 68.22916666666666
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 28.85320135563913,
+                "ball_detect_rate_pct": 87.890625,
+                "psnr_db": 24.843534120089632,
+                "branch_recall_pct": 0.0,
+                "ghost_mean_rate_pct": 79.55729166666666
+              },
+              "summary_cf_H16_w2_px": 19.93083507811879,
+              "summary_cf_H32_w2_px": 13.622427400455761,
+              "summary_fork_recall_pct": 11.458333333333332
+            },
+            "nfe4_d0": {
+              "factual_H16": {
+                "centroid_w2_px": 5.706131137914811,
+                "ball_detect_rate_pct": 92.74553571428571,
+                "psnr_db": 28.922252643353563
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 23.61382657734781,
+                "ball_detect_rate_pct": 58.92857142857143,
+                "psnr_db": 23.645843189380173
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 15.641014079811319,
+                "ball_detect_rate_pct": 83.48214285714286,
+                "psnr_db": 23.573099535754434
+              },
+              "factual_H32": {
+                "centroid_w2_px": 10.26457318208813,
+                "ball_detect_rate_pct": 90.625,
+                "psnr_db": 31.465684494621062
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 13.645220975908314,
+                "ball_detect_rate_pct": 52.79017857142857,
+                "psnr_db": 24.88644035100972
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 12.51011079595297,
+                "ball_detect_rate_pct": 85.9375,
+                "psnr_db": 26.840142558800068
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 13.532504528572739,
+                "ball_detect_rate_pct": 68.61979166666666,
+                "psnr_db": 26.759613202137075,
+                "branch_recall_pct": 18.75,
+                "ghost_mean_rate_pct": 73.30729166666666
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 27.356110683733572,
+                "ball_detect_rate_pct": 79.42708333333334,
+                "psnr_db": 25.0894014862732,
+                "branch_recall_pct": 0.0,
+                "ghost_mean_rate_pct": 84.375
+              },
+              "summary_cf_H16_w2_px": 19.627420328579564,
+              "summary_cf_H32_w2_px": 13.077665885930642,
+              "summary_fork_recall_pct": 9.375
+            }
+          }
+        },
+        "Veto1a_AR_1step_Shortcut": {
+          "train": {
+            "n_params": 7995350,
+            "steps": 5000,
+            "train_wall_clock_s": 502.7237358354032,
+            "ms_per_step": 100.54474716708064,
+            "final_loss": 0.009252562187612057,
+            "split_mode": "none"
+          },
+          "eval": {
+            "factual_H16": {
+              "centroid_w2_px": 5.143646125368396,
+              "ball_detect_rate_pct": 96.31696428571429,
+              "psnr_db": 27.4556833062209
+            },
+            "cf_rev_H16": {
+              "centroid_w2_px": 7.705457827487815,
+              "ball_detect_rate_pct": 95.08928571428571,
+              "psnr_db": 24.744630365808565
+            },
+            "cf_turn90_H16": {
+              "centroid_w2_px": 6.153196614141285,
+              "ball_detect_rate_pct": 94.53125,
+              "psnr_db": 25.81626669629129
+            },
+            "factual_H32": {
+              "centroid_w2_px": 8.189013988882996,
+              "ball_detect_rate_pct": 91.40625,
+              "psnr_db": 30.320770701508504
+            },
+            "cf_rev_H32": {
+              "centroid_w2_px": 12.098879195921484,
+              "ball_detect_rate_pct": 90.17857142857143,
+              "psnr_db": 24.637614607315044
+            },
+            "cf_turn90_H32": {
+              "centroid_w2_px": 10.282434039771276,
+              "ball_detect_rate_pct": 91.51785714285714,
+              "psnr_db": 25.61820161016552
+            },
+            "factual_fork_H16": {
+              "centroid_w2_px": 15.003931027014062,
+              "ball_detect_rate_pct": 60.026041666666664,
+              "psnr_db": 27.054001135037357,
+              "branch_recall_pct": 35.41666666666667,
+              "ghost_mean_rate_pct": 61.197916666666664
+            },
+            "cf_fork_H16": {
+              "centroid_w2_px": 10.73944267957251,
+              "ball_detect_rate_pct": 54.557291666666664,
+              "psnr_db": 26.54849475625633,
+              "branch_recall_pct": 6.25,
+              "ghost_mean_rate_pct": 59.635416666666664
+            },
+            "summary_cf_H16_w2_px": 6.9293272208145495,
+            "summary_cf_H32_w2_px": 11.190656617846379,
+            "summary_fork_recall_pct": 20.833333333333336
+          },
+          "by_infer_mode": {
+            "nfe2_sc": {
+              "factual_H16": {
+                "centroid_w2_px": 5.143646125368396,
+                "ball_detect_rate_pct": 96.31696428571429,
+                "psnr_db": 27.4556833062209
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 7.705457827487815,
+                "ball_detect_rate_pct": 95.08928571428571,
+                "psnr_db": 24.744630365808565
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 6.153196614141285,
+                "ball_detect_rate_pct": 94.53125,
+                "psnr_db": 25.81626669629129
+              },
+              "factual_H32": {
+                "centroid_w2_px": 8.189013988882996,
+                "ball_detect_rate_pct": 91.40625,
+                "psnr_db": 30.320770701508504
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 12.098879195921484,
+                "ball_detect_rate_pct": 90.17857142857143,
+                "psnr_db": 24.637614607315044
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 10.282434039771276,
+                "ball_detect_rate_pct": 91.51785714285714,
+                "psnr_db": 25.61820161016552
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 15.003931027014062,
+                "ball_detect_rate_pct": 60.026041666666664,
+                "psnr_db": 27.054001135037357,
+                "branch_recall_pct": 35.41666666666667,
+                "ghost_mean_rate_pct": 61.197916666666664
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 10.73944267957251,
+                "ball_detect_rate_pct": 54.557291666666664,
+                "psnr_db": 26.54849475625633,
+                "branch_recall_pct": 6.25,
+                "ghost_mean_rate_pct": 59.635416666666664
+              },
+              "summary_cf_H16_w2_px": 6.9293272208145495,
+              "summary_cf_H32_w2_px": 11.190656617846379,
+              "summary_fork_recall_pct": 20.833333333333336
+            },
+            "nfe4_d0": {
+              "factual_H16": {
+                "centroid_w2_px": 4.322404054297395,
+                "ball_detect_rate_pct": 96.09375,
+                "psnr_db": 28.095037290358498
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 6.957545209971218,
+                "ball_detect_rate_pct": 93.97321428571429,
+                "psnr_db": 25.0154035587496
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 5.562298790526859,
+                "ball_detect_rate_pct": 95.64732142857143,
+                "psnr_db": 25.8792125925325
+              },
+              "factual_H32": {
+                "centroid_w2_px": 6.709430578483794,
+                "ball_detect_rate_pct": 91.74107142857143,
+                "psnr_db": 31.12462941376444
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 10.49636270269894,
+                "ball_detect_rate_pct": 90.51339285714286,
+                "psnr_db": 24.38959495639033
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 8.853035407982803,
+                "ball_detect_rate_pct": 91.62946428571429,
+                "psnr_db": 25.689577921241884
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 14.81262369096577,
+                "ball_detect_rate_pct": 59.375,
+                "psnr_db": 26.787063204642834,
+                "branch_recall_pct": 31.25,
+                "ghost_mean_rate_pct": 71.35416666666666
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 9.966011964689896,
+                "ball_detect_rate_pct": 51.822916666666664,
+                "psnr_db": 26.47004329955588,
+                "branch_recall_pct": 8.333333333333332,
+                "ghost_mean_rate_pct": 68.61979166666666
+              },
+              "summary_cf_H16_w2_px": 6.2599220002490386,
+              "summary_cf_H32_w2_px": 9.674699055340872,
+              "summary_fork_recall_pct": 19.791666666666664
+            }
+          }
+        },
+        "Veto1c_FastLeWM_Det": {
+          "train": {
+            "n_params": 7995350,
+            "steps": 5000,
+            "train_wall_clock_s": 259.44167006388307,
+            "ms_per_step": 51.88833401277661,
+            "final_loss": 0.003009983105584979,
+            "split_mode": "none"
+          },
+          "eval": {
+            "factual_H16": {
+              "centroid_w2_px": 2.4815842463375204,
+              "ball_detect_rate_pct": 92.85714285714286,
+              "psnr_db": 33.96759208629616
+            },
+            "cf_rev_H16": {
+              "centroid_w2_px": 6.645635989648592,
+              "ball_detect_rate_pct": 92.85714285714286,
+              "psnr_db": 23.691507245755208
+            },
+            "cf_turn90_H16": {
+              "centroid_w2_px": 3.802293206336351,
+              "ball_detect_rate_pct": 92.85714285714286,
+              "psnr_db": 26.90781693384281
+            },
+            "factual_H32": {
+              "centroid_w2_px": 2.981890439358866,
+              "ball_detect_rate_pct": 96.42857142857143,
+              "psnr_db": 35.01280026173181
+            },
+            "cf_rev_H32": {
+              "centroid_w2_px": 13.39015851513007,
+              "ball_detect_rate_pct": 46.42857142857143,
+              "psnr_db": 24.07617739747254
+            },
+            "cf_turn90_H32": {
+              "centroid_w2_px": 8.878248036895382,
+              "ball_detect_rate_pct": 96.42857142857143,
+              "psnr_db": 24.303341530288826
+            },
+            "factual_fork_H16": {
+              "centroid_w2_px": 19.777489858592833,
+              "ball_detect_rate_pct": 25.0,
+              "psnr_db": 29.811287445665315,
+              "branch_recall_pct": 12.5,
+              "ghost_mean_rate_pct": 75.0
+            },
+            "cf_fork_H16": {
+              "centroid_w2_px": 11.706908573338074,
+              "ball_detect_rate_pct": 25.0,
+              "psnr_db": 25.71897098752662,
+              "branch_recall_pct": 8.333333333333332,
+              "ghost_mean_rate_pct": 75.0
+            },
+            "summary_cf_H16_w2_px": 5.223964597992471,
+            "summary_cf_H32_w2_px": 11.134203276012727,
+            "summary_fork_recall_pct": 10.416666666666666
+          },
+          "by_infer_mode": {
+            "nfe1_det": {
+              "factual_H16": {
+                "centroid_w2_px": 2.4815842463375204,
+                "ball_detect_rate_pct": 92.85714285714286,
+                "psnr_db": 33.96759208629616
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 6.645635989648592,
+                "ball_detect_rate_pct": 92.85714285714286,
+                "psnr_db": 23.691507245755208
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 3.802293206336351,
+                "ball_detect_rate_pct": 92.85714285714286,
+                "psnr_db": 26.90781693384281
+              },
+              "factual_H32": {
+                "centroid_w2_px": 2.981890439358866,
+                "ball_detect_rate_pct": 96.42857142857143,
+                "psnr_db": 35.01280026173181
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 13.39015851513007,
+                "ball_detect_rate_pct": 46.42857142857143,
+                "psnr_db": 24.07617739747254
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 8.878248036895382,
+                "ball_detect_rate_pct": 96.42857142857143,
+                "psnr_db": 24.303341530288826
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 19.777489858592833,
+                "ball_detect_rate_pct": 25.0,
+                "psnr_db": 29.811287445665315,
+                "branch_recall_pct": 12.5,
+                "ghost_mean_rate_pct": 75.0
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 11.706908573338074,
+                "ball_detect_rate_pct": 25.0,
+                "psnr_db": 25.71897098752662,
+                "branch_recall_pct": 8.333333333333332,
+                "ghost_mean_rate_pct": 75.0
+              },
+              "summary_cf_H16_w2_px": 5.223964597992471,
+              "summary_cf_H32_w2_px": 11.134203276012727,
+              "summary_fork_recall_pct": 10.416666666666666
+            }
+          }
+        },
+        "Veto1d_DetSemigroup_L2": {
+          "train": {
+            "n_params": 7995350,
+            "steps": 5000,
+            "train_wall_clock_s": 304.3828700557351,
+            "ms_per_step": 60.87657401114702,
+            "final_loss": 0.003735051490366459,
+            "split_mode": "sym_half"
+          },
+          "eval": {
+            "factual_H16": {
+              "centroid_w2_px": 2.5185411776505324,
+              "ball_detect_rate_pct": 96.42857142857143,
+              "psnr_db": 32.28687641230373
+            },
+            "cf_rev_H16": {
+              "centroid_w2_px": 6.784586956395414,
+              "ball_detect_rate_pct": 92.85714285714286,
+              "psnr_db": 24.257436672907854
+            },
+            "cf_turn90_H16": {
+              "centroid_w2_px": 6.432824544284867,
+              "ball_detect_rate_pct": 89.28571428571429,
+              "psnr_db": 24.181800608754
+            },
+            "factual_H32": {
+              "centroid_w2_px": 2.657803681450768,
+              "ball_detect_rate_pct": 100.0,
+              "psnr_db": 33.06607316944822
+            },
+            "cf_rev_H32": {
+              "centroid_w2_px": 10.830411036805993,
+              "ball_detect_rate_pct": 85.71428571428571,
+              "psnr_db": 24.11659812611075
+            },
+            "cf_turn90_H32": {
+              "centroid_w2_px": 7.057226058658712,
+              "ball_detect_rate_pct": 100.0,
+              "psnr_db": 24.623049985547652
+            },
+            "factual_fork_H16": {
+              "centroid_w2_px": 18.50382832703073,
+              "ball_detect_rate_pct": 41.66666666666667,
+              "psnr_db": 28.49621407231471,
+              "branch_recall_pct": 20.833333333333336,
+              "ghost_mean_rate_pct": 58.333333333333336
+            },
+            "cf_fork_H16": {
+              "centroid_w2_px": 10.452881544055495,
+              "ball_detect_rate_pct": 4.166666666666666,
+              "psnr_db": 26.979928824411022,
+              "branch_recall_pct": 2.083333333333333,
+              "ghost_mean_rate_pct": 95.83333333333334
+            },
+            "summary_cf_H16_w2_px": 6.608705750340141,
+            "summary_cf_H32_w2_px": 8.943818547732352,
+            "summary_fork_recall_pct": 11.458333333333334
+          },
+          "by_infer_mode": {
+            "nfe1_det": {
+              "factual_H16": {
+                "centroid_w2_px": 2.5185411776505324,
+                "ball_detect_rate_pct": 96.42857142857143,
+                "psnr_db": 32.28687641230373
+              },
+              "cf_rev_H16": {
+                "centroid_w2_px": 6.784586956395414,
+                "ball_detect_rate_pct": 92.85714285714286,
+                "psnr_db": 24.257436672907854
+              },
+              "cf_turn90_H16": {
+                "centroid_w2_px": 6.432824544284867,
+                "ball_detect_rate_pct": 89.28571428571429,
+                "psnr_db": 24.181800608754
+              },
+              "factual_H32": {
+                "centroid_w2_px": 2.657803681450768,
+                "ball_detect_rate_pct": 100.0,
+                "psnr_db": 33.06607316944822
+              },
+              "cf_rev_H32": {
+                "centroid_w2_px": 10.830411036805993,
+                "ball_detect_rate_pct": 85.71428571428571,
+                "psnr_db": 24.11659812611075
+              },
+              "cf_turn90_H32": {
+                "centroid_w2_px": 7.057226058658712,
+                "ball_detect_rate_pct": 100.0,
+                "psnr_db": 24.623049985547652
+              },
+              "factual_fork_H16": {
+                "centroid_w2_px": 18.50382832703073,
+                "ball_detect_rate_pct": 41.66666666666667,
+                "psnr_db": 28.49621407231471,
+                "branch_recall_pct": 20.833333333333336,
+                "ghost_mean_rate_pct": 58.333333333333336
+              },
+              "cf_fork_H16": {
+                "centroid_w2_px": 10.452881544055495,
+                "ball_detect_rate_pct": 4.166666666666666,
+                "psnr_db": 26.979928824411022,
+                "branch_recall_pct": 2.083333333333333,
+                "ghost_mean_rate_pct": 95.83333333333334
+              },
+              "summary_cf_H16_w2_px": 6.608705750340141,
+              "summary_cf_H32_w2_px": 8.943818547732352,
+              "summary_fork_recall_pct": 11.458333333333334
+            }
+          }
+        }
+      },
+      "throughput": {
+        "batch_size": 32,
+        "H16_jump_2nfe_ms": 22.57390022277832,
+        "H16_jump_4nfe_d0_ms": 44.746226258575916,
+        "H16_jump_1nfe_ms": 11.551662534475327,
+        "H16_ar_2nfe_ms": 362.38351464271545,
+        "H16_ar_4nfe_d0_ms": 714.5746804773808,
+        "H16_ar_1nfe_ms": 184.23852492123842,
+        "H16_speedup_2nfe_vs_ar2nfe": 16.053207955488805,
+        "H16_speedup_4nfe_d0_vs_ar2nfe": 8.098638587947116,
+        "H16_speedup_4nfe_d0_vs_ar4nfe_d0": 15.969495982701506,
+        "H16_speedup_1nfe_vs_ar1nfe": 15.94909168887061,
+        "H32_jump_2nfe_ms": 45.18260769546032,
+        "H32_jump_4nfe_d0_ms": 89.25150968134403,
+        "H32_ar_2nfe_ms": 725.6339000537992,
+        "H32_speedup_2nfe_vs_ar2nfe": 16.060027011825316,
+        "H32_speedup_4nfe_d0_vs_ar2nfe": 8.130214297153522
+      }
+    }
+  }
+}
