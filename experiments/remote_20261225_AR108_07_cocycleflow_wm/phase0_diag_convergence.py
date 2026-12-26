@@ -199,7 +199,7 @@ def main() -> int:
             )
         results["arms"][arm] = arm_out
 
-    out_path = "/root/qll/ar-exp/AR108-07/phase0_diag_convergence.json"
+    out_path = "/root/qll/ar-exp/AR108-07/phase0_diag_convergence_results.json"
     p0.atomic_write_json_no_bom(out_path, results)
     print(f"[DIAG DONE] Saved {out_path}", flush=True)
     return 0
