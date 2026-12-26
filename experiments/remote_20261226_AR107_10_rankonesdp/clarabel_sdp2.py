@@ -310,10 +310,25 @@ def solve_diagonal_perspective_lb(
     # Wait: verify with 1D example: y=1, X=1, lam=1, mu=0, k=1:
     #   Primal: min (1-b)^2 + b^2 = 1/2 at b=1/2.
     #   Dual: max_a 2a - a^2 - (2a)^2 / 4 = max_a 2a - 2a^2 = 1/2 at a=1/2! EXACT!
+    # Exact thin-QR reduction when n > p:
+    # Let X = U_X R_X (U_X orthonormal, R_X in R^{p x p}), y_tilde = U_X^T y, y_perp_sq = ||y||^2 - ||y_tilde||^2.
+    # By Pythagoras, ||y - X beta||^2 == y_perp_sq + ||y_tilde - R_X beta||^2 identically for all beta!
+    # Reduces dual dimension from n (e.g. 52,397 on BlogFeedback) to m = min(n, p) <= p (>200x faster, exact).
+    if n > p:
+        U_X, R_X = np.linalg.qr(X, mode="reduced")
+        y_red = U_X.T @ y
+        y_perp_sq = max(0.0, float(y0 - float(y_red @ y_red)))
+        X_red = np.ascontiguousarray(R_X, dtype=np.float64)
+        y_red = np.ascontiguousarray(y_red, dtype=np.float64)
+    else:
+        X_red = np.ascontiguousarray(X, dtype=np.float64)
+        y_red = np.ascontiguousarray(y, dtype=np.float64)
+        y_perp_sq = 0.0
+
     from scipy.optimize import minimize
 
     def neg_dual_and_grad(alpha: np.ndarray) -> Tuple[float, np.ndarray]:
-        xta = X.T @ alpha  # (p,)
+        xta = X_red.T @ alpha  # (p,)
         s = np.maximum(0.0, 2.0 * np.abs(xta) - mu)
         g = (s * s) / (4.0 * lam)
         # Top-k sum of g
@@ -322,17 +337,17 @@ def solve_diagonal_perspective_lb(
         else:
             idx = np.arange(p)
         topk_sum = float(np.sum(g[idx]))
-        dual_val = float(2.0 * (y @ alpha) - (alpha @ alpha) - topk_sum)
+        dual_val = float(y_perp_sq + 2.0 * (y_red @ alpha) - (alpha @ alpha) - topk_sum)
         # Subgradient w.r.t. alpha
         w_p = np.zeros(p, dtype=np.float64)
         w_p[idx] = (s[idx] / lam) * np.sign(xta[idx])
-        grad = 2.0 * y - 2.0 * alpha - (X @ w_p)
+        grad = 2.0 * y_red - 2.0 * alpha - (X_red @ w_p)
         return -dual_val, -grad
 
-    # Warm start from ridge residual
-    Q = X.T @ X + lam * np.eye(p)
-    beta_r = np.linalg.solve(Q, X.T @ y)
-    alpha0 = y - X @ beta_r
+    # Warm start from ridge residual in reduced QR space
+    Q = X_red.T @ X_red + lam * np.eye(p)
+    beta_r = np.linalg.solve(Q, X_red.T @ y_red)
+    alpha0 = y_red - X_red @ beta_r
     res = minimize(
         neg_dual_and_grad,
         alpha0,

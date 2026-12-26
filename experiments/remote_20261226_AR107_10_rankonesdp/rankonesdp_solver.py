@@ -128,6 +128,13 @@ class NativeBackend:
             _c_int_p, _c_int_p, _c_double_p, _c_int_p,
         ]
 
+        if is_gpu and hasattr(self.lib, "gpu_proj_psd3x3_dev"):
+            self.proj_psd3x3_dev = self.lib.gpu_proj_psd3x3_dev
+            self.proj_psd3x3_dev.argtypes = [ct.c_int, ct.c_void_p, ct.c_void_p]
+            self.proj_psd3x3_dev.restype = None
+        else:
+            self.proj_psd3x3_dev = None
+
 
 def _congruence_scale(Q: np.ndarray, c: np.ndarray, y0: float, mu: float):
     sigma = max(float(y0), 1e-8)
@@ -173,8 +180,13 @@ def _unscale_duals(
 
 def _matrix_free_min_eigs_R(
     Q_hat: np.ndarray, Y3: np.ndarray, W6: np.ndarray,
-    ei: np.ndarray, ej: np.ndarray, n_eigs: int = 4,
+    ei: np.ndarray, ej: np.ndarray, n_eigs: int = 4, use_gpu: bool = False,
 ) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Exact smallest eigenpairs of R = Q_hat - M_SDD for negative-curvature BM escape.
+    Fixes Proposal A Bug 1: never silently swallow ARPACK ArpackNoConvergence at p >= 500.
+    Uses A100 FP64 torch.linalg.eigh (p <= 2000, ~3-15ms) or dense scipy.linalg.eigh (p <= 1200).
+    """
     p = Q_hat.shape[0]
     d_diag = Y3[:, 2].copy()
     E = len(ei)
@@ -185,13 +197,27 @@ def _matrix_free_min_eigs_R(
     else:
         c_e = None
 
-    if p <= 250:
+    k_req = min(n_eigs, p)
+    if use_gpu and p <= 2000:
+        import torch
         R = Q_hat.copy()
         R.flat[:: p + 1] -= d_diag
         if E > 0:
             np.add.at(R, (ei, ej), -c_e)
             np.add.at(R, (ej, ei), -c_e)
-        return scipy.linalg.eigh(R, subset_by_index=[0, min(n_eigs - 1, p - 1)])
+        Rt = torch.as_tensor(R, dtype=torch.float64, device="cuda")
+        vals_t, vecs_t = torch.linalg.eigh(Rt)
+        vals = vals_t[:k_req].detach().cpu().numpy()
+        vecs = vecs_t[:, :k_req].detach().cpu().numpy()
+        return vals, vecs
+
+    if p <= 1200:
+        R = Q_hat.copy()
+        R.flat[:: p + 1] -= d_diag
+        if E > 0:
+            np.add.at(R, (ei, ej), -c_e)
+            np.add.at(R, (ej, ei), -c_e)
+        return scipy.linalg.eigh(R, subset_by_index=[0, k_req - 1])
 
     def matvec(v: np.ndarray) -> np.ndarray:
         out = Q_hat @ v - d_diag * v
@@ -202,11 +228,17 @@ def _matrix_free_min_eigs_R(
 
     linop = spla.LinearOperator((p, p), matvec=matvec, dtype=np.float64)
     try:
-        vals, vecs = spla.eigsh(linop, k=min(n_eigs, p - 2), which="SA", tol=1e-5, maxiter=80)
+        ncv = min(p, max(24, 4 * k_req + 8))
+        vals, vecs = spla.eigsh(linop, k=min(k_req, p - 2), which="SA", tol=1e-4, maxiter=1000, ncv=ncv)
         order = np.argsort(vals)
         return vals[order], vecs[:, order]
     except Exception:
-        return np.array([0.0]), np.zeros((p, 1))
+        R = Q_hat.copy()
+        R.flat[:: p + 1] -= d_diag
+        if E > 0:
+            np.add.at(R, (ei, ej), -c_e)
+            np.add.at(R, (ej, ei), -c_e)
+        return scipy.linalg.eigh(R, subset_by_index=[0, k_req - 1])
 
 
 def verify_gpu_gradient_fd(gpu_backend: NativeBackend, seed: int = 42) -> float:
@@ -289,6 +321,8 @@ def solve_rankonesdp(
     ub0: Optional[float] = None,
     certify: bool = True,
     cert_polish: bool = True,
+    dual_polish_gpu: bool = False,
+    dual_polish_screen: bool = False,
     seed: int = 42,
     tol_pfeas: float = 3e-5,
 ) -> Dict:
@@ -519,7 +553,9 @@ def solve_rankonesdp(
                     handle, _dp(beta), _dp(V), _dp(z),
                     _dp(Y3), _dp(W6), _dp(lam_z), _dp(xi),
                 )
-            vals_R, vecs_R = _matrix_free_min_eigs_R(Q_hat, Y3, W6, ei, ej, n_eigs=6)
+            vals_R, vecs_R = _matrix_free_min_eigs_R(
+                Q_hat, Y3, W6, ei, ej, n_eigs=6, use_gpu=backend.is_gpu
+            )
             neg_idx = np.where(vals_R < -5e-5)[0]
             if len(neg_idx) > 0:
                 add_r = min(len(neg_idx), r_max_eff - r)
@@ -584,13 +620,36 @@ def solve_rankonesdp(
     Y_orig, W_orig, theta_orig, nu_orig, xi_orig = _unscale_duals(Y3, W6, xi, ei, ej, sigma, gamma)
     pairs_arr = np.column_stack([ei, ej]).astype(np.int32) if E > 0 else np.zeros((0, 2), dtype=np.int32)
 
+    dual_polish_info = None
+    if dual_polish_gpu and backend.is_gpu:
+        from dual_polish_gpu import gpu_dual_feasible_barrier_polish
+        dp_res = gpu_dual_feasible_barrier_polish(
+            Q=Q, c=c, y0=y0, k=k,
+            Y_init=Y_orig, W_init=W_orig, pairs_init=pairs_arr,
+            xi=xi_orig, mu=mu,
+            gpu_backend=backend,
+            allow_dual_screen=(dual_polish_screen and mode == "dynamic"),
+            max_active_pairs=E_max,
+            max_add_pairs=B_per_round,
+        )
+        Y_orig = dp_res["Y_orig"]
+        W_orig = dp_res["W_orig"]
+        theta_orig = dp_res["theta_orig"]
+        nu_orig = dp_res["nu_orig"]
+        pairs_arr = dp_res["pairs"]
+        E = len(pairs_arr)
+        dual_polish_info = dp_res["info"]
+
     cert_polished = None
     if certify:
         cert_polished = compute_rump_certificate(
             Q, c, y0, k, Y_orig, W_orig, theta_orig, nu_orig, pairs_arr,
             xi=xi_orig, lam=lam, mu=mu, ub0=ub0,
-            do_polish=cert_polish, polish_steps=20, use_gpu=backend.is_gpu,
+            do_polish=(cert_polish and not dual_polish_gpu),
+            polish_steps=20, use_gpu=backend.is_gpu,
         )
+        if dual_polish_info is not None:
+            cert_polished["dual_polish_gpu"] = dual_polish_info
 
     total_time_s = time.perf_counter() - t_start
     return {

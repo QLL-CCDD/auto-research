@@ -977,4 +977,10 @@ void gpu_solver_screen_pairs(
     }
 }
 
+void gpu_proj_psd3x3_dev(int N, const double* d_in6, double* d_out6) {
+    if (N <= 0) return;
+    int blk = (N + 255) / 256;
+    k_proj_psd3x3_only<<<blk, 256>>>(N, d_in6, d_out6);
+}
+
 } // extern "C"
