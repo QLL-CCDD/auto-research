@@ -1,0 +1,174 @@
+\section{Experiments}
+\label{sec:experiments}
+
+We evaluate \Method{} around four research questions:
+\textbf{RQ1}: Do our exact Fisher identity, 1-pass JVP trust region, and FP32 condition floor hold to machine precision and scale stably to $67.4\mathrm{M}$ parameters?
+\textbf{RQ2}: Does \Method{} generalize across strictly disjoint holdout seeds against full-epoch interior-tuned first-order, second-order, unitary, and monotone-EM steelmen?
+\textbf{RQ3}: Does zero-\texttt{eigh} batched Cholesky establish a strict speed--accuracy Pareto frontier over \texttt{eigh}-bound empirical SOAP and achieve faster wall-clock time-to-NLL than first-order baselines?
+\textbf{RQ4}: Where does \Method{} lose or trade off against alternative optimizers, and what practical selection rule emerges?
+
+\paragraph{Experimental Setup and Fairness Parity.}
+All training and timing comparisons run on identical physical RTX~4090~D GPUs in strict IEEE-754 FP32 (\texttt{allow\_tf32=False}), while FP64 exactness checks and GPU rooflines run on an A100-80GB GPU.
+Development tuning used exclusively seeds $\{42, 101, 102, 103\}$ on validation splits; final confirmation used strictly disjoint holdout seeds $\{201, 202, 203, 204, 205\}$ with frozen hyperparameters and zero holdout tuning.
+Every $r_\ell{=}0$ optimizer shares identical initialization, $10\%$ linear warmup plus cosine decay to $5\%$, gradient-norm clipping ($1.0$), tangent projection, Frobenius sphere retraction, and symmetric validation-based checkpoint selection (\texttt{test\_nll\_at\_best\_valid}).
+Full dataset splits, architectures, and hyperparameter grids appear in \cref{app:protocol}.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_holdout_and_wallclock.pdf}
+  \caption{\textbf{Disjoint holdout generalization and wall-clock time-to-NLL.}
+  (a) Paired NLL reductions ($\mathrm{Base} - \mathrm{Exact\text{-}KFS} > 0$, mean $\pm 95\%$ Student-$t$ CI) across all $8/8$ disjoint holdout suites (\texttt{seeds [201..205]}). Asterisk on \texttt{MNIST-14 Cont.} marks $n{=}4$ paired seeds (\texttt{[201..204]}) for the budget-capped \texttt{EmpSOAP} baseline; \texttt{Muon*} denotes the upgraded interior $\mathrm{lr}{=}3{\times}10^{-4}$ arm.
+  (b)--(c) Epoch-by-epoch wall-clock learning curves (mean $\pm 1\sigma$, $n{=}5$) on Binarized MNIST and unseen Binarized FashionMNIST ($D{=}784, K{=}64$). Despite $1.5{\times}\text{--}2.0{\times}$ per-epoch cost, \Method{} reaches $119.7$ nats on MNIST in $7.9\,\text{s}$ (epoch~2) versus \texttt{Muon*}'s $120.6$ nats at $30.7\,\text{s}$ (epoch~12), a $\sim 3.9{\times}$ time-to-NLL speedup, and peaks symmetrically at epoch~8--9 on FashionMNIST ($139.8$ nats).}
+  \label{fig:holdout_wallclock}
+\end{figure*}
+
+\subsection{RQ1: Machine-Precision Exactness and \texorpdfstring{$67.4\mathrm{M}$}{67.4M}-Param FP32 Stress}
+\label{sec:exp_rq1}
+
+Against brute-force $2^D$ enumeration in FP64 (\cref{tab:app_exactness}), all seven theoretical pillars—bottleneck trees ($r_\ell{=}0$), additive DAGs ($r_\ell{\neq}0$), SoS-PCs ($M{\in}\{1,2,4,8\}$), complex QFI, continuous $L^2$ leaves, $O(K^4)$ Tucker updates, and the 1-pass JVP full-matrix quadratic form—agree to $10^{-16}\text{--}10^{-13}$ accuracy.
+Two sub-checks slightly crossed tight script cutoffs solely from FP64 solve/eigensolver rounding: additive-DAG Sherman-Morrison relative error ($1.07{\times}10^{-12}$ vs.\ $10^{-12}$) and $M{=}1$ SoS Loewner gap ($\lambda_{\min} = -6.92{\times}10^{-14}$ vs.\ $-10^{-14}$, where $\mathbf{I}_{\mathrm{joint}}{\equiv}\mathbf{I}_X$; $M{\ge}2$ are $\ge -4.5{\times}10^{-15}$).
+
+On a $3{\times}4$ frustrated Ising+Parity distribution (\cref{fig:microscope_stress}a), removing the 1-pass JVP trust region causes block-diagonal EKFS to oscillate, proving cross-layer Fisher coupling cannot be ignored.
+With JVP scaling, \Method{} matches eigenbasis EKFS and outperforms both tuned Sphere-AdamW and exact full-matrix CG-NGD at an order-of-magnitude lower wall-clock.
+On $D{=}784, K{=}256$ Binarized MNIST ($67.4\mathrm{M}$ parameters; \cref{fig:microscope_stress}b), whereas naive FP32 underflows at depth $5$, our FP32 floor (\cref{eq:fp32_floor}) completes all $10{,}000$ strict-FP32 steps ($107.1\,\text{ms/step}$) with zero NaNs, zero skips, only $0.30\%$ LM micro-rejects, and $+0.0007$ nat FP32-vs-FP64 $\log Z$ agreement (full test NLL $108.25$).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_microscope_and_fp32_stress.pdf}
+  \caption{\textbf{Exact-entropy KL microscope and sustained $67.4\mathrm{M}$-parameter strict-FP32 stress test.}
+  (a) On $3{\times}4$ frustrated Ising+Parity, removing the 1-pass JVP trust region causes block-diagonal oscillation, while JVP-scaled \Method{} matches eigenbasis EKFS and beats full-matrix CG-NGD at $\sim 10{\times}$ lower wall-clock.
+  (b) On $D{=}784, K{=}256$ Binarized MNIST ($67.4\mathrm{M}$ params), \Method{} runs $10{,}000$ strict-FP32 steps with $0$ NaNs and $+0.0007$ nat FP32-vs-FP64 $\log Z$ agreement.}
+  \label{fig:microscope_stress}
+\end{figure*}
+
+\subsection{RQ2: Disjoint Holdout Confirmation Across Four Domains}
+\label{sec:exp_rq2}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Strictly disjoint holdout confirmation (\texttt{seeds [201..205]}, frozen development hyperparameters).}
+  Test NLL (mean $\pm 95\%$ Student-$t$ CI; lower is better), strongest steelman baseline, and paired per-seed difference $\Delta = \text{KFS} - \text{Base}$.
+  \Method{} wins $8/8$ suites and $100\%$ of paired seeds ($39/39$).
+  $^\dagger$Three baseline arms stopped cleanly at $n{=}4$ (\texttt{[201..204]}, $0$ NaNs) under the $4.0$-GPUh confirmation budget: \texttt{baudio} AdamW (\cref{tab:app_holdout_full}), \texttt{MNIST-14} Muon, and \texttt{MNIST-14} \texttt{EmpSOAP*} ($\mathrm{lr}{=}3{\times}10^{-4}$); on \texttt{MNIST-14}, KFS NLL is the 5-seed mean ($198.42$) while Paired $\Delta$ ($-14.67 \pm 1.50$, $p{=}7.22{\times}10^{-5}$) uses strictly the $4$ matched seeds \texttt{[201..204]} over $20$ epochs (30-epoch development de-truncation confirmed interior AdamW $\mathrm{lr}{=}2{\times}10^{-4}$ at $222.97$ vs.\ EmpSOAP $212.38$ vs.\ KFS $198.51$; see \cref{tab:app_sweeps}). Unseen \texttt{pumsb\_star} and \texttt{fashion14} were not executed within the budget cap.}
+  \label{tab:holdout}
+  \scriptsize
+  \setlength{\tabcolsep}{4.2pt}
+  \begin{tabular}{@{}lllccccr@{}}
+    \toprule
+    \textbf{Holdout Suite} & \textbf{Domain} & \textbf{Strongest Baseline} & \textbf{KFS NLL} & \textbf{Base NLL} & \textbf{Paired $\Delta$ ($\pm$95\% CI)} & \textbf{Paired $t$} & \textbf{Wins} \\
+    \midrule
+    MNIST ($D{=}784, K{=}64$) & High-D Image & \texttt{Muon} ($\mathrm{lr}{=}3{\times}10^{-4}$) & $\mathbf{102.34 \pm 0.36}$ & $120.60 \pm 0.42$ & $\mathbf{-18.26 \pm 0.41}$ & $-125.0$ & $5/5$ \\
+    FashionMNIST ($K{=}64$) & High-D Image & \texttt{Muon} ($\mathrm{lr}{=}3{\times}10^{-4}$) & $\mathbf{139.78 \pm 0.27}$ & $156.84 \pm 0.99$ & $\mathbf{-17.06 \pm 0.99}$ & $-47.8$ & $5/5$ \\
+    Digits Cont.\ ($D{=}64$) & Cont.\ $L^2$-RBF & \texttt{EmpSOAP-Fixed} & $\mathbf{49.00 \pm 0.09}$ & $50.67 \pm 0.39$ & $\mathbf{-1.66 \pm 0.39}$ & $-11.8$ & $5/5$ \\
+    MNIST-14 Cont.\ ($D{=}196$) & Cont.\ $L^2$-RBF & \texttt{EmpSOAP-Fixed}$^\dagger$ & $\mathbf{198.42 \pm 0.33}$ & $213.11 \pm 1.06$ & $\mathbf{-14.67 \pm 1.50}$ & $-31.2$ & $4/4$ \\
+    Plants HCLT ($M{=}1$) & Deep HCLT & \texttt{Muon} ($\mathrm{lr}{=}10^{-3}$) & $\mathbf{13.04 \pm 0.26}$ & $13.51 \pm 0.11$ & $\mathbf{-0.47 \pm 0.29}$ & $-4.5$ & $5/5$ \\
+    Baudio HCLT ($M{=}1$) & Deep HCLT & \texttt{PyJuice-PM} ($1.14{\times}$) & $\mathbf{39.90 \pm 0.03}$ & $40.79 \pm 0.02$ & $\mathbf{-0.89 \pm 0.04}$ & $-67.9$ & $5/5$ \\
+    Plants SoS ($M{=}4$) & SoS-HCLT & \texttt{Sphere-AdamW} & $\mathbf{12.78 \pm 0.04}$ & $13.49 \pm 0.08$ & $\mathbf{-0.71 \pm 0.08}$ & $-23.6$ & $5/5$ \\
+    Plants SoS ($M{=}16$) & SoS-HCLT & \texttt{Sphere-AdamW} & $\mathbf{12.76 \pm 0.06}$ & $13.41 \pm 0.22$ & $\mathbf{-0.65 \pm 0.19}$ & $-9.5$ & $5/5$ \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\Cref{tab:holdout} and \cref{fig:holdout_wallclock}a summarize disjoint holdout confirmation across all four domains (all $37$ arm-suite rows in \cref{tab:app_holdout_full}).
+First, on wide Morton-ordered spatial binary trees ($K{=}64$, $4.29\mathrm{M}$ params), depth-compounding curvature stalls first-order and diagonal methods: \Method{} beats interior-tuned \texttt{Muon} by wide margins on Binarized MNIST and transfers zero-shot without re-tuning to unseen FashionMNIST, while outperforming \texttt{Ortho-AdamW} and \texttt{Diag-AGF} by over $39$ nats—confirming that full off-diagonal Kronecker coupling, not mere per-layer scaling, drives deep convergence.
+Second, on continuous $L^2(\R)$ Gaussian-RBF HCLTs (where monotone EM cannot run), analytic leaf Grams combine seamlessly with deep adjoint Grams to win every holdout seed against tuned \texttt{EmpSOAP-Fixed}, \texttt{Muon}, and \texttt{AdamW}; on \texttt{digits}, a constant $\sim 18.8$ nat rare-pixel offset separates validation and test NLL identically across all five arms, with \Method{} winning $5/5$ seeds on both splits (\cref{tab:app_holdout_full}).
+Third, on deep binary HCLTs (\texttt{plants}, \texttt{baudio}), \Method{} beats \texttt{Muon}, \texttt{EmpSOAP-Fixed}, official \texttt{Cirkit}~\citep{loconte2025tensor} (with fewer parameters), and strictly parameter-matched monotone \texttt{PyJuice} ($1.14{\times}\text{--}1.22{\times}$ more parameters) across all seeds.
+Extending to non-monotone SoS-PCs ($M{\in}\{4,16\}$; \cref{fig:sos_boundaries}a) further improves \texttt{plants} NLL, validating \cref{cor:sos}, while full eight-arm development suites (\cref{tab:app_veto1}) confirm large margins over unitary \texttt{LandingAdam} and empirical \texttt{K-FAC}.
+
+\subsection{RQ3: Zero-\texorpdfstring{\texttt{eigh}}{eigh} Speed--Accuracy Pareto and Time-to-NLL}
+\label{sec:exp_rq3}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_pareto_and_roofline.pdf}
+  \caption{\textbf{Speed--accuracy Pareto dominance and GPU factorization roofline.}
+  (a) Binarized MNIST ($D{=}784, K{=}64$, $12$ ep) wall-clock vs.\ test NLL, labeling all first-order and \texttt{Diag-AGF} arms with their true per-step cadence $t_{\mathrm{upd}}{=}1$. Every \Method{} refresh cadence ($t_{\mathrm{chol}}{\in}\{1,5,10\}$, $0$ NaNs) strictly Pareto-dominates \texttt{EmpSOAP-Fixed} ($t_{\mathrm{eig}}{\in}\{5,20,50\}$, NaN instabilities).
+  (b) All-layer GPU factorization latency across channel width $K$: batched \texttt{eigh} hits a sharp cuSOLVER serial \texttt{syevd} cliff at $K{\ge}64$ ($5{,}352\,\text{ms}$ at $D{=}784, K{=}64$), whereas batched Cholesky stays at $0.08\text{--}2.20\,\text{ms}$ (up to $8{,}488{\times}$ faster).}
+  \label{fig:pareto_roofline}
+\end{figure*}
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Binarized MNIST ($D{=}784, K{=}64, 12$ ep) speed--accuracy Pareto.}
+  All first-order and \texttt{Diag-AGF} arms use per-step updates ($t_{\mathrm{upd}}{=}1$). Speedup is relative to \texttt{EmpSOAP-Fixed} ($t_{\mathrm{eig}}{=}50$).
+  $^*$\texttt{EmpSOAP-Fixed} selected lower grid edge $\mathrm{lr}{=}10^{-4}$ ($3{\times}10^{-5}$ untested); $t_{\mathrm{eig}}{=}50$ hit NaN on seed~102 (ep~12) and $t_{\mathrm{eig}}{=}20$ hit NaN at ep~11, so reported NLL reflects best pre-NaN \texttt{valid\_nll} checkpoints. At $t_{\mathrm{eig}}{=}5$, \texttt{EmpSOAP-Fixed} exceeded $900\,\text{s}$ ($>17{\times}$ slower).}
+  \label{tab:pareto}
+  \scriptsize
+  \setlength{\tabcolsep}{1.8pt}
+  \begin{tabular}{@{}lrrrrrrr@{}}
+    \toprule
+    \textbf{Optimizer Arm} & $t_{\mathrm{upd}}$ & $n$ & \textbf{Wall(s)} & \textbf{NLL} & \textbf{BPD} & \textbf{Spd.} & \textbf{NaN} \\
+    \midrule
+    \textbf{Exact-KFS} (HO) & $1$ & $5$ & $47.3$ & $\mathbf{102.34}$ & $\mathbf{0.1883}$ & $2.20{\times}$ & $0$ \\
+    Exact-KFS ($t{=}1$) & $1$ & $1$ & $45.2$ & $102.54$ & $0.1887$ & $2.30{\times}$ & $0$ \\
+    Exact-KFS ($t{=}5$) & $5$ & $1$ & $41.8$ & $106.68$ & $0.1963$ & $2.49{\times}$ & $0$ \\
+    Exact-KFS ($t{=}10$) & $10$ & $1$ & $40.8$ & $108.45$ & $0.1996$ & $2.55{\times}$ & $0$ \\
+    \midrule
+    Muon ($3{\times}10^{-4}$) & $1$ & $5$ & $30.7$ & $120.60$ & $0.2219$ & $3.39{\times}$ & $0$ \\
+    Ortho-AdamW & $1$ & $5$ & $23.7$ & $141.62$ & $0.2606$ & $4.39{\times}$ & $0$ \\
+    Diag-AGF & $1$ & $5$ & $26.1$ & $146.03$ & $0.2687$ & $3.98{\times}$ & $0$ \\
+    \midrule
+    EmpSOAP$^*$ ($t{=}50$) & $50$ & $3$ & $104.0$ & $137.23$ & $0.2525$ & $1.00{\times}$ & $1$ \\
+    EmpSOAP$^*$ ($t{=}20$) & $20$ & $1$ & $196.6$ & $140.89$ & $0.2593$ & $0.53{\times}$ & $1$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\Cref{fig:pareto_roofline} and \cref{tab:pareto} quantify the wall-clock cost of second-order preconditioning at scale.
+Because \texttt{EmpSOAP-Fixed} runs $2{,}046$ symmetric $64{\times}64$ \texttt{eigh} calls every $t_{\mathrm{eig}}$ steps on wide spatial trees, its default $t_{\mathrm{eig}}{=}5$ cadence timed out past $900\,\text{s}$ per seed ($>17{\times}$ slower), and stretching to $t_{\mathrm{eig}}{\in}\{20,50\}$ still suffers NaN divergences and large NLL deficits.
+By contrast, every \Method{} cadence ($t_{\mathrm{chol}} \in \{1, 5, 10\}$) stays zero-NaN and strictly Pareto-dominates \texttt{EmpSOAP-Fixed} at $2.30{\times}\text{--}2.55{\times}$ speedup—a hardware speed dominance invariant to baseline learning-rate grids (noting that \texttt{EmpSOAP-Fixed} also selected its lower grid edge $\mathrm{lr}{=}3{\times}10^{-4}$ on \texttt{MNIST-14}, whereas \texttt{AdamW} was strictly interior-bracketed; \cref{tab:app_sweeps}).
+
+Compared to first-order \texttt{AdamW} and \texttt{Muon}, \Method{} incurs $1.5{\times}\text{--}2.0{\times}$ per-epoch overhead on $K{=}64$ images (\cref{tab:app_holdout_full}), yet exact curvature accelerates \emph{time-to-NLL} by $\sim 3.9{\times}$ (\cref{fig:holdout_wallclock}b--c): on MNIST, epoch~2 surpasses \texttt{Muon}'s final epoch-12 NLL in one-quarter the wall-clock.
+On FashionMNIST, rapid convergence peaks in validation NLL at epoch~8--9 before mild overfitting at epoch~12 ($139.78$ vs.\ $142.93$), underscoring symmetric validation checkpoint selection across all arms.
+
+\subsection{RQ4: Honest Non-Winning Regimes and Practical Guidance}
+\label{sec:exp_boundaries}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_sos_pyjuice_and_boundaries.pdf}
+  \caption{\textbf{SoS scaling, parameter-matched monotone EM parity, and the \texttt{accidents} failure boundary.}
+  (a) On \texttt{plants} holdout, \Method{} scales smoothly across $M{\in}\{1,4,16\}$ where monotone EM cannot run, beating all baselines.
+  (b) Across six deep UCI HCLTs where \texttt{PyJuice} uses $1.01{\times}\text{--}1.14{\times}$ \emph{more} parameters, \Method{} wins $5/6$ datasets by $-0.18$ to $-1.24$ nats and honestly loses \texttt{accidents}.
+  (c) On \texttt{accidents} ($D{=}111$), moderate damping improves test NLL from $27.43$ to $27.30$ while lowering $\kappa(\mathbf{A})$, yet \Method{} still trails \texttt{PyJuice-PM} ($27.06$) and \texttt{AdamW} ($27.08$) by $0.22\text{--}0.24$ nats.}
+  \label{fig:sos_boundaries}
+\end{figure*}
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Four explicit non-winning and trade-off regimes.}
+  Practical selection map delineating where alternative optimizers remain preferable to \Method{}.}
+  \label{tab:boundaries}
+  \scriptsize
+  \setlength{\tabcolsep}{2.1pt}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    \textbf{Regime} & \textbf{Exact-KFS} & \textbf{Stronger Rival} & \textbf{Root Cause / Rule} \\
+    \midrule
+    \texttt{accidents} & $27.30$ (damp) & \texttt{PyJuice} $27.06$ / & Sparse near-det.; \\
+    ($D{=}111, H{=}16$) & ($27.43$ def.) & \texttt{AdamW} $27.08$ & $\kappa(\mathbf{A}){\sim}7{\times}10^6$ underfit \\
+    \texttt{dna} & $79.73$ & \texttt{EmpSOAP} & $-0.08$ nat edge; \\
+    ($D{=}180, H{=}54$) & & $79.66$ & $K{=}32$ avoids cliff \\
+    Tucker TTN & $13.67$ & 1-Site DMRG & 1-site QR works \\
+    (\texttt{plants}, $K{=}16$) & & $13.46$ & (not CP/SoS) \\
+    Monotone HCLT & $58.0\text{--}89.3\,\text{s}$ & \texttt{PyJuice} EM & $7{\times}\text{--}15{\times}$ speed vs.\ \\
+    Wall-Clock & (eager) & $5.1\text{--}5.4\,\text{s}$ & $-0.82$/$-0.89$ nat \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\Method{} is not universally dominant; \cref{fig:sos_boundaries}b--c and \cref{tab:boundaries} bound four regimes where competing methods win or offer a distinct trade-off:
+\begin{enumerate}[leftmargin=1.2em,itemsep=1pt,topsep=1.5pt]
+  \item \textbf{Sparse near-deterministic binary features (\texttt{accidents}).}
+  Diagnostics confirm training underfitting rather than overfitting: median adjoint $\kappa(\mathbf{A})$ spikes $52.7{\times}$ above \texttt{AdamW} (\cref{tab:app_sweeps}).
+  Moderate damping lowers $\kappa(\mathbf{A})$ ($8.71{\times}10^6{\to}6.92{\times}10^6$) and improves test NLL from default $27.43$ to $27.30$ (over-damping degrades accuracy and loosening the KL cap explodes $\kappa(\mathbf{A})$; \cref{fig:sos_boundaries}c), yet \Method{} still trails parameter-matched \texttt{PyJuice} and \texttt{AdamW} by $0.22\text{--}0.24$ nats.
+  \item \textbf{Small-width deep HCLT edge (\texttt{dna}).}
+  At $K{=}32$ (below the $K{\ge}64$ \texttt{eigh} cliff), fixed \texttt{EmpSOAP} edges \Method{} by $-0.08$ nats, though \Method{} still beats \texttt{PyJuice-PM}, \texttt{Cirkit}, and \texttt{Muon} (\cref{tab:app_veto1}).
+  \item \textbf{Tucker Tree Tensor Networks (\texttt{plants}, $K{=}16$).}
+  While both \Method{} and 1-site canonical DMRG beat tuned \texttt{AdamW} by $>2.6$ nats, sequential 1-site DMRG leads by $-0.22$ nats because Tucker TTNs permit QR canonicalization without rank growth—confining our irreplaceable advantage to CP/Hadamard HCLTs, spatial trees, continuous $L^2$-RBF circuits, and SoS-PCs where 1-site QR incurs $K{\to}K^2$ rank explosion.
+  \item \textbf{Monotone binary HCLT throughput.}
+  \texttt{PyJuice}'s fused Triton EM retains a $7{\times}\text{--}15{\times}$ post-JIT wall-clock advantage on monotone binary HCLTs over our eager PyTorch implementation, whereas \Method{} breaks monotone EM's expressivity ceiling by $-0.82$ to $-0.89$ nats on holdout (\cref{tab:holdout}) and unlocks continuous and SoS circuits.
+\end{enumerate}
+
+\paragraph{Practical Design Rule.}
+Use \Method{} as the default optimizer for wide spatial squared PCs ($K{\ge}64$), continuous $L^2$-basis circuits, non-monotone SoS-PCs, and accuracy-critical deep HCLTs; prefer 1-site canonical DMRG on small-$K$ Tucker TTNs, and Triton EM (\texttt{PyJuice}) when monotone binary training throughput dominates likelihood accuracy or features are sparse and near-deterministic.

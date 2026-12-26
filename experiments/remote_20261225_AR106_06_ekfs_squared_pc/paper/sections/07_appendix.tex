@@ -1,0 +1,364 @@
+\section{Proofs of Theoretical Results}
+\label{app:proofs}
+
+This appendix provides complete proofs of \cref{thm:exact_kfs}, \cref{cor:sos,cor:complex_cont,cor:tucker}, and \cref{thm:fp32_cholesky} from \cref{sec:method}.
+
+\subsection{Proof of \texorpdfstring{\cref{thm:exact_kfs}}{Theorem 3.1} (Exact Zero-MC Adjoint-Gram Kronecker-Fisher Identity)}
+
+\begin{proof}
+Let $c(x; \theta)$ be a smooth, structured-decomposable Squared PC ($M{=}1$) over a shared vtree with product base measure $\mu = \bigotimes_{d=1}^{D} \mu_d$.
+Fix a non-shared linear sum/mixing layer $W_\ell \in \R^{r_\ell \times c_\ell}$ with scope $S = S(\ell)$ and complement $S^c$.
+By smoothness and structured decomposability, the variable scopes of any product node on paths from $W_\ell$ to the root partition the variables strictly disjointly from $S$, while all leaves descending from $W_\ell$ depend strictly on $x_S$.
+Because all operations above $W_\ell$ are multilinear in $u_\ell(x_S) = W_\ell p_\ell(x_S)$ and all sibling branches bypassing $W_\ell$ contribute additively, the circuit decomposes identically as \cref{eq:scope_decomp}:
+\[
+  c(x) = a_\ell(x_{S^c})^\top W_\ell p_\ell(x_S) + r_\ell(x),
+\]
+where $r_\ell(x)$ does not depend on $W_\ell$.
+
+\paragraph{Part 1 (Exact Block-Fisher for All Structured-Decomposable DAGs).}
+Differentiating $\log p_\theta(x) = \log(c(x)^2) - \log Z(\theta)$ with respect to $W_\ell$ on $\{x : c(x) \neq 0\}$ gives the score matrix
+\begin{align*}
+  S_\ell(x) &\coloneqq \nabla_{W_\ell} \log p_\theta(x)\\
+  &= \frac{2}{c(x)} a_\ell(x_{S^c}) p_\ell(x_S)^\top - \nabla_{W_\ell}\log Z.
+\end{align*}
+Let $s_\ell(x) = \vecop(S_\ell(x))$ and $\mathbf{v}_\ell = \vecop(\nabla_{W_\ell}\log Z)$.
+Because $\E_{p_\theta}[s_\ell(x)] = \mathbf{0}$ (equivalently $\E_{p_\theta}[\vecop(\frac{2}{c(x)} a_\ell p_\ell^\top)] = \mathbf{v}_\ell$, adopting the continuous Fisher-Rao spherical pullback on $\{x:c(x){=}0\}$~\citep{tsuchida2025squared}), the exact FIM block is
+\begin{align*}
+  \mathbf{I}(W_\ell) &= \E_{p_\theta}\big[s_\ell(x) s_\ell(x)^\top\big] \\
+  &= \int_{\mathcal{X}} \frac{c(x)^2}{Z} \cdot \frac{4}{c(x)^2}
+     \vecop(a_\ell p_\ell^\top)\vecop(a_\ell p_\ell^\top)^\top \,\mathrm{d}\mu(x) \\
+  &\quad - \mathbf{v}_\ell \mathbf{v}_\ell^\top.
+\end{align*}
+The $c(x)^2$ factors cancel identically. Applying $\vecop(a p^\top) = p \otimes a$ and Fubini's theorem over the product measure $\mu = \mu_S \otimes \mu_{S^c}$ yields
+\begin{align*}
+  \mathbf{I}(W_\ell) &= \frac{4}{Z} \int_{\mathcal{X}_S} p_\ell p_\ell^\top\,\mathrm{d}\mu_S \otimes \int_{\mathcal{X}_{S^c}} a_\ell a_\ell^\top\,\mathrm{d}\mu_{S^c} - \mathbf{v}_\ell \mathbf{v}_\ell^\top \\
+  &= \frac{4}{Z} (\mathbf{B}_\ell \otimes \mathbf{A}_\ell) - \mathbf{v}_\ell \mathbf{v}_\ell^\top.
+\end{align*}
+To verify the exact adjoint derivative factor $\mathbf{A}_\ell = \partial Z/\partial \mathbf{G}_\ell$ (factor $1.0$), expand $Z = \int c(x)^2\,\mathrm{d}\mu(x)$ via \cref{eq:scope_decomp}:
+\begin{align*}
+  Z &= \int (a_\ell^\top u_\ell)^2\,\mathrm{d}\mu + 2\int (a_\ell^\top u_\ell) r_\ell\,\mathrm{d}\mu + \int r_\ell^2\,\mathrm{d}\mu \\
+  &= \Tr\!\big(\mathbf{A}_\ell \mathbf{G}_\ell\big) + 2\Tr\!\big(\mathbf{C}_\ell\big) + Z_{\mathrm{res}},
+\end{align*}
+where $\mathbf{G}_\ell = \int u_\ell u_\ell^\top\,\mathrm{d}\mu_S = W_\ell \mathbf{B}_\ell W_\ell^\top$ is the self-Gram of node $\ell$, and the cross-term $\mathbf{C}_\ell$ depends linearly on $u_\ell$ (not on the self-Gram $\mathbf{G}_\ell$).
+Because $Z$ is strictly linear in $\mathbf{G}_\ell$ with coefficient $\mathbf{A}_\ell$, differentiating $Z$ with respect to the symmetric self-Gram $\mathbf{G}_\ell$ gives $\partial Z / \partial \mathbf{G}_\ell = \mathbf{A}_\ell$ with exact factor $1.0$.
+In contrast, differentiating $\Tr(\mathbf{A}_\ell W_\ell \mathbf{B}_\ell W_\ell^\top)$ with respect to $W_\ell$ yields $2\mathbf{A}_\ell W_\ell \mathbf{B}_\ell$ because $W_\ell$ appears quadratically.
+Since $Z(\theta)$ is a single scalar computed by the bottom-up Gram circuit, one reverse-mode pass computes $\mathbf{A}_\ell = \partial Z / \partial \mathbf{G}_\ell$ simultaneously for every layer $\ell$.
+
+\paragraph{Part 2 (Bottleneck Scale-Gauge Orthogonality and Closed-Form NGD).}
+When $r_\ell \equiv 0$, $c(x)$ is homogeneous of degree $1$ in $W_\ell$, so $p_\theta(x)$ is invariant under positive rescaling $W_\ell \mapsto \alpha W_\ell$ ($\alpha > 0$).
+Differentiating the identity $\mathcal{L}(\alpha W_\ell) = \mathcal{L}(W_\ell)$ at $\alpha = 1$ for any minibatch NLL $\mathcal{L}(W_\ell) = \log Z(W_\ell) - \frac{1}{B}\sum_{i=1}^B \log(c(x_i)^2)$ gives Euler's scale-gauge orthogonality:
+\[
+  \langle W_\ell, G_\ell \rangle = \Tr(W_\ell^\top \nabla_{W_\ell} \mathcal{L}) = 0.
+\]
+Moreover, $Z = \Tr(\mathbf{A}_\ell W_\ell \mathbf{B}_\ell W_\ell^\top)$ implies $\mathbf{v}_\ell = \frac{2}{Z}\vecop(\mathbf{A}_\ell W_\ell \mathbf{B}_\ell) = \frac{2}{Z}(\mathbf{B}_\ell \otimes \mathbf{A}_\ell)\vecop(W_\ell)$.
+Set $\mathbf{K}_\ell = \frac{4}{Z}(\mathbf{B}_\ell \otimes \mathbf{A}_\ell)$, so $\mathbf{v}_\ell = \frac{1}{2}\mathbf{K}_\ell \mathbf{w}_\ell$ with $\mathbf{w}_\ell = \vecop(W_\ell)$ and $\mathbf{w}_\ell^\top \mathbf{K}_\ell \mathbf{w}_\ell = \frac{4}{Z}\Tr(\mathbf{A}_\ell W_\ell \mathbf{B}_\ell W_\ell^\top) = 4$.
+Therefore $\mathbf{I}(W_\ell) = \mathbf{K}_\ell - \frac{1}{4}\mathbf{K}_\ell \mathbf{w}_\ell \mathbf{w}_\ell^\top \mathbf{K}_\ell = \mathbf{K}_\ell^{1/2}(I - u u^\top)\mathbf{K}_\ell^{1/2}$ where $u = \frac{1}{2}\mathbf{K}_\ell^{1/2}\mathbf{w}_\ell$ is a unit vector ($\|u\|_2^2 = 1$).
+For any gradient $g = \vecop(G_\ell)$ satisfying $\mathbf{w}_\ell^\top g = 0$, the vector $\delta = \mathbf{K}_\ell^+ g$ satisfies $\mathbf{v}_\ell^\top \delta = \frac{1}{2}\mathbf{w}_\ell^\top \mathbf{K}_\ell \mathbf{K}_\ell^+ g = \frac{1}{2}\mathbf{w}_\ell^\top g = 0$ (since $g \in \operatorname{range}(\mathbf{K}_\ell)$ whenever $G_\ell = \nabla_{W_\ell}\mathcal{L}$).
+Thus $\mathbf{I}(W_\ell)\delta = \mathbf{K}_\ell \delta - \mathbf{v}_\ell(\mathbf{v}_\ell^\top \delta) = g$, establishing \cref{eq:bottleneck_ngd}.
+When $r_\ell \neq 0$, $\langle W_\ell, G_\ell \rangle \neq 0$ in general; letting $\mathbf{M}_\ell = \mathbf{K}_\ell + \lambda I \succ 0$, the Sherman-Morrison formula directly inverts $(\mathbf{M}_\ell - \mathbf{v}_\ell\mathbf{v}_\ell^\top)^{-1} g = \mathbf{M}_\ell^{-1} g + \frac{\mathbf{v}_\ell^\top \mathbf{M}_\ell^{-1} g}{1 - \mathbf{v}_\ell^\top \mathbf{M}_\ell^{-1}\mathbf{v}_\ell}\mathbf{M}_\ell^{-1}\mathbf{v}_\ell$.
+\end{proof}
+
+\subsection{Proofs of \texorpdfstring{Corollaries~\ref{cor:sos}, \ref{cor:complex_cont}, and \ref{cor:tucker}}{Corollaries 3.2--3.4}}
+
+\begin{proof}[Proof of \cref{cor:sos}]
+Consider the joint density $p_\theta(x, m) = c_m(x)^2 / Z$ over $\mathcal{X} \times \{1,\dots,M\}$ whose marginal is $p_\theta(x) = \sum_{m=1}^M p_\theta(x, m)$.
+For each component $m$, $c_m(x) = \langle a_{\ell,m}(x_{S^c}), W_\ell p_\ell(x_S)\rangle + r_{\ell,m}(x)$.
+Summing the joint score outer product over $m=1,\dots,M$ yields
+\[
+  \mathbf{I}_{\mathrm{joint}}(W_\ell) = \frac{4}{Z}\!\left(\mathbf{B}_\ell \otimes \sum_{m=1}^M \int a_{\ell,m} a_{\ell,m}^\top\,\mathrm{d}\mu_{S^c}\right) - \mathbf{v}_\ell\mathbf{v}_\ell^\top.
+\]
+Since $Z = \sum_{m=1}^M \int c_m(x)^2\,\mathrm{d}\mu = \Tr\!\big((\sum_{m=1}^M \mathbf{A}_{\ell,m})\mathbf{G}_\ell\big) + \dots$, the summed adjoint Gram equals $\mathbf{A}_\ell = \partial Z / \partial \mathbf{G}_\ell$ from the exact same single reverse-mode pass.
+By the law of total variance applied to the conditional score identity $s_X(x) = \E_{m|x}[s_{X,M}(x,m)]$,
+\[
+  \mathbf{I}_{\mathrm{joint}} - \mathbf{I}_X = \E_X\!\Big[\operatorname{Cov}_{M|X}\!\big(s_{X,M}(X, M)\big)\Big] \succeq 0.
+\]
+\end{proof}
+
+\begin{proof}[Proof of \cref{cor:complex_cont}]
+(a) For complex $c(x) = a_\ell(x_{S^c})^\top W_\ell p_\ell(x_S) \in \C$, the pure quantum state $|\psi_\theta\rangle = c(\cdot)/\sqrt{Z}$ has Fubini-Study metric $g_{ij} = 4\,\mathrm{Re}\big[\langle \partial_i \psi | \partial_j \psi \rangle - \langle \partial_i \psi | \psi \rangle \langle \psi | \partial_j \psi \rangle\big]$.
+Substituting $\partial_{W_\ell} c = a_\ell p_\ell^\top$ gives $\langle \partial_{W_\ell}\psi | \partial_{W_\ell}\psi \rangle = Z^{-1}(\mathbf{B}_\ell^\top \otimes \mathbf{A}_\ell^{\mathrm{conj}})$ where $\mathbf{B}_\ell = \int p_\ell p_\ell^{\mathrm{H}}\,\mathrm{d}\mu_S$ and $\mathbf{A}_\ell = \int a_\ell a_\ell^{\mathrm{H}}\,\mathrm{d}\mu_{S^c}$.
+By the quantum Cram\'er-Rao bound~\citep{stokes2020quantum}, $\mathbf{I}_{\mathrm{QFI}} \succeq \mathbf{I}_{\mathrm{classical}}$ (with exact factor $2$ gap on pure-phase models, verified in \cref{tab:app_exactness}).
+(b) For continuous leaf $u_{0,d}(x_d) = E_d \phi_d(x_d)$ over $\mu_d = \mathrm{d}x_d$ on $\R$, the leaf forward Gram is $\mathbf{B}_{0,d} = \int_{\R} \phi_d(x)\phi_d(x)^\top\,\mathrm{d}x$.
+For normalized Gaussian RBFs $\phi_{d,j}(x) = (2\pi\sigma_d^2)^{-1/2}\exp(-(x-\mu_{d,j})^2/(2\sigma_d^2))$, completing the square in the exponent gives the exact convolution integral $[\mathbf{B}_{0,d}]_{j,k} = (4\pi\sigma_d^2)^{-1/2}\exp(-(\mu_{d,j}-\mu_{d,k})^2/(4\sigma_d^2))$.
+Because $E_d$ enters linearly and $\mu_d,\sigma_d$ are fixed, \cref{thm:exact_kfs} holds verbatim.
+\end{proof}
+
+\begin{proof}[Proof of \cref{cor:tucker}]
+For a 3-mode Tucker node $u_\ell = W_\ell \times_2 u_L \times_3 u_R$ with $W_\ell \in \R^{K \times K \times K}$, the child product vector is $p_\ell = u_L \otimes u_R \in \R^{K^2}$ with forward Gram $\mathbf{B}_\ell = \mathbf{B}_L \otimes \mathbf{B}_R$.
+Computing $\mathbf{G}_\ell = W_\ell (\mathbf{B}_L \otimes \mathbf{B}_R) W_\ell^\top$ via three sequential mode contractions ($T_1 = W_\ell \times_2 \mathbf{B}_L$, $T_2 = T_1 \times_3 \mathbf{B}_R$, $\mathbf{G}_\ell = T_2 \times_{2,3} W_\ell$) costs $O(K^4)$ FLOPs and $O(K^3)$ memory.
+Similarly, if $\mathbf{A}_\ell = Q_A \Lambda_A Q_A^\top$, $\mathbf{B}_L = Q_L \Lambda_L Q_L^\top$, $\mathbf{B}_R = Q_R \Lambda_R Q_R^\top$ (computed in $O(K^3)$), then $\mathbf{B}_L \otimes \mathbf{B}_R \otimes \mathbf{A}_\ell = (Q_L \otimes Q_R \otimes Q_A)(\Lambda_L \otimes \Lambda_R \otimes \Lambda_A)(Q_L \otimes Q_R \otimes Q_A)^\top$, so applying the damped inverse to $G_{W_\ell} \in \R^{K \times K \times K}$ executes via six $O(K^4)$ mode rotations without ever forming a $K^2 \times K^2$ matrix.
+\end{proof}
+
+\subsection{Proof of \texorpdfstring{\cref{thm:fp32_cholesky}}{Theorem 3.5} (Division-Free NG, FP32 Conditioning, and Exact JVP KL)}
+
+\begin{proof}
+(a) Let $\tilde{\mathbf{B}}_\ell = \mathbf{B}_\ell / t_{B,\ell}$ and $\tilde{\mathbf{A}}_\ell = \mathbf{A}_\ell / \Tr(\mathbf{A}_\ell)$ be trace-$1$ Grams.
+Since $Z = \Tr(\mathbf{A}_\ell W_\ell \mathbf{B}_\ell W_\ell^\top) = t_{B,\ell}\Tr(\mathbf{A}_\ell) \cdot \Tr(\tilde{\mathbf{A}}_\ell \hat{\mathbf{G}}_\ell)$ where $\hat{\mathbf{G}}_\ell = W_\ell \tilde{\mathbf{B}}_\ell W_\ell^\top$, letting $s_\ell \coloneqq \Tr(\tilde{\mathbf{A}}_\ell \hat{\mathbf{G}}_\ell)$ gives $\mathbf{A}_{\mathrm{raw},\ell} \coloneqq (t_{B,\ell}/Z)\mathbf{A}_\ell = s_\ell^{-1}\tilde{\mathbf{A}}_\ell$, and $\frac{4}{Z}(\mathbf{B}_\ell \otimes \mathbf{A}_\ell) = 4(\tilde{\mathbf{B}}_\ell \otimes \mathbf{A}_{\mathrm{raw},\ell}) = 4 s_\ell^{-1}(\tilde{\mathbf{B}}_\ell \otimes \tilde{\mathbf{A}}_\ell)$.
+Moreover, $\nabla_{W_\ell}\log Z = 2\mathbf{A}_{\mathrm{raw},\ell} W_\ell \tilde{\mathbf{B}}_\ell = 2 s_\ell^{-1} \tilde{\mathbf{A}}_\ell W_\ell \tilde{\mathbf{B}}_\ell$.
+Substituting $G_\ell = G_\ell^{\mathrm{data}} + \nabla_{W_\ell}\log Z$ and $\tilde{\lambda}_A = s_\ell^{-1}\lambda_A$ into $\frac{1}{4}(\mathbf{A}_{\mathrm{raw},\ell} + \tilde{\lambda}_A I)^{-1} G_\ell (\tilde{\mathbf{B}}_\ell + \lambda_B I)^{-1}$ multiplies numerator and denominator by $s_\ell$, yielding \cref{eq:div_free} with zero division by $s_\ell$.
+
+(b) For any trace-$1$ PSD matrix $M \succeq 0$ ($\Tr(M) = 1$, so $\lambda_{\max}(M) \le 1$ and $\lambda_{\min}(M) \ge 0$), adding $\rho\,\Tr(M) I = \rho I$ bounds $\kappa(M + \rho I) = \frac{\lambda_{\max}(M) + \rho}{\lambda_{\min}(M) + \rho} \le \frac{1+\rho}{\rho} = 1 + \rho^{-1}$.
+Because $\kappa(P \otimes Q) = \kappa(P)\kappa(Q)$, enforcing \cref{eq:fp32_floor} guarantees $\kappa\big((\tilde{\mathbf{A}}_\ell + \lambda_A I)\otimes(\tilde{\mathbf{B}}_\ell + \lambda_B I)\big) \le (1 + \rho^{-1})^2 \le \big(1 + (3.5\sqrt{K\varepsilon_{\mathrm{fp32}}})^{-1}\big)^2$.
+In particular, at $K{=}256$ ($\varepsilon_{\mathrm{fp32}} \approx 1.192{\times}10^{-7}$), $\rho \ge 0.0193$ caps the per-factor condition number below $53$ and the Kronecker condition number below $2{,}800 \ll \varepsilon_{\mathrm{fp32}}^{-1} \approx 8.39{\times}10^6$, whereas naive $\sqrt{\delta}/K = 3.9{\times}10^{-4}$ ($\delta{=}10^{-2}$) yields $\kappa_{\mathrm{eff}} \approx 6.5{\times}10^6$, right at the FP32 breakdown threshold.
+
+(c) For any global update direction $d = \{D_\ell\}_{\ell=0}^L$, let $\dot{c}(x) = \left.\frac{\mathrm{d}}{\mathrm{d}\tau} c(x; \theta + \tau d)\right|_{\tau=0}$ be the directional derivative of the circuit output vector $c(x) \in \R^M$.
+Integrating the directional score $\dot{s}(x) = \frac{2\dot{c}(x)}{c(x)} - \frac{\dot{Z}}{Z}$ (or joint score for SoS-PCs) against $p_\theta(x,m) = c_m(x)^2/Z$ gives
+\begin{align*}
+  d^\top \mathbf{I}_{\mathrm{full}} d
+  &= \frac{4}{Z}\int \|\dot{c}(x)\|_2^2\,\mathrm{d}\mu - \left(\frac{\dot{Z}}{Z}\right)^2 \\
+  &= 4\frac{\Tr(H_{\mathrm{root}})}{Z} - 4\left(\frac{\Tr(C_{\mathrm{root}})}{Z}\right)^2,
+\end{align*}
+where $G_\ell = \int u_\ell u_\ell^\top\,\mathrm{d}\mu$, $C_\ell = \int u_\ell \dot{u}_\ell^\top\,\mathrm{d}\mu$, and $H_\ell = \int \dot{u}_\ell \dot{u}_\ell^\top\,\mathrm{d}\mu$.
+Because product nodes satisfy $\dot{p}_\ell = \dot{u}_L \odot u_R + u_L \odot \dot{u}_R$ and sum nodes satisfy $\dot{u}_\ell = W_\ell \dot{p}_\ell + D_\ell p_\ell$, the triple $(G_\ell, C_\ell, H_\ell)$ propagates bottom-up in exact closed form via Hadamard products and $K{\times}K$ matrix multiplications with shared trace-$1$ rescaling $\tilde{G}_\ell = G_\ell / t_\ell, \tilde{C}_\ell = C_\ell / t_\ell, \tilde{H}_\ell = H_\ell / t_\ell$, achieving $O(m)$ cost and machine precision ($2.31{\times}10^{-16}$ rel.\ err.; \cref{tab:app_exactness}).
+\end{proof}
+
+\section{Algorithm Pseudocode and Experimental Protocol}
+\label{app:algorithm}
+\label{app:protocol}
+
+\begin{algorithm*}[t]
+\caption{\textbf{Exact-KFS-Cholesky} (Strict-FP32 Natural Gradient for Squared/SoS PCs)}
+\label{alg:kfs}
+\begin{algorithmic}[1]
+  \STATE \textbf{Input:} Structured-decomposable Squared/SoS PC $\{W_\ell\}_{\ell=0}^L$ (initialized $\mathrm{Uniform}(0,1)$ on unit Frobenius sphere), step size $\eta$, damping $\delta$, KL budget $\Delta_{\mathrm{KL}}$, cadence $t_{\mathrm{chol}}$, LM factor $\alpha_{\mathrm{inc}}{=}3.0, \alpha_{\mathrm{dec}}{=}0.95$.
+  \STATE Compute initial trace-$1$ Gram bundle $(\tilde{\mathbf{B}}, \tilde{\mathbf{A}}, s, \log Z)$ via bottom-up/top-down Gram pass.
+  \FOR{step $t = 0, 1, \dots, T-1$}
+    \STATE Sample minibatch $\{x_i\}_{i=1}^B$; compute $G_\ell^{\mathrm{data}} = -\nabla_{W_\ell} \frac{1}{B}\sum_i \log(\sum_m c_m(x_i)^2 + \epsilon_{\mathrm{pole}})$ via signed-mantissa log-scale pass ($\epsilon_{\mathrm{pole}} = 10^{-12}\operatorname{median}_i \sum_m c_m(x_i)^2$).
+    \STATE Backup $\{W_\ell\}$; set $\mathrm{attempt} \leftarrow 0$.
+    \REPEAT
+      \IF{$\mathrm{attempt} > 0$ \OR $t \bmod t_{\mathrm{chol}} == 0$}
+        \STATE Compute $\rho = \max(\sqrt{\delta_{\mathrm{cur}}}/K,\; 3.5\sqrt{K\varepsilon_{\mathrm{fp32}}})$ (for FP32; $0$ floor in FP64).
+        \STATE Stack all $K{\times}K$ damped factors $\tilde{\mathbf{A}}_\ell + \rho\Tr(\tilde{\mathbf{A}}_\ell)I$ and $\tilde{\mathbf{B}}_\ell + \rho\Tr(\tilde{\mathbf{B}}_\ell)I$; factor in one batched \texttt{cholesky\_ex} call (with trace-jitter fallback).
+      \ENDIF
+      \STATE Solve division-free step $D_\ell = \frac{1}{4}(L_{A,\ell} L_{A,\ell}^\top)^{-1}(s_\ell G_\ell^{\mathrm{data}} + 2\tilde{\mathbf{A}}_\ell W_\ell \tilde{\mathbf{B}}_\ell)(L_{B,\ell} L_{B,\ell}^\top)^{-1}$ via batched \texttt{solve\_triangular}.
+      \STATE Project $D_\ell \leftarrow D_\ell - \langle D_\ell, W_\ell \rangle W_\ell$ onto the Frobenius sphere tangent space.
+      \STATE Compute exact full-matrix Fisher quadratic form $q = d^\top \mathbf{I}_{\mathrm{full}} d$ via single-pass linearized Gram JVP (fallback: $(L{+}1)\sum_\ell \langle G_\ell, D_\ell \rangle$).
+      \STATE Set $\eta_{\mathrm{eff}} = \min\!\big(\eta_t \cdot 2^{-\mathrm{attempt}},\; \sqrt{2\Delta_{\mathrm{KL}} \cdot 4^{-\mathrm{attempt}} / q}\big)$.
+      \STATE Trial update and sphere retraction: $W_\ell \leftarrow (W_\ell - \eta_{\mathrm{eff}} D_\ell) / \|W_\ell - \eta_{\mathrm{eff}} D_\ell\|_F$.
+      \STATE Evaluate trial Gram bundle $(\tilde{\mathbf{B}}', \tilde{\mathbf{A}}', s', \log Z')$.
+      \IF{$\log Z'$ finite, $|\log Z' - \log Z| \le \max(25, 0.5D)$, and $\min(t_G', t_B') > 10^{-18}$}
+        \STATE Accept trial; cache $(\tilde{\mathbf{B}}', \tilde{\mathbf{A}}', s', \log Z')$ for step $t{+}1$; $\delta_{\mathrm{cur}} \leftarrow \max(\delta, \alpha_{\mathrm{dec}}\delta_{\mathrm{cur}})$; \textbf{break}.
+      \ELSE
+        \STATE Restore backup $\{W_\ell\}$; $\delta_{\mathrm{cur}} \leftarrow \min(1.0, \max(\alpha_{\mathrm{inc}}\delta_{\mathrm{cur}}, 10^{-4}))$; $\mathrm{attempt} \leftarrow \mathrm{attempt} + 1$.
+      \ENDIF
+    \UNTIL{$\mathrm{attempt} > 6$}
+  \ENDFOR
+\end{algorithmic}
+\end{algorithm*}
+
+\paragraph{Dataset Splits, Architectures, and Hyperparameter Parity.}
+All UCI binary datasets use official UCLA-StarAI train/valid/test splits~\citep{vanhaaren2012markov}; Chow-Liu trees~\citep{chow1968approximating} are fitted strictly on training data to form zero-padding HCLTs~\citep{liu2021hclt} with $K{=}32$, trained for $35$ epochs ($B = \min(512, \max(64, \lfloor N_{\mathrm{tr}}/12\rfloor))$).
+Binarized MNIST~\citep{salakhutdinov2008dbn} ($50\text{k}/10\text{k}/10\text{k}$, $D{=}784$) and statically binarized ($>127$) FashionMNIST~\citep{xiao2017fashion} ($50\text{k}/10\text{k}/10\text{k}$, $D{=}784$, fixed seed-0 split) use deterministic 2D Morton Z-order spatial binary trees (padded to $D_{\mathrm{pad}}{=}1024, L{=}10$) with $K{=}64$ ($4{,}286{,}528$ params, $B{=}256$, $12$ epochs; $t_{\mathrm{chol}}{=}1$, $\eta{=}0.5$, $\delta{=}10^{-2}$, $\Delta_{\mathrm{KL}}{=}0.02$).
+Continuous $L^2(\R)$ benchmarks (\texttt{breast\_cancer} $D{=}30$, dequantized \texttt{digits} $D{=}64$ with $U(0,1)$ noise, and $2{\times}2$-pooled \texttt{MNIST-14} $D{=}196$ with $U(0,0.25)$ noise) are standardized strictly on training statistics with $V{=}12$ Gaussian-RBF basis leaves fitted on $X_{\mathrm{tr}}$ ($K{=}32$; $30$ epochs on \texttt{digits} and \texttt{breast\_cancer}, $20$ epochs on \texttt{MNIST-14} holdout and $30$ epochs on \texttt{MNIST-14} dev de-truncation; $t_{\mathrm{chol}}{=}5$, $\eta{=}0.5$, $\delta{=}10^{-2}$, $\Delta_{\mathrm{KL}}{=}0.05$).
+All baselines (\texttt{Sphere-AdamW}, fixed \texttt{EmpSOAP} following \citet{vyas2025soap} Alg.~1 with first moment in original coordinates and $t_{\mathrm{eig}}{=}5$ default, \texttt{Sphere-Muon} with 5-step FP32 Newton-Schulz, \texttt{Diag-AGF-Adam}, \texttt{EmpKFAC}, \texttt{LandingAdam}~\citep{loconte2026unitary}, official \texttt{Cirkit}~\citep{loconte2025tensor}, and parameter-matched \texttt{PyJuice}~\citep{liu2024pyjuice} with explicit binary \texttt{Categorical(2)} leaves and widened $K{\in}\{40\dots 52\}$ so $n_{\mathrm{params}}(\text{PyJuice}) > n_{\mathrm{params}}(\text{Exact-KFS})$) ran in strict FP32 (\texttt{allow\_tf32=False}) on identical physical GPUs.
+All arms use symmetric \texttt{valid\_nll} early stopping (\texttt{test\_nll\_at\_best\_valid}).
+On \texttt{digits\_dequant\_d64}, rare boundary pixels in the validation split create a constant $\sim 18.8$ nat offset between \texttt{valid\_nll} and \texttt{test\_nll} shared identically across all five arms (\cref{tab:app_holdout_full}); \Method{} wins $5/5$ seeds on both validation and test splits.
+
+\section{FP64 Machine-Precision Verification and GPU Roofline}
+\label{app:exactness}
+
+Supports \cref{sec:exp_rq1,sec:exp_rq3}. \Cref{tab:app_exactness} reports every FP64 verification check against brute-force $2^D$ enumeration, preserving the exact numerical audit notes on the two sub-checks that slightly crossed hardcoded script tolerances solely due to FP64 linear-solve/eigensolver rounding. \Cref{tab:app_roofline} gives the complete batched Cholesky vs.\ batched \texttt{eigh} and Tucker $O(K^4)$ vs.\ $O(K^6)$ GPU rooflines.
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{FP64 machine-precision verification of \cref{thm:exact_kfs}, Corollaries~\ref{cor:sos}--\ref{cor:tucker}, and 1-pass JVP.}
+  Notes on script cutoff flags: $^\dagger$Additive-DAG Sherman-Morrison relative error $1.0737{\times}10^{-12}$ crossed the script's hardcoded $10^{-12}$ threshold by $7.4{\times}10^{-14}$ due to damped FP64 linear-solve rounding (while Fisher error is $1.60{\times}10^{-14}$ and scale-gauge dot is $0.1068 > 0$). $^\ddagger$At $M{=}1$ ($\mathbf{I}_{\mathrm{joint}}\equiv\mathbf{I}_X$), symmetric eigensolver noise gave $\lambda_{\min} = -6.9151{\times}10^{-14}$ vs.\ hardcoded $-10^{-14}$ (while $M{=}2,4,8$ passed with $-3.66{\times}10^{-15}$, $-4.47{\times}10^{-15}$, $-7.85{\times}10^{-16}$).}
+  \label{tab:app_exactness}
+  \scriptsize
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}llccc@{}}
+    \toprule
+    \textbf{Verification Pillar (FP64)} & \textbf{Scope / Setting} & \textbf{Primary Error Metric} & \textbf{Secondary Metric} & \textbf{Measured Value} \\
+    \midrule
+    Tree Squared PC ($r_\ell{=}0$) & $D{=}8, K{=}4, M{=}1$ & Max $|\mathbf{I}_{\mathrm{KFS}} - \mathbf{I}_{\mathrm{brute}}|$ & $Z$ rel.\ err.\ / NGD res. & $1.42{\times}10^{-13}$ / $9.98{\times}10^{-16}$ / $2.66{\times}10^{-13}$ \\
+    1-Pass Linearized Gram JVP & Full-Matrix $d^\top \mathbf{I}_{\mathrm{full}} d$ & Rel.\ err.\ vs.\ brute full FIM & Exact quadform & $2.31{\times}10^{-16}$ ($3.8496$ vs.\ $3.8496$) \\
+    Additive Multi-Partition DAG$^\dagger$ & $r_\ell \neq 0$, 2 branches & Max $|\mathbf{I}_{\mathrm{KFS}} - \mathbf{I}_{\mathrm{brute}}|$ & SM solve rel.\ err. & $1.60{\times}10^{-14}$ / $1.07{\times}10^{-12}$ \\
+    SoS-PC Complete-Data Fisher$^\ddagger$ & $M{\in}\{1,2,4,8\}$ & Max $|\mathbf{I}_{\mathrm{joint}} - \mathbf{I}_{\mathrm{brute}}|$ & $\min\lambda_{\min}(\mathbf{I}_{\mathrm{joint}}{-}\mathbf{I}_X)$ & $3.55{\times}10^{-14}$ / $-6.92{\times}10^{-14}$ ($M{=}1$) \\
+    Complex Squared PC QFI & $D{=}8, K{=}3$ & Max $|\mathbf{I}_{\mathrm{QFI}} - \mathbf{I}_{\mathrm{brute}}|$ & $\lambda_{\min}(\mathbf{I}_{\mathrm{QFI}}{-}\mathbf{I}_{\mathrm{cl}})$ & $8.88{\times}10^{-16}$ / $-6.30{\times}10^{-16}$ \\
+    Continuous $L^2([-1,1]^4)$ Leaf & $D{=}4, P{=}4$ monomials & Leaf $E_0$ max Fisher err. & $Z$ abs.\ err. & $1.28{\times}10^{-15}$ / $1.32{\times}10^{-16}$ \\
+    Tucker $O(K^4)$ Factored Solve & $K{=}8$ vs.\ $O(K^6)$ mat. & Precond.\ rel.\ Frob.\ err. & Fwd.\ Gram rel.\ err. & $1.32{\times}10^{-13}$ / $2.16{\times}10^{-16}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{GPU factorization roofline (strict FP32, A100-80GB): batched Cholesky vs.\ batched \texttt{eigh} and factored Tucker $O(K^4)$ vs.\ materialized $O(K^6)$.}
+  Batch size $B{=}256$. At $D{=}784, K{=}128$, batched \texttt{eigh} was skipped due to the cuSOLVER serial \texttt{syevd} cliff.}
+  \label{tab:app_roofline}
+  \scriptsize
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}lrrrrr|lrrr@{}}
+    \toprule
+    \textbf{Tree Config} & \textbf{\#Mats} & \textbf{Chol (ms)} & \textbf{\texttt{eigh} (ms)} & \textbf{Ratio} & \textbf{Step Ov.\ ($T{=}5$)} & \textbf{Tucker ($N{=}8$)} & \textbf{$O(K^4)$ (ms)} & \textbf{$O(K^6)$ (ms)} & \textbf{Speedup} \\
+    \midrule
+    $D{=}64, K{=}16$ & $189$ & $0.31$ & $2.11$ & $6.7{\times}$ & $1.83{\times}$ & $K{=}8$ & $2.03$ & $17.10$ & $8.40{\times}$ \\
+    $D{=}64, K{=}32$ & $189$ & $0.08$ & $0.45$ & $5.4{\times}$ & $1.68{\times}$ & $K{=}16$ & $1.87$ & $122.05$ & $65.18{\times}$ \\
+    $D{=}64, K{=}64$ & $189$ & $0.13$ & $524.38$ & $4{,}154{\times}$ & $1.64{\times}$ & $K{=}32$ & $2.61$ & $201.48$ & $77.16{\times}$ \\
+    $D{=}64, K{=}128$ & $189$ & $0.31$ & $833.99$ & $2{,}675{\times}$ & $1.38{\times}$ & $K{=}64$ & $78.81$ & $1{,}599.51$ & $20.30{\times}$ \\
+    $D{=}64, K{=}256$ & $189$ & $1.06$ & $2{,}135.90$ & $2{,}006{\times}$ & $2.09{\times}$ & \multicolumn{4}{c}{\textit{3-mode contractions avoid $K^2{\times}K^2$ Gram materialization}} \\
+    $D{=}784, K{=}16$ & $2{,}829$ & $0.09$ & $0.95$ & $10.7{\times}$ & $1.34{\times}$ & \multicolumn{4}{c}{\textit{Memory reduction: $1.51{\times}$ lower peak VRAM at $K{=}64$}} \\
+    $D{=}784, K{=}32$ & $2{,}829$ & $0.16$ & $2.39$ & $14.6{\times}$ & $1.47{\times}$ & \multicolumn{4}{c}{\textit{Naive FP32 underflows at $L{=}5$ ($\log Z{=}-7{,}527$ at $D{=}784$)}} \\
+    $D{=}784, K{=}64$ & $2{,}829$ & $0.63$ & $5{,}351.62$ & $8{,}488{\times}$ & $1.32{\times}$ & \multicolumn{4}{c}{\textit{Log-scale FP32 stays finite up to $D{=}1{,}556, K{=}256$}} \\
+    $D{=}784, K{=}128$ & $2{,}829$ & $2.20$ & --- & --- & $1.96{\times}$ & \multicolumn{4}{c}{\textit{10k-step $D{=}784, K{=}256$ ($67.4\mathrm{M}$): $0$ NaN, $107.1\,\text{ms/step}$}} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\FloatBarrier
+\section{Complete Per-Suite Disjoint Holdout Breakdown (Zero Hidden Arms)}
+\label{app:holdout}
+
+Supports \cref{sec:exp_rq2} and \cref{tab:holdout}. \Cref{tab:app_holdout_full} lists all $37$ arm-suite rows executed on strictly disjoint holdout seeds \texttt{[201..205]} with zero NaNs across all runs, including mean validation NLL, test NLL $\pm 95\%$ Student-$t$ CI, wall-clock per seed, paired per-seed $\Delta$, paired $t$-statistic, and seed win count.
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Full disjoint holdout breakdown across all 8 suites and all 37 arm-suite rows (\texttt{seeds [201..205]}, strict FP32, $0$ NaNs).}
+  All test metrics are \texttt{test\_nll\_at\_best\_valid}. $^\dagger$Arms stopped cleanly at $n{=}4$ (\texttt{[201..204]}) at the $4.0$-GPUh confirmation budget cap; paired $\Delta$ and $t$ use exact matched seeds (\texttt{[201..204]}). On \texttt{digits\_dequant\_d64}, a constant $\sim 18.8$ nat rare-pixel validation offset is shared identically across all 5 arms.}
+  \label{tab:app_holdout_full}
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}llrrrrrrrc@{}}
+    \toprule
+    \textbf{Suite} & \textbf{Arm} & $n$ & \textbf{Params} & \textbf{Valid NLL} & \textbf{Test NLL ($\pm$95\% CI)} & \textbf{Wall (s)} & \textbf{Paired $\Delta$} & \textbf{Paired $t$} & \textbf{Wins} \\
+    \midrule
+    \multirow{6}{*}{\makecell[l]{MNIST\\($D{=}784, K{=}64$)}}
+      & \textbf{Exact-KFS-Cholesky} & $5$ & $4{,}286{,}528$ & $103.24$ & $\mathbf{102.34 \pm 0.36}$ & $47.3$ & --- & --- & --- \\
+      & Muon ($\mathrm{lr}{=}3{\times}10^{-4}$) & $5$ & $4{,}286{,}528$ & $121.51$ & $120.60 \pm 0.42$ & $30.7$ & $-18.26$ & $-125.0$ & $5/5$ \\
+      & Muon ($\mathrm{lr}{=}10^{-3}$) & $5$ & $4{,}286{,}528$ & $140.16$ & $139.38 \pm 0.66$ & $31.8$ & $-37.04$ & $-115.8$ & $5/5$ \\
+      & Ortho-Sphere-AdamW & $5$ & $4{,}286{,}528$ & $142.36$ & $141.62 \pm 1.75$ & $23.7$ & $-39.27$ & $-53.4$ & $5/5$ \\
+      & Diag-AGF-Adam & $5$ & $4{,}286{,}528$ & $146.81$ & $146.03 \pm 3.33$ & $26.1$ & $-43.69$ & $-35.2$ & $5/5$ \\
+      & Uniform-Sphere-AdamW & $5$ & $4{,}286{,}528$ & $154.38$ & $153.64 \pm 2.51$ & $23.5$ & $-51.29$ & $-56.2$ & $5/5$ \\
+    \midrule
+    \multirow{5}{*}{\makecell[l]{FashionMNIST\\($D{=}784, K{=}64$)}}
+      & \textbf{Exact-KFS-Cholesky} & $5$ & $4{,}286{,}528$ & $138.42$ & $\mathbf{139.78 \pm 0.27}$ & $48.4$ & --- & --- & --- \\
+      & Muon ($\mathrm{lr}{=}3{\times}10^{-4}$) & $5$ & $4{,}286{,}528$ & $155.47$ & $156.84 \pm 0.99$ & $31.6$ & $-17.06$ & $-47.8$ & $5/5$ \\
+      & Muon ($\mathrm{lr}{=}10^{-3}$) & $5$ & $4{,}286{,}528$ & $178.44$ & $179.98 \pm 5.17$ & $32.7$ & $-40.20$ & $-21.2$ & $5/5$ \\
+      & Ortho-Sphere-AdamW & $5$ & $4{,}286{,}528$ & $187.92$ & $189.40 \pm 0.54$ & $23.8$ & $-49.61$ & $-240.1$ & $5/5$ \\
+      & Diag-AGF-Adam & $5$ & $4{,}286{,}528$ & $190.14$ & $191.58 \pm 2.06$ & $27.3$ & $-51.79$ & $-68.5$ & $5/5$ \\
+    \midrule
+    \multirow{5}{*}{\makecell[l]{Digits Cont.\\($D{=}64, K{=}32$)}}
+      & \textbf{Exact-KFS-Cholesky} & $5$ & $89{,}120$ & $67.83$ & $\mathbf{49.00 \pm 0.09}$ & $26.0$ & --- & --- & --- \\
+      & EmpSOAP-Fixed & $5$ & $89{,}120$ & $69.19$ & $50.67 \pm 0.39$ & $20.3$ & $-1.66$ & $-11.8$ & $5/5$ \\
+      & Sphere-Muon & $5$ & $89{,}120$ & $69.88$ & $51.43 \pm 0.40$ & $22.0$ & $-2.42$ & $-18.4$ & $5/5$ \\
+      & Sphere-AdamW & $5$ & $89{,}120$ & $74.85$ & $55.91 \pm 1.98$ & $18.7$ & $-6.90$ & $-9.5$ & $5/5$ \\
+      & Diag-AGF-Adam & $5$ & $89{,}120$ & $88.71$ & $69.25 \pm 0.25$ & $19.9$ & $-20.25$ & $-303.6$ & $5/5$ \\
+    \midrule
+    \multirow{4}{*}{\makecell[l]{MNIST-14 Cont.\\($D{=}196, K{=}32$)}}
+      & \textbf{Exact-KFS-Cholesky} & $5$ & $274{,}976$ & $199.52$ & $\mathbf{198.42 \pm 0.33}$ & $181.9$ & --- & --- & --- \\
+      & EmpSOAP-Fixed$^\dagger$ ($\mathrm{lr}{=}3{\times}10^{-4}$) & $4$ & $274{,}976$ & $214.21$ & $213.11 \pm 1.06$ & $140.8$ & $-14.67$ & $-31.2$ & $4/4$ \\
+      & EmpSOAP-Fixed ($\mathrm{lr}{=}10^{-3}$) & $5$ & $274{,}976$ & $223.70$ & $222.62 \pm 1.55$ & $144.8$ & $-24.20$ & $-36.9$ & $5/5$ \\
+      & Sphere-Muon$^\dagger$ & $4$ & $274{,}976$ & $230.85$ & $229.86 \pm 0.74$ & $156.4$ & $-31.42$ & $-108.7$ & $4/4$ \\
+    \midrule
+    \multirow{6}{*}{\makecell[l]{Plants HCLT\\($D{=}69, M{=}1$)}}
+      & \textbf{Exact-KFS-Cholesky} & $5$ & $74{,}080$ & $13.04$ & $\mathbf{13.04 \pm 0.26}$ & $58.0$ & --- & --- & --- \\
+      & Sphere-Muon & $5$ & $74{,}080$ & $13.52$ & $13.51 \pm 0.11$ & $48.1$ & $-0.47$ & $-4.5$ & $5/5$ \\
+      & EmpSOAP-Fixed & $5$ & $74{,}080$ & $13.60$ & $13.59 \pm 0.06$ & $44.8$ & $-0.55$ & $-6.1$ & $5/5$ \\
+      & PyJuice-PM ($K{=}42$) & $5$ & $90{,}514$ & $13.89$ & $13.86 \pm 0.02$ & $5.4$ & $-0.82$ & $-8.9$ & $5/5$ \\
+      & Sphere-AdamW & $5$ & $74{,}080$ & $14.07$ & $14.11 \pm 0.10$ & $42.0$ & $-1.06$ & $-9.6$ & $5/5$ \\
+      & Cirkit 0.3.1 AdamW & $5$ & $123{,}232$ & $14.21$ & $14.27 \pm 0.23$ & $51.1$ & $-1.23$ & $-7.6$ & $5/5$ \\
+    \midrule
+    \multirow{5}{*}{\makecell[l]{Baudio HCLT\\($D{=}100, M{=}1$)}}
+      & \textbf{Exact-KFS-Cholesky} & $5$ & $107{,}808$ & $39.64$ & $\mathbf{39.90 \pm 0.03}$ & $89.3$ & --- & --- & --- \\
+      & PyJuice-PM ($K{=}44$) & $5$ & $123{,}084$ & $40.55$ & $40.79 \pm 0.02$ & $5.1$ & $-0.89$ & $-67.9$ & $5/5$ \\
+      & Sphere-Muon & $5$ & $107{,}808$ & $41.24$ & $41.52 \pm 0.61$ & $73.6$ & $-1.63$ & $-7.3$ & $5/5$ \\
+      & EmpSOAP-Fixed & $5$ & $107{,}808$ & $42.05$ & $42.35 \pm 0.29$ & $71.7$ & $-2.45$ & $-22.1$ & $5/5$ \\
+      & Sphere-AdamW$^\dagger$ & $4$ & $107{,}808$ & $42.02$ & $42.36 \pm 0.63$ & $65.4$ & $-2.45$ & $-12.4$ & $4/4$ \\
+    \midrule
+    \multirow{3}{*}{\makecell[l]{Plants SoS\\($M{=}4$)}}
+      & \textbf{Exact-KFS-Cholesky} & $5$ & $74{,}176$ & $12.80$ & $\mathbf{12.78 \pm 0.04}$ & $60.9$ & --- & --- & --- \\
+      & Sphere-AdamW & $5$ & $74{,}176$ & $13.50$ & $13.49 \pm 0.08$ & $43.9$ & $-0.71$ & $-23.6$ & $5/5$ \\
+      & Diag-AGF-Adam & $5$ & $74{,}176$ & $14.19$ & $14.20 \pm 0.07$ & $46.4$ & $-1.42$ & $-51.9$ & $5/5$ \\
+    \midrule
+    \multirow{3}{*}{\makecell[l]{Plants SoS\\($M{=}16$)}}
+      & \textbf{Exact-KFS-Cholesky} & $5$ & $74{,}560$ & $12.80$ & $\mathbf{12.76 \pm 0.06}$ & $61.6$ & --- & --- & --- \\
+      & Sphere-AdamW & $5$ & $74{,}560$ & $13.42$ & $13.41 \pm 0.22$ & $43.4$ & $-0.65$ & $-9.5$ & $5/5$ \\
+      & Diag-AGF-Adam & $5$ & $74{,}560$ & $14.19$ & $14.20 \pm 0.07$ & $46.3$ & $-1.44$ & $-32.2$ & $5/5$ \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\FloatBarrier
+\section{Development Sweeps, Parameter-Matched PyJuice, Initialization Synergy, and Mechanistic Ablations}
+\label{app:dev_sweeps}
+
+Supports \cref{sec:algorithm,sec:exp_rq2,sec:exp_rq3,sec:exp_boundaries}. \Cref{tab:app_pyjuice_uci} presents the 6-dataset parameter-matched \texttt{PyJuice} parity audit alongside the 7-UCI development comparison and the \texttt{Uniform(0,1)} vs.\ \texttt{OrthoInit} initialization synergy across circuit height $H$.
+\Cref{tab:app_veto1} reports the full 8-arm \texttt{plants} and \texttt{dna} steelman matrices (including \texttt{Unitary LandingAdam}, \texttt{EmpKFAC}, and official \texttt{Cirkit}) plus the capped Tucker ($K{=}16$) vs.\ 1-site canonical DMRG comparison.
+\Cref{tab:app_sweeps} documents the four \texttt{accidents} mechanistic damping interventions and full-epoch interior learning-rate sweeps.
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Parameter-matched \texttt{PyJuice} parity (6 deep UCI datasets, 3 dev seeds \texttt{[101..103]}) and initialization synergy.}
+  \texttt{PyJuice-PM} uses explicit binary \texttt{Categorical(2)} leaves with $1.01{\times}\text{--}1.14{\times}$ \emph{more} parameters than \Method{}. Right columns compare \texttt{Uniform(0,1)} vs.\ \texttt{OrthoInit} under \Method{} across tree height $H$ (destructive sign cancellation widens from $+0.11$ nats at $H{=}5$ to $+5.68$ nats at $H{=}54$).}
+  \label{tab:app_pyjuice_uci}
+  \scriptsize
+  \setlength{\tabcolsep}{4.0pt}
+  \begin{tabular}{@{}lrrrrrrrrr@{}}
+    \toprule
+    \textbf{Dataset ($D, H$)} & \textbf{KFS Params} & \textbf{KFS NLL} & \textbf{PyJ-PM $K$} & \textbf{PyJ-PM Params} & \textbf{PyJ-PM NLL} & \textbf{PyJ Wall (s)} & \textbf{$\Delta$ vs.\ PyJ} & \textbf{AdamW NLL} & \textbf{Ortho-KFS} \\
+    \midrule
+    \texttt{plants} ($69, 15$) & $74{,}080$ & $\mathbf{13.11}$ & $40$ & $82{,}424$ & $13.84$ & $6.4$ & $-0.73$ & $14.20$ & $14.15$ \\
+    \texttt{baudio} ($100, 22$) & $107{,}808$ & $\mathbf{39.90}$ & $44$ & $123{,}084$ & $40.78$ & $6.7$ & $-0.88$ & $43.96$ & --- \\
+    \texttt{jester} ($100, 16$) & $107{,}808$ & $\mathbf{52.55}$ & $46$ & $119{,}282$ & $52.74$ & $3.9$ & $-0.18$ & $53.12$ & --- \\
+    \texttt{bnetflix} ($100, 13$) & $107{,}808$ & $\mathbf{56.40}$ & $46$ & $121{,}398$ & $57.64$ & $4.4$ & $-1.24$ & $56.64$ & --- \\
+    \texttt{dna} ($180, 54$) & $194{,}848$ & $\mathbf{79.73}$ & $40$ & $196{,}904$ & $79.94$ & $7.9$ & $-0.20$ & $79.81$ & $85.42$ \\
+    \texttt{accidents} ($111, 16$) & $119{,}776$ & $27.43$ & $52$ & $135{,}996$ & $\mathbf{27.06}$ & $4.8$ & $+0.37$ & $27.08$ & --- \\
+    \texttt{nltcs} ($16, 5$, shallow) & --- & $6.05$ & --- & --- & $6.04^*$ & $4.5^*$ & $+0.01$ & $\mathbf{6.02}$ & $6.16$ \\
+    \bottomrule
+  \end{tabular}
+  \\[-1pt]\raggedright\scriptsize $^*$\texttt{nltcs} ($D{=}16$, shallow) reports $K{=}32$ \texttt{PyJuice} ($6.0425$, $4.52\,\text{s}$); \texttt{Transported-AGF-Adam} reached $6.03$ on \texttt{nltcs}.
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{Full development steelman matrices on \texttt{plants}, \texttt{dna}, and capped Tucker ($K{=}16$, 3 dev seeds \texttt{[101..103]}).}
+  On \texttt{plants}, \Method{} ranks $\#1$ of all 8 arms; on \texttt{dna}, fixed \texttt{EmpSOAP} edges \Method{} by $-0.08$ nats while \Method{} beats \texttt{Cirkit 0.3.1} with $37.7\%$ fewer params and $1.20{\times}$ faster training; on Tucker \texttt{plants}, 1-site canonical DMRG leads by $-0.22$ nats.}
+  \label{tab:app_veto1}
+  \scriptsize
+  \setlength{\tabcolsep}{4.0pt}
+  \begin{tabular}{@{}lrrr|lrrr|lrr@{}}
+    \toprule
+    \multicolumn{4}{c|}{\textbf{\texttt{plants} HCLT (8 Arms, $35$ ep)}} & \multicolumn{4}{c|}{\textbf{\texttt{dna} HCLT ($D{=}180, H{=}54, 35$ ep)}} & \multicolumn{3}{c}{\textbf{Tucker ($K{=}16, 25$ ep)}} \\
+    \textbf{Arm} & \textbf{Params} & \textbf{NLL} & \textbf{Wall (s)} & \textbf{Arm} & \textbf{Params} & \textbf{NLL} & \textbf{Wall (s)} & \textbf{Dataset / Arm} & \textbf{NLL} & \textbf{Wall (s)} \\
+    \midrule
+    \textbf{Exact-KFS-Chol} & $74{,}080$ & $\mathbf{13.11}$ & $60.4$ & \textbf{EmpSOAP-Fixed} & $194{,}848$ & $\mathbf{79.66}$ & $56.9$ & \texttt{plants} / \textbf{1-Site DMRG} & $\mathbf{13.46}$ & $8.7$ \\
+    Sphere-Muon & $74{,}080$ & $13.34$ & $51.1$ & Exact-KFS-Chol & $194{,}848$ & $79.73$ & $68.6$ & \texttt{plants} / Exact-KFS-Tuck. & $13.67$ & $11.5$ \\
+    EmpSOAP-Fixed & $74{,}080$ & $13.61$ & $48.7$ & Sphere-AdamW & $194{,}848$ & $79.81$ & $47.8$ & \texttt{plants} / Ortho-AdamW$^*$ & $16.33$ & $9.9$ \\
+    PyJuice-PM ($K{=}40$) & $82{,}424$ & $13.84$ & $6.4$ & PyJuice-PM ($K{=}40$) & $196{,}904$ & $79.94$ & $7.9$ & \texttt{plants} / Unif-AdamW & $25.09$ & $9.7$ \\
+    Sphere-AdamW & $74{,}080$ & $14.20$ & $49.5$ & Cirkit 0.3.1 AdamW & $312{,}608$ & $79.97$ & $82.3$ & \texttt{nltcs} / \textbf{Ortho-AdamW} & $\mathbf{6.08}$ & $5.2$ \\
+    Cirkit 0.3.1 AdamW & $123{,}232$ & $14.28$ & $48.1$ & Sphere-Muon & $194{,}848$ & $80.36$ & $61.2$ & \texttt{nltcs} / Exact-KFS-Tuck. & $6.11$ & $6.5$ \\
+    Unitary Landing & $74{,}080$ & $15.46$ & $46.7$ & Ortho-Exact-KFS & $194{,}848$ & $85.42$ & $68.1$ & \texttt{nltcs} / 1-Site DMRG & $6.16$ & $5.1$ \\
+    Sphere-EmpKFAC & $74{,}080$ & $21.12$ & $50.8$ & --- & --- & --- & --- & \texttt{nltcs} / Unif-AdamW & $6.16$ & $5.1$ \\
+    \bottomrule
+  \end{tabular}
+  \\[-1pt]\raggedright\scriptsize $^*$\texttt{plants} Tucker Ortho-AdamW reports the de-truncated interior $\mathrm{lr}{=}5{\times}10^{-4}$ 3-seed result ($16.33$, improved from $17.05$).
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{\textbf{\texttt{accidents} mechanistic damping interventions (left) and full-epoch interior LR boundary closures (right).}
+  Left: moderate damping lowers $\kappa(\mathbf{A})$ and improves test NLL from default $27.43$ to $27.30$ yet trails \texttt{PyJuice-PM} ($27.06$) and \texttt{AdamW} ($27.08$). Right: single-seed (s101) full-epoch LR sweeps establishing strict interior optima on \texttt{MNIST} Muon ($\mathrm{lr}{=}3{\times}10^{-4}$, 3-seed $121.05$), \texttt{digits} Muon ($\mathrm{lr}{=}3{\times}10^{-3}$, 3-seed $51.45$), and \texttt{MNIST-14} 30-ep AdamW ($\mathrm{lr}{=}2{\times}10^{-4}$, 3-seed $222.97$); \texttt{MNIST-14} \texttt{EmpSOAP-Fixed} selected lower edge $\mathrm{lr}{=}3{\times}10^{-4}$ (3-seed $212.38$, $10^{-4}$ untested; Exact-KFS dev 30-ep $198.51$).}
+  \label{tab:app_sweeps}
+  \scriptsize
+  \setlength{\tabcolsep}{3.6pt}
+  \begin{tabular}{@{}lrrrrr|llrrr@{}}
+    \toprule
+    \multicolumn{6}{c|}{\textbf{\texttt{accidents} ($D{=}111, H{=}16$) Mechanistic Interventions}} & \multicolumn{5}{c}{\textbf{Full-Epoch LR Interior Audit (s101)}} \\
+    \textbf{Intervention ($\delta, \Delta_{\mathrm{KL}}, t$)} & \textbf{Train} & \textbf{Valid} & \textbf{Test} & \textbf{Gap} & \textbf{Med.\ $\kappa(\mathbf{A})$} & \textbf{Benchmark} & \textbf{Arm} & \textbf{LR} & \textbf{Test NLL} & \textbf{Wall (s)} \\
+    \midrule
+    $10^{-2}, 0.05, 5$ & $27.04$ & $27.01$ & $\mathbf{27.30}$ & $-0.03$ & $6.92{\times}10^6$ & MNIST ($K{=}64$) & Muon & $10^{-4}$ & $341.56$ & $29.6$ \\
+    $3{\times}10^{-2}, 0.02, 5$ & $27.29$ & $27.24$ & $27.55$ & $-0.05$ & $4.56{\times}10^6$ & MNIST ($K{=}64$) & Muon & $\mathbf{3{\times}10^{-4}}$ & $\mathbf{122.58}$ & $30.4$ \\
+    $10^{-1}, 0.10, 5$ & $27.23$ & $27.19$ & $27.48$ & $-0.04$ & $8.27{\times}10^6$ & MNIST ($K{=}64$) & Muon & $10^{-3}$ & $139.95$ & $30.3$ \\
+    $10^{-2}, 0.15, 1$ & $27.34$ & $27.26$ & $27.55$ & $-0.08$ & $8.41{\times}10^8$ & MNIST ($K{=}64$) & Muon & $3{\times}10^{-3}$ & $152.27$ & $30.6$ \\
+    \cmidrule{1-6}
+    Default KFS (3s) & $27.14$ & $27.14$ & $27.43$ & $+0.01$ & $8.71{\times}10^6$ & MNIST ($K{=}64$) & Muon & $10^{-2}$ & $157.88$ & $30.5$ \\
+    AdamW (3s) & $26.75$ & $26.82$ & $27.08$ & $+0.07$ & $1.65{\times}10^5$ & Digits ($30$ ep) & Muon & $10^{-2}$ & $61.17$ & $21.1$ \\
+    PyJuice-PM (3s) & --- & $26.79$ & $\mathbf{27.06}$ & --- & --- & Digits ($30$ ep) & Muon & $3{\times}10^{-2}$ & $68.54$ & $21.3$ \\
+    \multicolumn{6}{c|}{\textit{All 4 interventions keep $0$ NaNs; best improves $-0.13$ nats}} & MNIST-14 ($30$ ep) & AdamW & $10^{-4}$ & $223.35$ & $191.2$ \\
+    \multicolumn{6}{c|}{\textit{yet confirms sparse near-deterministic underfitting boundary.}} & MNIST-14 ($30$ ep) & AdamW & $\mathbf{2{\times}10^{-4}}$ & $\mathbf{223.10}$ & $188.1$ \\
+    \multicolumn{6}{c|}{} & MNIST-14 ($30$ ep) & AdamW & $5{\times}10^{-4}$ & $226.69$ & $189.8$ \\
+    \multicolumn{6}{c|}{} & MNIST-14 ($30$ ep) & EmpSOAP & $3{\times}10^{-4}$ & $212.10$ & $205.0$ \\
+    \multicolumn{6}{c|}{} & MNIST-14 ($30$ ep) & EmpSOAP & $10^{-3}$ & $225.02$ & $203.6$ \\
+    \bottomrule
+  \end{tabular}
+\end{table*}

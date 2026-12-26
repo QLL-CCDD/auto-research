@@ -1,0 +1,28 @@
+\section{Introduction}
+\label{sec:intro}
+
+Probabilistic Circuits (PCs) unify tractable probabilistic models—including arithmetic circuits, sum-product networks, and hidden Chow-Liu trees (HCLTs)—within a single computational graph that guarantees exact linear-time marginalization and partition-function evaluation under smoothness and decomposability~\citep{darwiche2003differential,poon2011spn,choi2020pc,vergari2021atlas,liu2021hclt}.
+Traditional \emph{monotone} PCs restrict all mixing weights to be non-negative, enabling fast block-sparse Expectation-Maximization (EM)~\citep{peharz2020einsum,liu2024pyjuice,liu2025anemone}, but incur an exponential representational gap relative to models that allow destructive interference~\citep{glasser2019expressive,wang2025relationship}.
+\emph{Squared} and \emph{Sum-of-Squares} Probabilistic Circuits (Squared/SoS PCs) close this gap by parameterizing densities as $p(x) = Z^{-1}\sum_{m=1}^{M} c_m(x)^2$ over structured-decomposable real- or complex-valued circuits~\citep{loconte2024subtractive,loconte2025sos,loconte2025tensor}.
+Squaring enforces global non-negativity without sign constraints on parameters, unlocking subtractive mixtures, continuous $L^2(\R)$ density estimation, and multi-component SoS representations while keeping the normalizing constant $Z = \int \sum_m c_m(x)^2\,\mathrm{d}\mu(x)$ exact and tractable.
+
+Despite this expressive advantage, \emph{optimizing} deep Squared and SoS PCs remains a fundamental bottleneck.
+Monotone EM cannot handle negative subtractive weights.
+Practitioners therefore revert to generic first-order optimizers (AdamW, Muon)~\citep{loshchilov2019adamw,liu2025muon}, Stiefel/unitary constraints via Landing~\citep{ablin2022landing,loconte2026unitary}, or empirical second-order preconditioners (K-FAC, SOAP)~\citep{martens2015kfac,vyas2025soap}.
+Three compounding failures undermine all of these approaches on deep circuits:
+(i)~\textbf{Depth-compounding curvature ill-conditioning}: bottom-up forward Grams $\mathbf{B}_\ell$ and top-down adjoint Grams $\mathbf{A}_\ell$ exhibit condition numbers of $10^5\text{--}10^{31}$ across deep trees—and enforcing local column-orthogonality ($\mathbf{B}_\ell = I$) as in unitary squared PCs~\citep{loconte2026unitary} leaves top-down adjoint Grams severely ill-conditioned;
+(ii)~\textbf{Heavy-tailed score noise near zero-crossings}: near $c(x)=0$, log-likelihood gradients spike and corrupt minibatch empirical gradient covariances used by empirical K-FAC and SOAP; and
+(iii)~\textbf{GPU eigendecomposition cliffs}: per-node symmetric eigendecompositions (\texttt{eigh}) hit a serial cuSOLVER \texttt{syevd} cliff at channel width $K \ge 64$, making empirical SOAP over $17{\times}$ slower than first-order methods on wide spatial circuits.
+
+We resolve these bottlenecks by exploiting the exact information geometry of structured-decomposable squared circuits.
+Our central result (\cref{thm:exact_kfs}) proves that for any linear mixing or basis layer $W_\ell$, the exact Fisher Information Matrix (FIM) block factors \emph{identically} as $\mathbf{I}(W_\ell) = \frac{4}{Z}(\mathbf{B}_\ell \otimes \mathbf{A}_\ell) - \mathbf{v}_\ell\mathbf{v}_\ell^\top$ with zero Monte-Carlo samples and zero K-FAC independence error, where $\mathbf{A}_\ell = \partial Z/\partial \mathbf{G}_\ell$ is computed across all layers in a single top-down adjoint pass of $Z$.
+On bottleneck layers ($r_\ell{=}0$), scale-gauge orthogonality eliminates $\mathbf{v}_\ell\mathbf{v}_\ell^\top$ on tangent gradients, yielding a closed-form Kronecker natural gradient that we scale to strict-FP32 GPUs via \Method{} (\cref{thm:fp32_cholesky}).
+
+\paragraph{Contributions and scope.}
+\begin{enumerate}[leftmargin=1.2em,itemsep=1pt,topsep=1.5pt]
+  \item \textbf{Exact Zero-MC Adjoint-Gram Kronecker-Fisher Theory.} We prove the exact block-Fisher identity (\cref{thm:exact_kfs}) for both single-partition bottlenecks ($r_\ell{=}0$) and additive DAGs ($r_\ell{\neq}0$ via Sherman-Morrison), alongside exact corollaries for SoS-PC complete-data Loewner upper bounds, complex Quantum Fisher Information, analytic $L^2(\R)$ continuous leaves, and $O(K^4)$ factored Tucker contractions, verified to FP64 machine precision.
+  \item \textbf{Scalable Strict-FP32 \Method{} Optimizer.} Combining batched Cholesky solves with an IEEE-754 FP32 Kronecker condition floor, division-free trace-$1$ Gram propagation, a single-pass $O(m)$ JVP full-matrix KL trust region, and positive $\mathrm{Uniform}(0,1)$ Perron-Frobenius initialization (\cref{thm:fp32_cholesky}) removes the cuSOLVER $K{\ge}64$ \texttt{eigh} cliff (up to $8{,}488{\times}$ faster factorization) and scales zero-NaN in strict FP32 to $67.4\mathrm{M}$ parameters ($D{=}784, K{=}256$, $10{,}000$ steps).
+  \item \textbf{Disjoint Holdout Evidence \& Transparent Boundaries.} Across eight disjoint holdout suites ($D{=}64\text{--}784$) spanning spatial images, continuous $L^2$-RBF densities, deep HCLTs, and SoS-PCs, \Method{} wins $8/8$ benchmarks against interior-tuned AdamW, Muon, empirical SOAP, Cirkit, and parameter-matched PyJuice (\cref{fig:holdout_wallclock}), achieving $3.9{\times}$ faster time-to-NLL on MNIST despite $1.5{\times}\text{--}2.0{\times}$ per-epoch cost, while bounding four trade-off regimes (\cref{tab:boundaries}).
+\end{enumerate}
+
+\noindent\textit{Scope boundary.} Our exact Fisher factorization applies to linear sum, mixing, and basis-expansion weights of smooth, structured-decomposable Squared and SoS PCs; non-structured multi-vtree DAGs (where computing $Z$ is $\#\text{P}$-hard) and nonlinear continuous leaf shape parameters (such as trainable RBF centers $\mu$ and bandwidths $\sigma$) remain outside our theoretical scope.

@@ -1,0 +1,118 @@
+\section{Exact Adjoint-Gram Kronecker-Fisher Natural Gradient}
+\label{sec:method}
+
+Let $\mathcal{X} = \prod_{d=1}^{D} \mathcal{X}_d$ be equipped with a product base measure $\mu = \bigotimes_{d=1}^{D} \mu_d$ (counting measure for discrete variables, Lebesgue measure for continuous variables).
+A smooth, structured-decomposable circuit~\citep{choi2020pc,vergari2021atlas} over a shared variable tree (vtree) evaluates a real-valued vector function $c(x) \in \R^M$ using leaf basis embeddings $u_{0,d}(x_d) = E_d \phi_d(x_d) \in \R^K$, decomposable product layers $p_\ell(x_{S(\ell)})$ combining children with disjoint scopes, and linear sum/mixing layers $u_\ell(x_{S(\ell)}) = W_\ell p_\ell(x_{S(\ell)})$ with $W_\ell \in \R^{r_\ell \times c_\ell}$ (where $r_\ell{=}c_\ell{=}K$ for internal CP/Hadamard layers, $r_\ell{=}K, c_\ell{=}V$ for leaves, and $r_L{=}M, c_L{=}K$ at the root).
+The resulting Squared PC ($M{=}1$) or Sum-of-Squares PC ($M{\ge}1$) defines the exact normalized density
+\begin{equation}
+  \begin{aligned}
+    p_\theta(x) &= Z(\theta)^{-1}\!\textstyle\sum_{m=1}^{M} c_m(x; \theta)^2,\\
+    Z(\theta) &= \textstyle\int_{\mathcal{X}} \sum_{m=1}^{M} c_m(x; \theta)^2\,\mathrm{d}\mu(x).
+  \end{aligned}
+  \label{eq:squared_pc}
+\end{equation}
+
+\subsection{Exact Zero-MC Kronecker-Fisher Factorization}
+\label{sec:theory}
+
+Because the circuit is structured-decomposable and smooth, fixing any non-shared linear layer $W_\ell$ with variable scope $S = S(\ell)$ and complement $S^c = \{1,\dots,D\} \setminus S$ yields an exact bilinear scope decomposition of the circuit output ($M{=}1$):
+\begin{equation}
+  c(x) = \langle a_\ell(x_{S^c}),\, W_\ell p_\ell(x_S) \rangle + r_\ell(x),
+  \label{eq:scope_decomp}
+\end{equation}
+where $p_\ell(x_S) \in \R^{c_\ell}$ depends exclusively on $x_S$, $a_\ell(x_{S^c}) \in \R^{r_\ell}$ is the top-down circuit adjoint depending exclusively on $x_{S^c}$, and $r_\ell(x)$ collects additive branches bypassing $W_\ell$.
+Whenever $W_\ell$ forms a single-partition bottleneck (covering all binary trees, Chow-Liu HCLTs, TTNs, MPS, and Tucker trees), $r_\ell(x) \equiv 0$.
+Define the bottom-up forward Gram $\mathbf{B}_\ell \coloneqq \int p_\ell(x_S) p_\ell(x_S)^\top \,\mathrm{d}\mu_S \in \R^{c_\ell \times c_\ell}$, output Gram $\mathbf{G}_\ell \coloneqq W_\ell \mathbf{B}_\ell W_\ell^\top$, and top-down adjoint Gram $\mathbf{A}_\ell \coloneqq \int a_\ell(x_{S^c}) a_\ell(x_{S^c})^\top \,\mathrm{d}\mu_{S^c} \in \R^{r_\ell \times r_\ell}$.
+We adopt the continuous Fisher-Rao spherical pullback metric on the zero-measure set $\{x : c(x)=0\}$~\citep{tsuchida2025squared}.
+
+\begin{theorem}[Exact Zero-MC Adjoint-Gram Kronecker-Fisher Identity]
+\label{thm:exact_kfs}
+Let $p_\theta(x) = c(x)^2 / Z$ be a smooth, structured-decomposable Squared PC ($M{=}1$) with non-shared linear weight matrix $W_\ell \in \R^{r_\ell \times c_\ell}$, and let $\mathbf{v}_\ell \coloneqq \vecop(\nabla_{W_\ell} \log Z)$.
+\begin{enumerate}[leftmargin=1.3em,itemsep=1pt,topsep=2pt]
+  \item \textbf{Exact Block-Fisher (All Structured-Decomposable DAGs).}
+  With zero Monte-Carlo sampling and zero independence error, the exact FIM block for $\vecop(W_\ell)$ is
+  \begin{equation}
+    \mathbf{I}(W_\ell) = \frac{4}{Z} \left(\mathbf{B}_\ell \otimes \mathbf{A}_\ell\right) - \mathbf{v}_\ell \mathbf{v}_\ell^\top,
+    \qquad \mathbf{A}_\ell = \frac{\partial Z}{\partial \mathbf{G}_\ell},
+    \label{eq:exact_fim}
+  \end{equation}
+  where $\mathbf{A}_\ell$ carries exact derivative factor $1.0$ (since $Z$ is linear in $\mathbf{G}_\ell$, whereas $\nabla_{W_\ell} Z = 2\mathbf{A}_\ell W_\ell \mathbf{B}_\ell$ carries factor $2$ from quadratic dependence on $W_\ell$) and is obtained simultaneously across all layers in a single reverse-mode pass of the scalar $Z(\theta)$.
+  \item \textbf{Closed-Form Bottleneck Natural Gradient ($r_\ell = 0$).}
+  When $r_\ell \equiv 0$, $Z = \Tr(\mathbf{A}_\ell W_\ell \mathbf{B}_\ell W_\ell^\top)$ and every stochastic NLL gradient $G_\ell = \nabla_{W_\ell} \mathcal{L}$ satisfies exact scale-gauge orthogonality $\langle W_\ell, G_\ell \rangle = 0$ identically per minibatch.
+  Consequently, $\mathbf{v}_\ell^\top \mathbf{I}(W_\ell)^+ \vecop(G_\ell) = 0$ and the minimum-norm natural gradient solves in closed Kronecker form:
+  \begin{equation}
+    \vecop^{-1}\!\big(\mathbf{I}(W_\ell)^+ \vecop(G_\ell)\big) = \frac{Z}{4}\, \mathbf{A}_\ell^+ G_\ell \mathbf{B}_\ell^+.
+    \label{eq:bottleneck_ngd}
+  \end{equation}
+  For multi-partition additive DAGs ($r_\ell \neq 0$), \cref{eq:exact_fim} remains exact and $(\mathbf{I}(W_\ell)+\lambda I)^{-1}\vecop(G_\ell)$ inverts exactly via Sherman-Morrison using $\mathbf{v}_\ell = Z^{-1}\nabla_{W_\ell} Z$.
+\end{enumerate}
+\end{theorem}
+
+The key intuition behind \cref{eq:exact_fim} is that squaring cancels the denominator of the score $\nabla_{W_\ell}\log p_\theta(x) = \frac{2}{c(x)} a_\ell(x_{S^c}) p_\ell(x_S)^\top - \nabla_{W_\ell}\log Z$ when integrated against $p_\theta(x) = c(x)^2 / Z$: the factors $c(x)^2$ cancel identically, decoupling the integral over $S$ and $S^c$ into $\int (a_\ell a_\ell^\top) \otimes (p_\ell p_\ell^\top)\,\mathrm{d}\mu = \mathbf{A}_\ell \otimes \mathbf{B}_\ell$.
+Complete proofs of \cref{thm:exact_kfs} and the four corollaries below are provided in \cref{app:proofs}.
+
+\begin{corollary}[SoS-PC Exact Complete-Data Fisher Loewner Bound]
+\label{cor:sos}
+For an $M$-component SoS-PC $p_\theta(x) = Z^{-1}\sum_{m=1}^M c_m(x)^2$, augmenting $x$ with latent component $m \in \{1,\dots,M\}$ under $p_\theta(x,m) = c_m(x)^2 / Z$ yields the exact complete-data FIM block $\mathbf{I}_{\mathrm{joint}}(W_\ell) = \frac{4}{Z}(\mathbf{B}_\ell \otimes \mathbf{A}_\ell) - \mathbf{v}_\ell\mathbf{v}_\ell^\top$ from the identical single reverse-mode pass of $Z$.
+By the Fisher information data-processing inequality, $\mathbf{I}_{\mathrm{joint}}(W_\ell) \succeq \mathbf{I}_X(W_\ell)$ holds in Loewner order, supplying an exact, positive-semidefinite curvature upper bound for the intractable marginal FIM $\mathbf{I}_X$.
+\end{corollary}
+
+\begin{corollary}[Complex Circuits and Continuous $L^2(\R)$ Leaves]
+\label{cor:complex_cont}
+(a) For complex Squared PCs $p_\theta(x) = |c(x)|^2 / Z$, replacing transposes with conjugate transposes yields Hermitian Grams whose Kronecker product equals the exact Fubini-Study Quantum Fisher Information $\mathbf{I}_{\mathrm{QFI}}(W_\ell) \succeq \mathbf{I}_{\mathrm{classical}}(W_\ell)$~\citep{stokes2020quantum}.
+(b) For continuous $L^2(\R)$ leaves $u_{0,d}(x_d) = E_d \phi_d(x_d)$ with fixed basis $\phi_d$ (e.g., Gaussian RBFs $\phi_{d,j}(x) = (2\pi\sigma_d^2)^{-1/2}\exp(-(x-\mu_{d,j})^2/(2\sigma_d^2))$), \cref{thm:exact_kfs} holds verbatim with exact closed-form leaf Gram $[\mathbf{B}_{0,d}]_{j,k} = (4\pi\sigma_d^2)^{-1/2}\exp(-(\mu_{d,j}-\mu_{d,k})^2/(4\sigma_d^2))$.
+\end{corollary}
+
+\begin{corollary}[$O(K^4)$ Factored Tucker Contraction]
+\label{cor:tucker}
+For Tucker layers $u_\ell[k] = \sum_{a,b} W_\ell[k,a,b]\,u_L[a]\,u_R[b]$ with forward Gram $\mathbf{B}_L \otimes \mathbf{B}_R \in \R^{K^2 \times K^2}$, the Kronecker-Fisher operator never materializes $K^2 \times K^2$ matrices ($O(K^6)$): eigendecompositions factor into three $K \times K$ solves in $O(K^3)$, and 3-mode tensor contractions execute in $O(K^4)$ FLOPs and $O(K^3)$ memory.
+\end{corollary}
+
+\subsection{Zero-\texorpdfstring{\texttt{eigh}}{eigh} Batched Cholesky and Strict-FP32 Scaling}
+\label{sec:algorithm}
+
+Directly applying \cref{eq:bottleneck_ngd} via per-node eigendecompositions (\texttt{torch.linalg.eigh}) fails at scale for three numerical and hardware reasons:
+(i) \textbf{Overflow/underflow}: raw $Z$ underflows FP32 at depth $L \ge 5$ ($\log Z \approx -7{,}527$ on $D{=}784$ MNIST);
+(ii) \textbf{cuSOLVER \texttt{syevd} cliff}: batched GPU \texttt{eigh} transitions to serial execution at $K \ge 64$, taking $5{,}352\,\text{ms}$ for $2{,}829$ matrices ($D{=}784, K{=}64$) versus $0.63\,\text{ms}$ for batched Cholesky ($8{,}488{\times}$ slower; \cref{fig:pareto_roofline}b); and
+(iii) \textbf{FP32 Kronecker condition squaring}: naive Martens-Grosse damping $\lambda_A = \sqrt{\delta}\Tr(\tilde{\mathbf{A}})/K$, $\lambda_B = \sqrt{\delta}\Tr(\tilde{\mathbf{B}})/K$ induces effective Kronecker condition number $\kappa_{\mathrm{eff}} = O(K^2/\delta)$, which exceeds the IEEE-754 FP32 reciprocal machine epsilon $1/\varepsilon_{\mathrm{fp32}} \approx 8.39{\times}10^6$ right at $K{=}256, \delta{=}10^{-2}$, triggering catastrophic cancellation.
+
+\Method{} eliminates all three barriers simultaneously (\cref{alg:kfs} in \cref{app:algorithm}):
+\begin{enumerate}[leftmargin=1.3em,itemsep=1.5pt,topsep=1.5pt]
+  \item \textbf{Trace-$1$ Normalized Grams \& Division-Free Natural Gradient.}
+  Bottom-up passes maintain unit-trace forward Grams $\tilde{\mathbf{B}}_\ell = \mathbf{B}_\ell / \Tr(\mathbf{B}_\ell)$ with scalar log-scales, while explicit top-down recursion maintains unit-trace adjoints $\tilde{\mathbf{A}}_\ell = \mathbf{A}_\ell / \Tr(\mathbf{A}_\ell)$ and exact inner scalars $s_\ell = \Tr(\tilde{\mathbf{A}}_\ell \hat{\mathbf{G}}_\ell)$, where $\hat{\mathbf{G}}_\ell = W_\ell \tilde{\mathbf{B}}_\ell W_\ell^\top$.
+  Because $\nabla_{W_\ell}\log Z = 2 s_\ell^{-1} \tilde{\mathbf{A}}_\ell W_\ell \tilde{\mathbf{B}}_\ell$ and $\mathbf{I}(W_\ell) \propto s_\ell^{-1}(\tilde{\mathbf{B}}_\ell \otimes \tilde{\mathbf{A}}_\ell)$, multiplying through by $s_\ell$ cancels division by $s_\ell$ completely:
+  \begin{equation}
+    \begin{aligned}
+      D_\ell = \tfrac{1}{4}&(\tilde{\mathbf{A}}_\ell + \lambda_A I)^{-1}
+      \big(s_\ell\, G_\ell^{\mathrm{data}} + 2\tilde{\mathbf{A}}_\ell W_\ell \tilde{\mathbf{B}}_\ell\big)\\
+      &\times (\tilde{\mathbf{B}}_\ell + \lambda_B I)^{-1},
+    \end{aligned}
+    \label{eq:div_free}
+  \end{equation}
+  where $G_\ell^{\mathrm{data}} = -\nabla_{W_\ell}\frac{1}{B}\sum_{i=1}^{B}\log\big(\sum_m c_m(x_i)^2 + \epsilon_{\mathrm{pole}}\big)$ is evaluated via signed-mantissa log-scale passes with scale-invariant pole smoothing $\epsilon_{\mathrm{pole}} = 10^{-12}\operatorname{median}_i(\sum_m c_m(x_i)^2)$.
+  All $K \times K$ factors across layers are stacked into a single batched \texttt{cholesky\_ex} call and solved via two cuBLAS batched triangular solves (\texttt{solve\_triangular}), refreshed every $t_{\mathrm{chol}}$ steps.
+  \item \textbf{IEEE-754 FP32 Kronecker Condition-Number Floor.}
+  We enforce $\lambda_A = \rho\,\Tr(\tilde{\mathbf{A}}_\ell)$ and $\lambda_B = \rho\,\Tr(\tilde{\mathbf{B}}_\ell)$ with
+  \begin{equation}
+    \begin{aligned}
+      \rho(K, \delta) &= \max\!\big(\sqrt{\delta}/K,\; \gamma_{\mathrm{fp32}}(K)\big),\\
+      \gamma_{\mathrm{fp32}}(K) &= 3.5\sqrt{K\varepsilon_{\mathrm{fp32}}}
+    \end{aligned}
+    \label{eq:fp32_floor}
+  \end{equation}
+  in FP32 (and $\gamma{=}0$ in FP64), strictly bounding $\kappa_{\mathrm{eff}} \le \big(1 + (3.5\sqrt{K\varepsilon_{\mathrm{fp32}}})^{-1}\big)^2 \ll \varepsilon_{\mathrm{fp32}}^{-1}$ for all $K$.
+  \item \textbf{Exact 1-Pass JVP Full-Matrix KL Trust Region \& LM Verification.}
+  Block-diagonal natural gradient ignores cross-layer Fisher coupling and can overshoot on deep trees (\cref{fig:microscope_stress}a).
+  We propagate linearized first-order Gram tangents $(G_\ell, C_\ell, H_\ell)$ in a single $O(m)$ forward pass to compute the \emph{exact full-matrix} Fisher quadratic form $q = d^\top \mathbf{I}_{\mathrm{full}} d = 4\Tr(\tilde{H}_{\mathrm{root}}) - 4(\Tr(\tilde{C}_{\mathrm{root}}))^2$, scaling the tangent-projected step by $\eta_{\mathrm{eff}} = \min(\eta, \sqrt{2\Delta_{\mathrm{KL}} / q})$ before Frobenius unit-sphere retraction $W_\ell \leftarrow W_\ell / \|W_\ell\|_F$ and exact Levenberg-Marquardt (LM) trial verification (whose accepted Gram pass is cached at zero extra cost for the next step).
+  \item \textbf{Positive $\mathrm{Uniform}(0,1)$ Perron-Frobenius Initialization.}
+  Zero-mean orthogonal initialization causes destructive sign cancellation across deep Hadamard chains, trapping high-depth circuits in flat saddles ($+5.68$ nats worse on $H{=}54$ \texttt{dna}; \cref{app:dev_sweeps}).
+  Initializing $W_\ell \sim \mathrm{Uniform}(0,1)$ normalized to the unit sphere places the initial Grams inside the positive Perron-Frobenius cone, where \Method{} resolves the dominant rank-$1$ mode and smoothly opens a signed spectrum.
+\end{enumerate}
+
+\begin{theorem}[Scale Equivariance, FP32 Conditioning, and Exact Full-Matrix KL]
+\label{thm:fp32_cholesky}
+Under \cref{eq:div_free,eq:fp32_floor} on any structured-decomposable Squared/SoS PC with $r_\ell{=}0$:
+(a) \cref{eq:div_free} is algebraically identical to damped natural gradient $\frac{1}{4}(\mathbf{A}_{\mathrm{raw},\ell} + \tilde{\lambda}_A I)^{-1} G_\ell (\tilde{\mathbf{B}}_\ell + \lambda_B I)^{-1}$ while remaining finite even as $s_\ell \to 0^+$;
+(b) the preconditioned Kronecker operator satisfies $\kappa\big((\tilde{\mathbf{A}}_\ell{+}\lambda_A I)\otimes(\tilde{\mathbf{B}}_\ell{+}\lambda_B I)\big) \le (1 + \rho^{-1})^2 \le (1 + (3.5\sqrt{K\varepsilon_{\mathrm{fp32}}})^{-1})^2$, preventing FP32 Cholesky breakdown; and
+(c) the single-pass linearized Gram JVP evaluates $d^\top \mathbf{I}_{\mathrm{full}} d$ exactly with zero cross-layer omission and $O(m)$ cost.
+\end{theorem}
