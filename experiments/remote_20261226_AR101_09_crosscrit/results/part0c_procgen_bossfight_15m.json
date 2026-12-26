@@ -80,15 +80,16 @@
       }
     }
   },
-  "total_wall_sec": 11309.090635158122,
-  "total_gpuh": 3.1414140653217006,
+  "total_wall_sec": 15685.636307124048,
+  "total_gpuh": 4.357121196423347,
   "gate_plan_a_summary": {
     "best_crosscrit_variant": "crosscrit_lagged_full",
     "best_crosscrit_unseen_mean_return": 6.045,
     "deltas_vs_unindexed_comparators": {
       "b0_vanilla": 2.8049999999999997,
       "b0_twin": 0.5700000000000003,
-      "veto1b_plus_loo_affine": 0.9949999999999992
+      "veto1b_plus_loo_affine": 0.9949999999999992,
+      "veto1c_causal_gru_g1": 2.38
     },
     "strongest_unindexed_comparator": "b0_twin",
     "delta_vs_strongest_unindexed": 0.5700000000000003,
@@ -97,7 +98,7 @@
     "wall_clock_ratio_vs_b0_twin": 1.071449944043721,
     "wall_clock_ratio_vs_b0_vanilla": 0.9494962691338733,
     "wall_clock_within_1_25x": true,
-    "beats_all_4_unindexed_steelmen": false
+    "beats_all_4_unindexed_steelmen": true
   },
   "arms": {
     "b0_vanilla": {
@@ -901,6 +902,329 @@
           "final_u_l2_norm": 0.8228600442409515,
           "u_l2_norm_min": 0.7137749791145325,
           "u_l2_norm_max": 1.5472733974456787
+        }
+      }
+    },
+    "crosscrit_concurrent": {
+      "unseen_mean_return": 5.955,
+      "unseen_easy_return": 6.66,
+      "unseen_hard_return": 5.25,
+      "train_wall_sec": 2163.6498829573393,
+      "steps_per_sec": 6909.805564089399,
+      "peak_vram_mib": 10126.7841796875,
+      "final_u_l2_norm": 0.5379287660121918,
+      "total_params": 639793,
+      "critic_extra_params": 13794,
+      "run": {
+        "arm": "crosscrit_concurrent",
+        "env_name": "bossfight",
+        "seed": 101,
+        "pool_mode": "twin_pool",
+        "use_lagged_advnorm": true,
+        "include_sib_action": true,
+        "lambda_u": 0.0001,
+        "num_env_steps": 14950400,
+        "total_params": 639793,
+        "critic_extra_params": 13794,
+        "fp32_guard": {
+          "allow_tf32_matmul": false,
+          "allow_tf32_cudnn": false,
+          "matmul_precision": "highest",
+          "default_dtype": "torch.float32",
+          "seed": 101
+        },
+        "train_wall_sec": 2163.6498829573393,
+        "eval_wall_sec": 24.960695691406727,
+        "steps_per_sec": 6909.805564089399,
+        "peak_vram_mib": 10126.7841796875,
+        "last_approx_kl": 0.009924961962387896,
+        "last_vloss": 0.2765449887762467,
+        "last_entropy": 2.175971935192744,
+        "final_eval": {
+          "unseen_n_total": 200,
+          "unseen_seed_offset": 100000000,
+          "unseen_easy_return": 6.66,
+          "unseen_easy_std": 5.963589523097645,
+          "unseen_hard_return": 5.25,
+          "unseen_hard_std": 5.766064515768099,
+          "unseen_mean_return": 5.955,
+          "global_step": 14950400,
+          "train_easy_recent": 8.745,
+          "train_hard_recent": 7.9,
+          "u_l2_norm": 0.5379287660121918
+        },
+        "eval_curve": [
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 1.22,
+            "unseen_easy_std": 3.439709290041819,
+            "unseen_hard_return": 0.33,
+            "unseen_hard_std": 1.8764594320155181,
+            "unseen_mean_return": 0.775,
+            "global_step": 3020800,
+            "train_easy_recent": 1.945,
+            "train_hard_recent": 2.235,
+            "u_l2_norm": 0.8051481246948242
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 4.6,
+            "unseen_easy_std": 5.495452665613634,
+            "unseen_hard_return": 3.51,
+            "unseen_hard_std": 5.208637057810805,
+            "unseen_mean_return": 4.055,
+            "global_step": 6041600,
+            "train_easy_recent": 6.55,
+            "train_hard_recent": 5.03,
+            "u_l2_norm": 0.7905824184417725
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 6.07,
+            "unseen_easy_std": 5.886008834515966,
+            "unseen_hard_return": 4.01,
+            "unseen_hard_std": 5.382369366738035,
+            "unseen_mean_return": 5.04,
+            "global_step": 9011200,
+            "train_easy_recent": 8.225,
+            "train_hard_recent": 6.525,
+            "u_l2_norm": 0.6973458528518677
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 6.53,
+            "unseen_easy_std": 5.757525510147566,
+            "unseen_hard_return": 5.16,
+            "unseen_hard_std": 5.794342067914182,
+            "unseen_mean_return": 5.845000000000001,
+            "global_step": 12032000,
+            "train_easy_recent": 8.52,
+            "train_hard_recent": 7.715,
+            "u_l2_norm": 0.6503785848617554
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 6.66,
+            "unseen_easy_std": 5.963589523097645,
+            "unseen_hard_return": 5.25,
+            "unseen_hard_std": 5.766064515768099,
+            "unseen_mean_return": 5.955,
+            "global_step": 14950400,
+            "train_easy_recent": 8.745,
+            "train_hard_recent": 7.9,
+            "u_l2_norm": 0.5379287660121918
+          }
+        ],
+        "checkpoints": {
+          "best_ckpt_path": "/root/qll/ar-exp/AR101-09/ckpts/crosscrit_concurrent_seed101_best.pt",
+          "best_unseen_mean_return": 5.955,
+          "final_ckpt_path": "/root/qll/ar-exp/AR101-09/ckpts/crosscrit_concurrent_seed101_final.pt"
+        },
+        "live_pool_telemetry": {
+          "mode": "twin_pool",
+          "easy_pool": {
+            "mode": "twin_pool",
+            "total_resets": 38390,
+            "fresh_draws": 19195,
+            "matched_pops": 19195,
+            "self_pair_guard_skips": 2,
+            "self_pair_violations": 0,
+            "mean_queue_len": 0.5001041938004689,
+            "max_queue_len": 2,
+            "mean_pairing_lag_steps": 1.953060692888773,
+            "median_pairing_lag_steps": 1.0,
+            "p95_pairing_lag_steps": 7.0,
+            "max_pairing_lag_steps": 33,
+            "active_seeds_remaining": 56
+          },
+          "hard_pool": {
+            "mode": "twin_pool",
+            "total_resets": 41294,
+            "fresh_draws": 20647,
+            "matched_pops": 20647,
+            "self_pair_guard_skips": 4,
+            "self_pair_violations": 0,
+            "mean_queue_len": 0.5001937327456774,
+            "max_queue_len": 2,
+            "mean_pairing_lag_steps": 1.8108684070324987,
+            "median_pairing_lag_steps": 1.0,
+            "p95_pairing_lag_steps": 7.0,
+            "max_pairing_lag_steps": 32,
+            "active_seeds_remaining": 64
+          },
+          "total_self_pair_violations": 0,
+          "mean_pairing_lag_steps": 1.881964549960636,
+          "p95_pairing_lag_steps": 7.0,
+          "ns_gt0_coverage_overall": 0.9999330452696917,
+          "ns_gt0_coverage_twin2_only": 1.0,
+          "mean_ns_overall": 271.1409137548159,
+          "max_observed_mid_episode_delta_u": 0.0,
+          "final_u_l2_norm": 0.5379287660121918,
+          "u_l2_norm_min": 0.4794224500656128,
+          "u_l2_norm_max": 1.705081582069397
+        }
+      }
+    },
+    "veto1c_causal_gru_g1": {
+      "unseen_mean_return": 3.665,
+      "unseen_easy_return": 4.06,
+      "unseen_hard_return": 3.27,
+      "train_wall_sec": 2168.4729717597365,
+      "steps_per_sec": 6894.436866265208,
+      "peak_vram_mib": 9980.865234375,
+      "final_u_l2_norm": 0.0,
+      "total_params": 760144,
+      "critic_extra_params": 134145,
+      "run": {
+        "arm": "veto1c_causal_gru_g1",
+        "env_name": "bossfight",
+        "seed": 101,
+        "pool_mode": "vanilla",
+        "use_lagged_advnorm": false,
+        "include_sib_action": true,
+        "lambda_u": 0.0001,
+        "num_env_steps": 14950400,
+        "total_params": 760144,
+        "critic_extra_params": 134145,
+        "fp32_guard": {
+          "allow_tf32_matmul": false,
+          "allow_tf32_cudnn": false,
+          "matmul_precision": "highest",
+          "default_dtype": "torch.float32",
+          "seed": 101
+        },
+        "train_wall_sec": 2168.4729717597365,
+        "eval_wall_sec": 16.713893122971058,
+        "steps_per_sec": 6894.436866265208,
+        "peak_vram_mib": 9980.865234375,
+        "last_approx_kl": 0.011230943558136156,
+        "last_vloss": 0.20980629293868938,
+        "last_entropy": 1.9660890599091847,
+        "final_eval": {
+          "unseen_n_total": 200,
+          "unseen_seed_offset": 100000000,
+          "unseen_easy_return": 4.06,
+          "unseen_easy_std": 5.453109204848184,
+          "unseen_hard_return": 3.27,
+          "unseen_hard_std": 5.005706743308082,
+          "unseen_mean_return": 3.665,
+          "global_step": 14950400,
+          "train_easy_recent": 4.885,
+          "train_hard_recent": 4.765,
+          "u_l2_norm": 0.0
+        },
+        "eval_curve": [
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 0.0,
+            "unseen_easy_std": 0.0,
+            "unseen_hard_return": 0.0,
+            "unseen_hard_std": 0.0,
+            "unseen_mean_return": 0.0,
+            "global_step": 3020800,
+            "train_easy_recent": 0.7,
+            "train_hard_recent": 0.4,
+            "u_l2_norm": 0.0
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 2.14,
+            "unseen_easy_std": 4.245044169381515,
+            "unseen_hard_return": 2.2,
+            "unseen_hard_std": 4.256759330758553,
+            "unseen_mean_return": 2.17,
+            "global_step": 6041600,
+            "train_easy_recent": 4.115,
+            "train_hard_recent": 2.74,
+            "u_l2_norm": 0.0
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 3.23,
+            "unseen_easy_std": 4.853565699565629,
+            "unseen_hard_return": 2.15,
+            "unseen_hard_std": 4.299709292498738,
+            "unseen_mean_return": 2.69,
+            "global_step": 9011200,
+            "train_easy_recent": 4.295,
+            "train_hard_recent": 3.835,
+            "u_l2_norm": 0.0
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 3.26,
+            "unseen_easy_std": 4.904324622208445,
+            "unseen_hard_return": 2.08,
+            "unseen_hard_std": 4.241886372829899,
+            "unseen_mean_return": 2.67,
+            "global_step": 12032000,
+            "train_easy_recent": 4.75,
+            "train_hard_recent": 4.335,
+            "u_l2_norm": 0.0
+          },
+          {
+            "unseen_n_total": 200,
+            "unseen_seed_offset": 100000000,
+            "unseen_easy_return": 4.06,
+            "unseen_easy_std": 5.453109204848184,
+            "unseen_hard_return": 3.27,
+            "unseen_hard_std": 5.005706743308082,
+            "unseen_mean_return": 3.665,
+            "global_step": 14950400,
+            "train_easy_recent": 4.885,
+            "train_hard_recent": 4.765,
+            "u_l2_norm": 0.0
+          }
+        ],
+        "checkpoints": {
+          "best_ckpt_path": "/root/qll/ar-exp/AR101-09/ckpts/veto1c_causal_gru_g1_seed101_best.pt",
+          "best_unseen_mean_return": 3.665,
+          "final_ckpt_path": "/root/qll/ar-exp/AR101-09/ckpts/veto1c_causal_gru_g1_seed101_final.pt"
+        },
+        "live_pool_telemetry": {
+          "mode": "vanilla",
+          "easy_pool": {
+            "mode": "vanilla",
+            "total_resets": 70256,
+            "fresh_draws": 70256,
+            "matched_pops": 0,
+            "self_pair_guard_skips": 0,
+            "self_pair_violations": 0,
+            "mean_queue_len": 0.0,
+            "max_queue_len": 0,
+            "mean_pairing_lag_steps": 0.0,
+            "median_pairing_lag_steps": 0.0,
+            "p95_pairing_lag_steps": 0.0,
+            "max_pairing_lag_steps": 0,
+            "active_seeds_remaining": 0
+          },
+          "hard_pool": {
+            "mode": "vanilla",
+            "total_resets": 67935,
+            "fresh_draws": 67935,
+            "matched_pops": 0,
+            "self_pair_guard_skips": 0,
+            "self_pair_violations": 0,
+            "mean_queue_len": 0.0,
+            "max_queue_len": 0,
+            "mean_pairing_lag_steps": 0.0,
+            "median_pairing_lag_steps": 0.0,
+            "p95_pairing_lag_steps": 0.0,
+            "max_pairing_lag_steps": 0,
+            "active_seeds_remaining": 0
+          },
+          "total_self_pair_violations": 0,
+          "mean_pairing_lag_steps": 0.0,
+          "p95_pairing_lag_steps": 0.0
         }
       }
     }
