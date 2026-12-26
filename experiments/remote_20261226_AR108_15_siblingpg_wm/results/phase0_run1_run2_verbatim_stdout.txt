@@ -1,0 +1,38 @@
+=== RUN 1 (pre-patch, uncontended 5090ql1-gpu0, 166.7s = 0.0463 GPUh) ===
+[Phase-0.0] Device=cuda (NVIDIA GeForce RTX 5090), strict FP32 tf32=False
+[Part A1] Verifying exact unbiasedness & zero-extra-backward closed-form alpha*...
+[Part A1] pass=True max_nn_err=2.38e-07 cf_err=9.54e-07
+[Part A2] Verifying Theorem 1 (361x variance inversion) & slow-critic lag baseline...
+Traceback (most recent call last):
+  File "/root/qll/ar-exp/AR108-15/run_phase0_siblingpg.py", line 1610, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/root/qll/ar-exp/AR108-15/run_phase0_siblingpg.py", line 1493, in main
+    a2 = run_part_a2_theorem1_and_lag_baseline()
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/qll/ar-exp/AR108-15/run_phase0_siblingpg.py", line 436, in run_part_a2_theorem1_and_lag_baseline
+    theoretical_crossover = 1.0 / (gamma * math.sqrt(2.0 * lam - 1.0))  # 1.0572...
+                                           ^^^^
+NameError: name 'math' is not defined. Did you mean: 'Path'? Or did you forget to import 'math'?
+[Phase-0.0] Device=cuda (NVIDIA GeForce RTX 5090), strict FP32 tf32=False
+[Part A1] Verifying exact unbiasedness & zero-extra-backward closed-form alpha*...
+[Part A1] pass=True max_nn_err=2.38e-07 cf_err=9.54e-07
+[Part A2] Verifying Theorem 1 (361x variance inversion) & slow-critic lag baseline...
+[Part A2] pass=True ratio_G=361.00x ratio_PG=361.00x
+[Part A3] Strict FP32 systems profile on R2-Dreamer & STORM...
+[Part A3] equiv_pass=True | R2(m2K3=1.018x, m4K5=1.042x, m2K15=1.023x, m4K15=1.026x, full18=1.040x) | STORM(m2K3=1.084x, m4K5=1.106x, m2K15=1.190x, m4K15=1.195x, full18=1.317x)
+A.L.E: Arcade Learning Environment (version 0.12.1+8a8fafb)
+[Powered by Stella]
+
+=== RUN 2 (P0-1..P0-4 patched, 5090ql1-gpu0 contended w/ AR109-07, 255.5s = 0.0710 GPUh) ===
+[Phase-0.0 P0-Patched] Device=cuda (NVIDIA GeForce RTX 5090), strict FP32 tf32=False
+[Part A1] Verifying unbiasedness, P0-1 recursive unbiasedness, P0-3c unimix rare Jacobian...
+[Part A1] pass=True nn_err=2.38e-07 rec_err=2.22e-16 unimix_corr=0.00e+00 (naive_rel=9088.16%)
+[Part A2] Verifying Theorem 1 (361x), lag baseline, & P0-1 symlog critic blow-up...
+[Part A2] pass=True ratio_G=361.00x symlog_b1_vs_b0=0.84x (neg_frac=32.7%)
+[Part A3] Strict FP32 systems profile + P0-2 Veto1b true wall-clock calibration...
+[Part A3] equiv=True | R2 Rec_m2K15=0.991x Rec_m4K15=0.969x Kmc2=1.001x Veto1b_calB=1.20x (0.957x) | STORM Rec_m4K15=1.326x Kmc2=1.047x Veto1b_calB=1.20x (1.056x)
+A.L.E: Arcade Learning Environment (version 0.12.1+8a8fafb)
+[Powered by Stella]
+/root/qll/ar-exp/AR108-15/run_phase0_siblingpg.py:1371: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /pytorch/torch/csrc/utils/tensor_numpy.cpp:213.)
+  obs_t = torch.from_numpy(obs).unsqueeze(0).to(device=device, dtype=torch.float32)
