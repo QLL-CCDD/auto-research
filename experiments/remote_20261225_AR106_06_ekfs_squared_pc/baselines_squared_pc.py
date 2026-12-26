@@ -120,7 +120,7 @@ class SphereAdamWCosine:
         for p in self.model.all_weight_params():
             if p.grad is not None:
                 w = p.data
-                dot = (p.grad * w).flatten(1).sum(dim=1).view(-1, 1, 1)
+                dot = (p.grad * w).flatten(1).sum(dim=1).view([-1] + [1] * (w.ndim - 1))
                 p.grad.sub_(dot * w)
         if self.grad_clip_norm > 0.0:
             torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.grad_clip_norm)

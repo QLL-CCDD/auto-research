@@ -170,7 +170,7 @@ class SquaredTreePC(nn.Module):
             u = u_active
 
         # Normalize mantissa per (B, node) with detached scale so gradient of log|c| is EXACT
-        eps_norm = 1e-30 if u.dtype == torch.float32 else 1e-300
+        eps_norm = 1e-10 if u.dtype == torch.float32 else 1e-300
         s = u.detach().abs().amax(dim=-1).clamp_min(eps_norm)  # (B, D_pad)
         u = u / s.unsqueeze(-1)
         m = torch.log(s)  # (B, D_pad)
@@ -275,14 +275,20 @@ class SquaredTreePC(nn.Module):
             G_L = G_tilde_cur[0::2]
             G_R = G_tilde_cur[1::2]
             hat_B = G_L * G_R  # (N_l, K, K)
-            t_B = hat_B.diagonal(dim1=-2, dim2=-1).sum(dim=-1).clamp_min(eps_tr)  # (N_l,)
+            t_B = torch.maximum(
+                hat_B.diagonal(dim1=-2, dim2=-1).sum(dim=-1),
+                hat_B.abs().amax(dim=(-2, -1)),
+            ).clamp_min(eps_tr)  # (N_l,)
             B_tilde = hat_B / t_B.view(-1, 1, 1)
             l_B = l_G_cur[0::2] + l_G_cur[1::2] + torch.log(t_B)
 
             hat_G = torch.bmm(W, torch.bmm(B_tilde, W.transpose(1, 2)))
             if use_autograd:
                 hat_G.retain_grad()
-            t_G = hat_G.diagonal(dim1=-2, dim2=-1).sum(dim=-1).clamp_min(eps_tr)
+            t_G = torch.maximum(
+                hat_G.diagonal(dim1=-2, dim2=-1).sum(dim=-1),
+                hat_G.abs().amax(dim=(-2, -1)),
+            ).clamp_min(eps_tr)
             G_tilde_cur = hat_G / t_G.view(-1, 1, 1)
             l_G_cur = l_B + torch.log(t_G)
 
@@ -345,7 +351,12 @@ class SquaredTreePC(nn.Module):
                 A_prev[0::2] = C * G_prev[1::2]
                 A_prev[1::2] = C * G_prev[0::2]
                 A_prev = 0.5 * (A_prev + A_prev.transpose(-1, -2))
-                tr_prev = A_prev.diagonal(dim1=-2, dim2=-1).sum(dim=-1).clamp_min(eps_tr)
+                # PSD Cauchy-Schwarz invariant: max(Tr(M), ||M||_inf) == Tr(M) for exact M>=0,
+                # while strictly bounding |A_unit[i,j]| <= 1 in FP32 even under near-zero trace!
+                tr_prev = torch.maximum(
+                    A_prev.diagonal(dim1=-2, dim2=-1).sum(dim=-1),
+                    A_prev.abs().amax(dim=(-2, -1)),
+                ).clamp_min(eps_tr)
                 A_unit_cur = A_prev / tr_prev.view(-1, 1, 1)
 
                 # Propagate through internal levels l = L-1 down to 1
@@ -358,7 +369,10 @@ class SquaredTreePC(nn.Module):
                     A_prev[0::2] = C * G_prev[1::2]
                     A_prev[1::2] = C * G_prev[0::2]
                     A_prev = 0.5 * (A_prev + A_prev.transpose(-1, -2))
-                    tr_prev = A_prev.diagonal(dim1=-2, dim2=-1).sum(dim=-1).clamp_min(eps_tr)
+                    tr_prev = torch.maximum(
+                        A_prev.diagonal(dim1=-2, dim2=-1).sum(dim=-1),
+                        A_prev.abs().amax(dim=(-2, -1)),
+                    ).clamp_min(eps_tr)
                     A_unit_cur = A_prev / tr_prev.view(-1, 1, 1)
 
                 # Active leaves slice
@@ -368,14 +382,22 @@ class SquaredTreePC(nn.Module):
                     for l in range(self.L + 1)
                 ]
 
-        # Exact analytic gradient of log Z: multiply A_unit @ W @ B_tilde FIRST, then divide by A_inner LAST (overflow-proof!)
+        # Exact analytic gradient numerator 2 * A_unit @ W @ B_tilde (division-free for ExactKFSCholesky!)
         with torch.no_grad():
             params = self.all_weight_params()
-            grad_log_Z = [
-                (2.0 * torch.bmm(A_unit_list[l].detach(), torch.bmm(params[l].detach(), B_tilde_list[l].detach())))
-                / A_inner_list[l].detach().view(-1, 1, 1)
+            grad_log_Z_num = [
+                2.0 * torch.bmm(A_unit_list[l].detach(), torch.bmm(params[l].detach(), B_tilde_list[l].detach()))
                 for l in range(self.L + 1)
             ]
+            grad_log_Z = [
+                grad_log_Z_num[l] / A_inner_list[l].detach().view(-1, 1, 1)
+                for l in range(self.L + 1)
+            ]
+
+        with torch.no_grad():
+            min_A_inner = float(min(float(s.min().item()) for s in A_inner_list))
+            min_t_G = float(min(float(t.min().item()) for t in t_G_list))
+            min_t_B = float(min(float(t.min().item()) for t in t_B_list)) if t_B_list else 1.0
 
         return {
             "log_Z": log_Z,
@@ -384,7 +406,11 @@ class SquaredTreePC(nn.Module):
             "A_unit": [a.detach() for a in A_unit_list],
             "A_inner": [s.detach() for s in A_inner_list],
             "grad_log_Z": grad_log_Z,
+            "grad_log_Z_num": grad_log_Z_num,
             "l_B": [lb.detach() for lb in l_B_list],
+            "min_A_inner": min_A_inner,
+            "min_t_G": min_t_G,
+            "min_t_B": min_t_B,
         }
 
     def nll_loss(self, x: torch.Tensor, pole_eps_rel: float = 1e-12) -> Tuple[torch.Tensor, torch.Tensor]:
@@ -400,11 +426,15 @@ class SquaredTreePC(nn.Module):
         self,
         x: torch.Tensor,
         pole_eps_rel: float = 1e-12,
+        precomputed_gram_info: Optional[Dict[str, object]] = None,
+        add_grad_log_z: bool = True,
     ) -> Tuple[float, Dict[str, object]]:
         """Fast GPU training step: differentiates ONLY -mean(log_c2(x)) via autograd,
         then adds exact analytic grad_log_Z from the zero-autograd forward/backward Gram pass!
 
-        Avoids building any autograd graph through the Gram pass at all!
+        When `add_grad_log_z=False` (used by Division-Free ExactKFSCholeskyOptimizer), leaves pure
+        data_grad on p.grad so the optimizer forms `A_inner * g_data + 2 * A_unit @ W @ B_tilde`
+        with ZERO division by A_inner (algebraically exact & immune to FP32 A_inner cancellation!).
         """
         self.zero_grad(set_to_none=True)
         log_c2, _ = self.forward_log_c2(x, pole_eps_rel=pole_eps_rel)
@@ -412,13 +442,18 @@ class SquaredTreePC(nn.Module):
         data_loss.backward()
 
         with torch.no_grad():
-            gram_info = self.forward_gram_and_adjoints(use_autograd=False)
-            grad_log_Z = gram_info["grad_log_Z"]
-            for p, g_z in zip(self.all_weight_params(), grad_log_Z):  # type: ignore
-                if p.grad is None:
-                    p.grad = g_z.clone()
-                else:
-                    p.grad.add_(g_z)
+            gram_info = (
+                precomputed_gram_info
+                if precomputed_gram_info is not None
+                else self.forward_gram_and_adjoints(use_autograd=False)
+            )
+            if add_grad_log_z:
+                grad_log_Z = gram_info["grad_log_Z"]
+                for p, g_z in zip(self.all_weight_params(), grad_log_Z):  # type: ignore
+                    if p.grad is None:
+                        p.grad = g_z.clone()
+                    else:
+                        p.grad.add_(g_z)
             nll_val = float((gram_info["log_Z"] + data_loss.detach()).item())  # type: ignore
         return nll_val, gram_info
 
@@ -438,9 +473,17 @@ class SquaredTreePC(nn.Module):
         device = self.leaf_W.device
         eps_tr = 1e-30 if dtype == torch.float32 else 1e-300
 
+        # Exact scale-invariant JVP: rescale directions by global Frobenius norm s so ||d_unit|| = 1
+        # (prevents FP32 overflow in hat_H ~ dW^2 across 10+ layers; exact by quadratic homogeneity!)
+        d_norm_sq = sum(float((d * d).sum().item()) for d in directions)
+        if (not math.isfinite(d_norm_sq)) or d_norm_sq <= 1e-30:
+            return 0.0
+        d_scale = math.sqrt(d_norm_sq)
+        dirs_u = [d / d_scale for d in directions]
+
         B0 = torch.eye(self.V, dtype=dtype, device=device).unsqueeze(0).expand(self.D, -1, -1) / float(self.V)
         E = self.leaf_W.detach()
-        dE = directions[0].detach()
+        dE = dirs_u[0].detach()
         EB0 = torch.bmm(E, B0)
         dEB0 = torch.bmm(dE, B0)
         hat_G = torch.bmm(EB0, E.transpose(1, 2))
@@ -462,7 +505,7 @@ class SquaredTreePC(nn.Module):
 
         for idx, W_param in enumerate(self.layers):
             W = W_param.detach()
-            dW = directions[idx + 1].detach()
+            dW = dirs_u[idx + 1].detach()
 
             GL, GR = G_cur[0::2], G_cur[1::2]
             CL, CR = C_cur[0::2], C_cur[1::2]
@@ -500,7 +543,7 @@ class SquaredTreePC(nn.Module):
         BG, BC, BH = hat_BG / t_B, hat_BC / t_B, hat_BH / t_B
 
         W = self.root_W.detach()
-        dW = directions[-1].detach()
+        dW = dirs_u[-1].detach()
         WBG = torch.bmm(W, BG)
         WBC = torch.bmm(W, BC)
         dWBG = torch.bmm(dW, BG)
@@ -516,8 +559,11 @@ class SquaredTreePC(nn.Module):
         t_G = hat_G.diagonal(dim1=-2, dim2=-1).sum(dim=-1).clamp_min(eps_tr)
         tr_C = (hat_C.diagonal(dim1=-2, dim2=-1).sum(dim=-1) / t_G)[0]
         tr_H = (hat_H.diagonal(dim1=-2, dim2=-1).sum(dim=-1) / t_G)[0]
-        quad = 4.0 * tr_H - 4.0 * (tr_C * tr_C)
-        return float(quad.clamp_min(0.0).item())
+        quad_u = 4.0 * tr_H - 4.0 * (tr_C * tr_C)
+        val_u = float(quad_u.item())
+        if not math.isfinite(val_u):
+            return float("nan")
+        return max(0.0, val_u) * (d_scale * d_scale)
 
 
 class StructuredDAGSquaredPC(nn.Module):
@@ -1257,22 +1303,53 @@ class ExactKFSCholeskyOptimizer:
         t_chol: int = 1,
         momentum: float = 0.0,
         use_jvp_tr: bool = True,
+        lm_adaptive: bool = True,
+        a_inner_floor: float = 1e-12,
+        t_g_floor: float = 1e-14,
+        max_logz_jump: float = 25.0,
+        lm_inc: float = 3.0,
+        lm_dec: float = 0.95,
+        max_damping: float = 1.0,
+        max_lm_retries: int = 6,
+        weight_decay: float = 0.0,
+        fp32_kron_floor: bool = True,
     ) -> None:
         self.model = model
         self.lr = lr
         self.damping = damping
+        self.cur_damping = damping
         self.kl_clip = kl_clip
         self.t_chol = t_chol
         self.momentum = momentum
         self.use_jvp_tr = use_jvp_tr
+        self.lm_adaptive = lm_adaptive
+        self.a_inner_floor = a_inner_floor
+        self.t_g_floor = t_g_floor
+        self.max_logz_jump = max_logz_jump
+        self.lm_inc = lm_inc
+        self.lm_dec = lm_dec
+        self.max_damping = max_damping
+        self.max_lm_retries = max_lm_retries
+        self.weight_decay = weight_decay
+        self.fp32_kron_floor = fp32_kron_floor
         self.step_count = 0
+        self.lm_rejects = 0
+        self.lm_skips = 0
+        self.rej_counts: Dict[str, int] = {"grad": 0, "dir": 0, "quad": 0, "logz": 0, "minA": 0, "minT": 0}
+        self.cached_gram_info: Optional[Dict[str, object]] = None
+        self._backup_params: Optional[List[torch.Tensor]] = None
 
         self.L_A: List[Optional[torch.Tensor]] = [None] * (model.L + 1)
         self.L_B: List[Optional[torch.Tensor]] = [None] * (model.L + 1)
         self.vel: List[Optional[torch.Tensor]] = [None] * (model.L + 1)
 
     @torch.no_grad()
-    def _refresh_cholesky(self, A_raw: List[torch.Tensor], B_tilde: List[torch.Tensor]) -> None:
+    def _refresh_cholesky(
+        self,
+        A_raw: List[torch.Tensor],
+        B_tilde: List[torch.Tensor],
+        damping_override: Optional[float] = None,
+    ) -> None:
         L = self.model.L
         K = self.model.K
         dtype, device = A_raw[0].dtype, A_raw[0].device
@@ -1283,33 +1360,52 @@ class ExactKFSCholeskyOptimizer:
         # Target (A + lam_A I) kron (B + lam_B I) matches isotropic damping ~ damping * (tr(A)/r)*(tr(B)/c)
         # Optimal Martens-Grosse split: lam_A = sqrt(damping) * (tr(A)/r), lam_B = sqrt(damping) * (tr(B)/c)!
         # Check: lam_A * lam_B = damping * (tr(A)/r) * (tr(B)/c), scale-equivariant and always strictly SPD!
-        sqrt_d = math.sqrt(max(self.damping, 1e-12))
+        eff_damping = self.cur_damping if damping_override is None else damping_override
+        sqrt_d = math.sqrt(max(eff_damping, 1e-12))
+        # First-principles IEEE-754 FP32 Kronecker condition-number squaring floor:
+        # Since kappa((A+lam_A I) kron (B+lam_B I)) = O(K^2 / damping) crosses 1/eps_fp32 at K=256,
+        # enforcing lam >= gamma_fp32 * Tr(M) with gamma_fp32 = 2.5 * sqrt(K * eps_fp32) caps
+        # kappa_eff <= 1 / (6.25 * K * eps_fp32) << 1/eps_fp32 for all K (0 in FP64).
+        gamma_fp32 = (
+            3.5 * math.sqrt(float(K) * 1.1920929e-7)
+            if (self.fp32_kron_floor and dtype == torch.float32)
+            else 0.0
+        )
+        rel_floor = max(sqrt_d / float(K), gamma_fp32)
         kk_mats = []
         kk_meta = []
 
         for l in range(L):
             A_l = A_raw[l]
-            trA = A_l.diagonal(dim1=-2, dim2=-1).sum(dim=-1).clamp_min(1e-30) / float(K)
-            lam_A = (sqrt_d * trA).clamp_min(1e-12).view(-1, 1, 1)
+            trA_full = A_l.diagonal(dim1=-2, dim2=-1).sum(dim=-1).clamp_min(1e-30)
+            lam_A = (rel_floor * trA_full).clamp_min(1e-12).view(-1, 1, 1)
             kk_mats.append(A_l + lam_A * eye_K)
             kk_meta.append(("A", l, A_l.shape[0]))
 
         for l in range(1, L + 1):
             B_l = B_tilde[l]
-            trB = B_l.diagonal(dim1=-2, dim2=-1).sum(dim=-1).clamp_min(1e-30) / float(K)
-            lam_B = (sqrt_d * trB).clamp_min(1e-12).view(-1, 1, 1)
+            trB_full = B_l.diagonal(dim1=-2, dim2=-1).sum(dim=-1).clamp_min(1e-30)
+            lam_B = (rel_floor * trB_full).clamp_min(1e-12).view(-1, 1, 1)
             kk_mats.append(B_l + lam_B * eye_K)
             kk_meta.append(("B", l, B_l.shape[0]))
 
         stacked = torch.cat(kk_mats, dim=0)
-        # cholesky_ex never throws on rare numerical jitter; fallback adds tiny jitter if info != 0
+        # cholesky_ex never throws; escalating full-trace jitter + diagonal fallback guarantees 100% finite SPD L_all even at K=256!
         L_all, info = torch.linalg.cholesky_ex(stacked)
-        if (info != 0).any():
-            bad = info != 0
-            tr_bad = stacked[bad].diagonal(dim1=-2, dim2=-1).sum(dim=-1).clamp_min(1e-12) / float(K)
-            stacked_fix = stacked[bad] + (1e-2 * tr_bad).view(-1, 1, 1) * eye_K
-            L_fix, _ = torch.linalg.cholesky_ex(stacked_fix)
-            L_all[bad] = L_fix
+        bad = (info != 0) | (~torch.isfinite(L_all).flatten(1).all(dim=1))
+        if bad.any():
+            for j_scale in (0.05, 0.25, 1.0, 5.0):
+                if not bad.any():
+                    break
+                tr_full = stacked[bad].diagonal(dim1=-2, dim2=-1).sum(dim=-1).clamp_min(1e-12)
+                stacked_fix = stacked[bad] + (j_scale * tr_full).view(-1, 1, 1) * eye_K
+                L_fix, info_fix = torch.linalg.cholesky_ex(stacked_fix)
+                L_all[bad] = L_fix
+                info[bad] = info_fix
+                bad = (info != 0) | (~torch.isfinite(L_all).flatten(1).all(dim=1))
+            if bad.any():
+                diag_d = stacked[bad].diagonal(dim1=-2, dim2=-1).clamp_min(1e-6)
+                L_all[bad] = torch.diag_embed(torch.sqrt(diag_d))
 
         off = 0
         for kind, l, cnt in kk_meta:
@@ -1320,10 +1416,26 @@ class ExactKFSCholeskyOptimizer:
             else:
                 self.L_B[l] = L_s
 
-        # Leaf B_tilde[0] = (1/V) I_V -> Cholesky factor is scalar * I_V
-        V = self.model.V
-        c_B0 = math.sqrt((1.0 + sqrt_d) / float(V))
-        self.L_B[0] = c_B0 * torch.eye(V, dtype=dtype, device=device).unsqueeze(0).expand(self.model.D, -1, -1)
+        # Leaf B_tilde[0]: general SPD (D, V, V) — works for both categorical (1/V I_V) and continuous L^2 basis Grams!
+        B0 = B_tilde[0]
+        V = B0.shape[-1]
+        eye_V = torch.eye(V, dtype=dtype, device=device).unsqueeze(0)
+        trB0 = B0.diagonal(dim1=-2, dim2=-1).sum(dim=-1).clamp_min(1e-30) / float(V)
+        lam_B0 = (sqrt_d * trB0).clamp_min(1e-12).view(-1, 1, 1)
+        L_B0, info_b0 = torch.linalg.cholesky_ex(B0 + lam_B0 * eye_V)
+        bad0 = (info_b0 != 0) | (~torch.isfinite(L_B0).flatten(1).all(dim=1))
+        if bad0.any():
+            for j_scale in (0.05, 0.25, 1.0):
+                if not bad0.any():
+                    break
+                tr_full0 = B0[bad0].diagonal(dim1=-2, dim2=-1).sum(dim=-1).clamp_min(1e-12)
+                L_fix0, info_fix0 = torch.linalg.cholesky_ex(B0[bad0] + (j_scale * tr_full0).view(-1, 1, 1) * eye_V)
+                L_B0[bad0] = L_fix0
+                info_b0[bad0] = info_fix0
+                bad0 = (info_b0 != 0) | (~torch.isfinite(L_B0).flatten(1).all(dim=1))
+            if bad0.any():
+                L_B0[bad0] = torch.diag_embed(torch.sqrt(B0[bad0].diagonal(dim1=-2, dim2=-1).clamp_min(1e-6)))
+        self.L_B[0] = L_B0
 
         # Root A_raw[L] = (1/t_G) I_M -> diagonal Cholesky (always finite & strictly positive!)
         M = self.model.M
@@ -1339,63 +1451,163 @@ class ExactKFSCholeskyOptimizer:
             self.L_A[L] = L_r
 
     @torch.no_grad()
-    def step(self, gram_info: Dict[str, object]) -> float:
+    def step(self, gram_info: Dict[str, object], data_grad_only: bool = False) -> float:
         A_unit: List[torch.Tensor] = gram_info["A_unit"]  # type: ignore
         A_inner: List[torch.Tensor] = gram_info["A_inner"]  # type: ignore
         B_tilde: List[torch.Tensor] = gram_info["B_tilde"]  # type: ignore
-
-        if self.step_count % self.t_chol == 0 or self.L_A[0] is None:
-            self._refresh_cholesky(A_unit, B_tilde)
+        grad_log_Z_num: Optional[List[torch.Tensor]] = gram_info.get("grad_log_Z_num")  # type: ignore
+        old_log_Z = float(gram_info["log_Z"].item())  # type: ignore
+        old_min_A_inner = float(gram_info.get("min_A_inner", 1.0))  # type: ignore
 
         params = self.model.all_weight_params()
-        directions: List[torch.Tensor] = []
-        quad_form = 0.0
+        if self.lm_adaptive:
+            if self._backup_params is None:
+                self._backup_params = [p.data.clone() for p in params]
+            else:
+                for bp, p in zip(self._backup_params, params):
+                    bp.copy_(p.data)
 
-        for l, p in enumerate(params):
-            g = p.grad
-            if g is None:
-                directions.append(torch.zeros_like(p))
-                continue
-            if self.momentum > 0.0:
-                if self.vel[l] is None:
-                    self.vel[l] = g.clone()
+        # Division-free mode eliminates A_inner division completely, so A_inner -> 0 on dead border
+        # pixels is numerically harmless; only enforce hard A_inner floor when dividing by A_inner.
+        use_div_free = data_grad_only and (grad_log_Z_num is not None)
+        eff_a_floor = 0.0 if use_div_free else max(1e-15, min(self.a_inner_floor, 0.1 * max(old_min_A_inner, 1e-12)))
+        max_attempts = (self.max_lm_retries + 1) if self.lm_adaptive else 1
+
+        for attempt in range(max_attempts):
+            if attempt > 0 or self.step_count % self.t_chol == 0 or self.L_A[0] is None:
+                self._refresh_cholesky(A_unit, B_tilde, damping_override=self.cur_damping)
+
+            directions: List[torch.Tensor] = []
+            quad_form = 0.0
+            dir_finite = True
+            fail_kind = ""
+
+            for l, p in enumerate(params):
+                g = p.grad
+                if g is None:
+                    directions.append(torch.zeros_like(p))
+                    continue
+                if not torch.isfinite(g).all():
+                    dir_finite = False
+                    fail_kind = "grad"
+                    break
+
+                LA = self.L_A[l]
+                LB = self.L_B[l]
+                inner_l = A_inner[l].view(-1, 1, 1)
+
+                if use_div_free:
+                    # Exact Division-Free Trace-1 Natural Gradient:
+                    # d_l = (1/4) (A_unit + lam_A I)^{-1} (A_inner * g_data + 2 A_unit W B_tilde) (B_tilde + lam_B I)^{-1}
+                    g_scaled = inner_l * g + grad_log_Z_num[l]  # type: ignore
+                    tmp = _chol_solve_fast(LA, g_scaled)  # type: ignore
+                    d_l = 0.25 * _chol_solve_fast(LB, tmp.transpose(-1, -2)).transpose(-1, -2)  # type: ignore
+                    # Optional isotropic shrinkage toward uniform/non-degenerate sphere (matches AdamW weight_decay / PyJuice pseudocount)
+                    if self.weight_decay > 0.0:
+                        d_l = d_l + self.weight_decay * (p.data - p.data.mean(dim=(-2, -1), keepdim=True))
+                    g_tot_est = g + grad_log_Z_num[l] / inner_l.clamp_min(1e-7)  # type: ignore
+                    quad_form += float((g_tot_est * d_l).sum().clamp_min(0.0).item())
                 else:
-                    self.vel[l].mul_(self.momentum).add_(g, alpha=1.0 - self.momentum)  # type: ignore
-                g_use = self.vel[l] / (1.0 - self.momentum ** (self.step_count + 1))  # type: ignore
+                    if self.momentum > 0.0 and attempt == 0:
+                        if self.vel[l] is None:
+                            self.vel[l] = g.clone()
+                        else:
+                            self.vel[l].mul_(self.momentum).add_(g, alpha=1.0 - self.momentum)  # type: ignore
+                        g_use = self.vel[l] / (1.0 - self.momentum ** (self.step_count + 1))  # type: ignore
+                    elif self.momentum > 0.0 and self.vel[l] is not None:
+                        g_use = self.vel[l] / (1.0 - self.momentum ** (self.step_count + 1))  # type: ignore
+                    else:
+                        g_use = g
+
+                    tmp = _chol_solve_fast(LA, g_use)  # type: ignore
+                    d_l = (0.25 * inner_l) * _chol_solve_fast(LB, tmp.transpose(-1, -2)).transpose(-1, -2)  # type: ignore
+                    quad_form += float((g_use * d_l).sum().clamp_min(0.0).item())
+
+                if not torch.isfinite(d_l).all():
+                    dir_finite = False
+                    fail_kind = "dir"
+                    break
+
+                # Tangent projection onto Frobenius sphere
+                w = p.data
+                dot = (d_l * w).flatten(1).sum(dim=1).view(-1, 1, 1)
+                d_l = d_l - dot * w
+                directions.append(d_l)
+
+            if not dir_finite:
+                self.lm_rejects += 1
+                self.rej_counts[fail_kind or "dir"] += 1
+                self.cur_damping = min(self.max_damping, max(self.cur_damping * self.lm_inc, 1e-4))
+                continue
+
+            trial_kl = self.kl_clip * (0.25 ** attempt)
+            if self.kl_clip > 0.0:
+                q_eff = self.model.exact_full_fisher_quadform(directions) if self.use_jvp_tr else quad_form
+                # If deep FP32 JVP overflows (e.g. L=10, K=256), fall back to conservative Cauchy-Schwarz upper bound (L+1)*quad_form
+                if (not math.isfinite(q_eff)) or (q_eff <= 1e-30):
+                    if math.isfinite(quad_form) and quad_form > 1e-30:
+                        q_eff = float(self.model.L + 1) * quad_form
+                    else:
+                        self.lm_rejects += 1
+                        self.rej_counts["quad"] += 1
+                        self.cur_damping = min(self.max_damping, max(self.cur_damping * self.lm_inc, 1e-4))
+                        continue
+                eff_lr = min(self.lr * (0.5 ** attempt), math.sqrt(2.0 * trial_kl / q_eff))
             else:
-                g_use = g
+                eff_lr = self.lr * (0.5 ** attempt)
 
-            LA = self.L_A[l]
-            LB = self.L_B[l]
-            inner_l = A_inner[l].view(-1, 1, 1)
-            # Solve (A_unit + lam_A I)^{-1} g_use (B_tilde + lam_B I)^{-1} * (0.25 * inner_l) — 100% FP32 overflow-proof!
-            tmp = _chol_solve_fast(LA, g_use)  # type: ignore
-            d_l = (0.25 * inner_l) * _chol_solve_fast(LB, tmp.transpose(-1, -2)).transpose(-1, -2)  # type: ignore
+            for p, d_l in zip(params, directions):
+                p.data.add_(d_l, alpha=-eff_lr)
+                norms = p.data.flatten(1).norm(dim=1).clamp_min(1e-12)
+                p.data.div_(norms.view(-1, 1, 1))
 
-            quad_form += float((g_use * d_l).sum().clamp_min(0.0).item())
+            if not self.lm_adaptive:
+                self.step_count += 1
+                return eff_lr
 
-            # Tangent projection onto Frobenius sphere
-            w = p.data
-            dot = (d_l * w).flatten(1).sum(dim=1).view(-1, 1, 1)
-            d_l = d_l - dot * w
-            directions.append(d_l)
+            # Verify trial point via exact Gram pass (zero wasted compute: cached for next step on accept!)
+            gram_new = self.model.forward_gram_and_adjoints(use_autograd=False)
+            new_log_Z = float(gram_new["log_Z"].item())  # type: ignore
+            new_min_A = float(gram_new["min_A_inner"])  # type: ignore
+            new_min_tG = float(gram_new["min_t_G"])  # type: ignore
+            new_min_tB = float(gram_new["min_t_B"])  # type: ignore
+            # Relative floor prevents deadlock if a sparse pixel legitimately has small t_G/t_B/A_inner
+            old_min_tG = float(gram_info.get("min_t_G", 1.0))  # type: ignore
+            old_min_tB = float(gram_info.get("min_t_B", 1.0))  # type: ignore
+            eff_tG_floor = max(1e-24, min(self.t_g_floor, 0.1 * old_min_tG))
+            eff_tB_floor = max(1e-24, min(self.t_g_floor, 0.1 * old_min_tB))
+            eff_max_logz_jump = max(self.max_logz_jump, 0.5 * float(self.model.D))
+            ok_lz = math.isfinite(new_log_Z) and (abs(new_log_Z - old_log_Z) <= eff_max_logz_jump)
+            ok_minA = math.isfinite(new_min_A) and (new_min_A >= eff_a_floor)
+            ok_minT = (
+                (math.isfinite(new_min_tG) and math.isfinite(new_min_tB) and (new_min_tG > 1e-18) and (new_min_tB > 1e-18))
+                if use_div_free
+                else ((new_min_tG >= eff_tG_floor) and (new_min_tB >= eff_tB_floor))
+            )
+            step_ok = ok_lz and ok_minA and ok_minT
+            if step_ok:
+                self.cached_gram_info = gram_new
+                self.cur_damping = max(self.damping, self.cur_damping * self.lm_dec)
+                self.step_count += 1
+                return eff_lr
 
-        if self.kl_clip > 0.0:
-            q_eff = self.model.exact_full_fisher_quadform(directions) if self.use_jvp_tr else quad_form
-            if q_eff > 1e-30:
-                eff_lr = min(self.lr, math.sqrt(2.0 * self.kl_clip / q_eff))
+            # Rollback trial weights & escalate LM damping
+            for p, bp in zip(params, self._backup_params):  # type: ignore
+                p.data.copy_(bp)
+            self.lm_rejects += 1
+            if not ok_lz:
+                self.rej_counts["logz"] += 1
+            elif not ok_minA:
+                self.rej_counts["minA"] += 1
             else:
-                eff_lr = self.lr
-        else:
-            eff_lr = self.lr
+                self.rej_counts["minT"] += 1
+            self.cur_damping = min(self.max_damping, max(self.cur_damping * self.lm_inc, 1e-4))
 
-        for p, d_l in zip(params, directions):
-            p.data.add_(d_l, alpha=-eff_lr)
-            norms = p.data.flatten(1).norm(dim=1).clamp_min(1e-12)
-            p.data.div_(norms.view(-1, 1, 1))
-
+        # All LM retries rejected: safely stay at previous weights
+        self.cached_gram_info = gram_info
+        self.lm_skips += 1
         self.step_count += 1
-        return eff_lr
+        return 0.0
 
 
 class CholeskyAGFAdamOptimizer:

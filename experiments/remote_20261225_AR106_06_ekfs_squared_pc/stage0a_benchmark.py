@@ -231,7 +231,8 @@ def run_single_arm(
                 nll_b = opt.compute_grads_and_emp_factors(xb)  # type: ignore
                 opt.step()  # type: ignore
             else:
-                nll_b, gram_info = model.fast_step_gradients(xb)
+                cached_gi = getattr(opt, "cached_gram_info", None)
+                nll_b, gram_info = model.fast_step_gradients(xb, precomputed_gram_info=cached_gi)
                 if base_arm in ("Exact_EKFS", "Exact_KFS_Cholesky", "Exact_KFS_Cholesky_NoJVP", "Cholesky_AGF_Adam", "Exact_EKFS_NoKL", "Transported_AGF_Adam", "Untransported_AGF_Adam", "Diag_AGF_Adam"):
                     opt.step(gram_info)  # type: ignore
                 else:
