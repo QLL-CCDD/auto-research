@@ -78,13 +78,18 @@ static inline double pick_witness_cpp(
     if (is_f32) {
         float a = (float)std::max(lo, box_lo);
         float b = (float)std::min(hi, box_hi);
-        if (!hi_open) {
+        if (!lo_open && !hi_open) {
             // [a, b]
             float mid = (float)(0.5 * ((double)a + (double)b));
             if (a <= mid && mid <= b) return (double)mid;
             return (double)a;
+        } else if (lo_open && !hi_open) {
+            // (a, b] — exact for float32 '<=' (e.g. scikit-learn RandomForest)
+            float mid = (float)(0.5 * ((double)a + (double)b));
+            if (a < mid && mid <= b) return (double)mid;
+            return (double)b;
         } else {
-            // [a, b)
+            // [a, b) — exact for float32 '<' (XGBoost)
             float mid = (float)(0.5 * ((double)a + (double)b));
             if (a <= mid && mid < b) return (double)mid;
             return (double)a;

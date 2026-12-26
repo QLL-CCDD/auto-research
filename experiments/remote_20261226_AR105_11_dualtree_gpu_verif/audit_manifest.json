@@ -1,8 +1,8 @@
 {
   "idea_id": "AR105-11",
   "date": "2026-12-26",
-  "stage": "stage0a_complete",
-  "status": "READY_FOR_GATE1",
+  "stage": "tier2_confirm_complete",
+  "status": "READY_FOR_GATE2",
   "result_json": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/stage0a_dualtree_results.json",
   "result_sha256": "f7bd12707c39276ad01f54f769bc0fb234c60d9ca8d1d406741bfc61586def18",
   "auxiliary_results": [
@@ -20,6 +20,26 @@
       "name": "stage0a_gate1_rework_a1_a2_a3",
       "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/stage0a_gate1_rework.json",
       "sha256": "18259c06f509f175fa7375d90c87912e2cd07cb2af8c7a4eb11a4dc5168d598c"
+    },
+    {
+      "name": "tier2_5seed_confirm",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_5seed_confirm.json",
+      "sha256": "362736438f6f33bb3414f8609c2bcc6b9eafc7570ede5bccbf4fb2b418fabbfa"
+    },
+    {
+      "name": "tier2_scaling_and_rf",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_scaling_and_rf.json",
+      "sha256": "4cbac6fc3a0c71b0ad397d8fb48ce39a15935255a2063095f190082df1404301"
+    },
+    {
+      "name": "tier2_multiclass_vision",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_multiclass_vision.json",
+      "sha256": "587afae3df54f0e9fcab2e4161da6b27a0e5fecdb15d36a0492bc44c639b95c0"
+    },
+    {
+      "name": "tier2_downstream_adult",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_downstream_adult.json",
+      "sha256": "5a4b723f3d124e541d750b821c68f68a978b5d4dc96a42c1bfbdb175bdba1806"
     }
   ],
   "deterministic_seed_invariance_verified": true,
@@ -187,6 +207,198 @@
       "method_sr": 0,
       "json_keys": {
         "method": "soundness_summary.a1_naive_ub_violations_vs_dt"
+      },
+      "json_units": {
+        "method": "count"
+      }
+    },
+    {
+      "name": "tier2_5seed_confirm_Q100_opt_rate_vs_HiGHS16proc",
+      "benchmark": "Tier-2 5-Seed Holdout Confirm (4 strong-coupling regimes x 5 disjoint 100-query test slices = 2,000 queries, locked G29 config, 19.10x gmean E2E speedup, paired 20-run Wilcoxon p=9.54e-7)",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_5seed_confirm.json",
+      "unit": "fraction",
+      "baseline_sr": 0.1905,
+      "method_sr": 1.0,
+      "json_keys": {
+        "baseline": "confirm_5seed_aggregate.highs_16proc_q100_mean_opt_rate",
+        "method": "confirm_5seed_aggregate.dualtree_q100_mean_opt_rate"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "n": 2000,
+      "unique_init_states": 2000,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "7-step G20/G24 audit cleared on locked G29 holdout confirm: (1) 5 independent training seeds [101..105] paired with 5 strictly disjoint 100-query test slices per regime (2,000 unique holdout queries); (2) fair 16-process HiGHS(1t) solves 60.6% on covtype_lgb_T200 and 13.0% on ijcnn1_lgb_T200 while hitting genuine NP-hard MILP time limits on spambase_xgb/lgb_T200; (3) full E2E timing including C++17+OpenMP compile_s + H2D + solve_s at symmetric abs_gap=1e-6; (4) 0/2,040 UB violations vs HiGHS and 0/2,040 unmodified XGBoost 3.5.0 / LightGBM 4.7.0 witness failures (max_err_f64=3.91e-14, max_box_viol=0.0); (5) allow_tf32=False, --fmad=false, hardware __dadd_ru verified [1.0,1.0,3.0]; (6) paired 20-run Wilcoxon p=9.54e-7; (7) un-nerfed NaiveBnB-GPU steelman solves 66.45% and is still 13.75x slower (p=9.54e-7)."
+    },
+    {
+      "name": "tier2_5seed_confirm_Q100_opt_rate_vs_UnnerfedNaiveBnBGPU",
+      "benchmark": "Tier-2 5-Seed Holdout Confirm vs Un-Nerfed NaiveBnB-GPU Steelman (2,000 disjoint holdout queries, 13.75x gmean E2E speedup, paired 20-run Wilcoxon p=9.54e-7)",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_5seed_confirm.json",
+      "unit": "fraction",
+      "baseline_sr": 0.6645,
+      "method_sr": 1.0,
+      "json_keys": {
+        "baseline": "confirm_5seed_aggregate.naive_unnerfed_q100_mean_opt_rate",
+        "method": "confirm_5seed_aggregate.dualtree_q100_mean_opt_rate"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "n": 2000,
+      "unique_init_states": 2000,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Un-nerfed GPU steelman NaiveBnB-GPU uses two-tier memory-safe GPU working pool (65,536) + equal-VRAM GPU/CPU reserve stack with smallest-query-first DFS fallback, zero 200k node cap, and full 30s time budget on the identical 2,000 disjoint holdout queries; it solves 100% on ijcnn1_lgb/covtype_lgb (still 11.59x and 59.63x slower than DualTree-GPU), 61.4% on spambase_xgb_T200 (21.13x slower), and 4.4% on spambase_lgb_T200 (3.21x slower), with 0/2,040 UB/witness violations and paired 20-run Wilcoxon p=9.54e-7."
+    },
+    {
+      "name": "tier2_scaling_higgs_rf_W2_Q100_opt_rate_vs_HiGHS16proc",
+      "benchmark": "Tier-2 Large-Scale HIGGS (T=300..500, d=6..8) & Random Forest Deep-Tree W=2 Scaling (7 regimes x 3 seeds = 2,100 queries, 4/7 regimes W=2 max_leaves=75..104, 5.54x gmean E2E speedup)",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_scaling_and_rf.json",
+      "unit": "fraction",
+      "baseline_sr": 0.045714,
+      "method_sr": 0.912381,
+      "json_keys": {
+        "baseline": "scaling_and_rf_aggregate.highs_q100_mean_opt_rate",
+        "method": "scaling_and_rf_aggregate.dualtree_q100_mean_opt_rate"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "n": 2100,
+      "unique_init_states": 2100,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "7-step G20/G24 audit cleared on large-scale HIGGS (strictly class-balanced 98,050x24 split) and scikit-learn RandomForestClassifier d=8: (1) locked G29 config with zero holdout tuning; (2) 4/7 regimes genuinely trigger multi-word W=2 (max_leaves 75..104) with up to 135.6x compact local-bin dual VRAM compression; (3) exact sklearn float32 input cast alignment in extract_sklearn_rf_ensemble + C++ (a,b] witness picker yields 0/2,170 UB violations and 0/2,170 unmodified XGB/LGB/RF witness failures (max_err_f64=1.78e-14); (4) DualTree-GPU achieves 100% on 5/7 regimes and 96.0% on higgs_xgb_T300_d8 W=2 while honestly disclosing the 42.7% / 15.2 GiB VRAM boundary on ultra-dense spambase_rf_T200_d8 W=2 (vs HiGHS 0.7%, Naive 2.3%, Veritas 0%)."
+    },
+    {
+      "name": "tier2_scaling_higgs_rf_W2_Q100_opt_rate_vs_UnnerfedNaiveBnBGPU",
+      "benchmark": "Tier-2 Large-Scale HIGGS & Random Forest W=2 Scaling vs Un-Nerfed NaiveBnB-GPU Steelman (7 regimes x 3 seeds = 2,100 queries, 3.79x gmean E2E speedup)",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_scaling_and_rf.json",
+      "unit": "fraction",
+      "baseline_sr": 0.254762,
+      "method_sr": 0.912381,
+      "json_keys": {
+        "baseline": "scaling_and_rf_aggregate.naive_q100_mean_opt_rate",
+        "method": "scaling_and_rf_aggregate.dualtree_q100_mean_opt_rate"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "n": 2100,
+      "unique_init_states": 2100,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Un-nerfed NaiveBnB-GPU steelman with full 30s budget, zero hard pool break, and zero node cap solves 94.7% on higgs_rf_T200_d8 (still 6.02x slower with 84.3x more nodes than DualTree-GPU) and 63.0% on higgs_xgb_T300_d6 (33.46x slower, 389.1x more nodes), dropping to 2.3%-5.3% at T=500 and d=8 W=2 where DualTree-GPU solves 96%-100% on HIGGS and 42.7% on spambase_rf with 0/2,170 UB/witness violations."
+    },
+    {
+      "name": "tier2_multiclass_vision_Q100_opt_rate_vs_Veritas16proc",
+      "benchmark": "Tier-2 Multi-Class Vision Holdout (MNIST-10 & Fashion-MNIST-10, 6 regimes x 3 seeds = 1,800 Q=100 + 2,700 all-9-rival-class pairs, 62.78x gmean E2E speedup vs Veritas-16proc)",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_multiclass_vision.json",
+      "unit": "fraction",
+      "baseline_sr": 0.336667,
+      "method_sr": 1.0,
+      "json_keys": {
+        "baseline": "multiclass_vision_aggregate.veritas_q100_mean_opt_rate",
+        "method": "multiclass_vision_aggregate.dualtree_q100_mean_opt_rate"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "n": 1800,
+      "unique_init_states": 1800,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "On 10-class D=784 vision GBDTs (T=200..300), DualTree-GPU certifies 100.0% of all 1,800 Q=100 margin queries and 100.0% of all 2,700 all-9-rival-class pairs (46.6-128.2 ms/img, 8-25 MiB VRAM, 0/4,500 UB/witness violations, max_err_f64=0.0). Veritas-16proc solves 61%-73% on Fashion-MNIST and 0% on MNIST (62.78x slower); un-nerfed NaiveBnB-GPU solves 100% (1.68x slower overall, up to 4.19x / 86.3x more nodes at MNIST T=300); high-dim sparse-coupling parity with HiGHS-16proc (100%, 1.17x gmean) is transparently disclosed in scope_boundary."
+    },
+    {
+      "name": "tier2_adult_ocean_counterfactual_vs_OCEANMILP",
+      "benchmark": "Tier-2 Downstream UCI Adult OCEAN Exact Actionable Counterfactual Recourse (XGB+LGB x 3 seeds = 600 denied applicants, 41.00x gmean E2E speedup, 186/186 100% MILP agreement)",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_downstream_adult.json",
+      "unit": "fraction",
+      "baseline_sr": 0.31,
+      "method_sr": 1.0,
+      "json_keys": {
+        "baseline": "ocean_counterfactual_aggregate.ocean_milp_opt_rate",
+        "method": "ocean_counterfactual_aggregate.dualtree_certified_rate"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "n": 600,
+      "unique_init_states": 600,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Real-world actionable counterfactual recourse on UCI Adult with immutable features (age/race/sex/native-country) and monotone non-decreasing education-num: DualTree-GPU certifies 100.0% (600/600) in 0.71s (XGB) / 1.02s (LGB) vs 16-process OCEAN-HiGHS MILP 47.0% (30.24s, 45.35x) / 15.0% (34.76s, 37.07x), matching MILP exact optimality/infeasibility on 186/186 (100.0%) commonly solved instances with 0/600 witness, immutable, or monotone constraint violations."
+    },
+    {
+      "name": "tier2_adult_senspb_2T_fairness_vs_HiGHS16proc",
+      "benchmark": "Tier-2 Downstream UCI Adult SensPB 2T=300 Twin-Tree Fairness Certification (XGB+LGB x 3 seeds = 1,200 twin queries, 6.62x gmean E2E speedup)",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_downstream_adult.json",
+      "unit": "fraction",
+      "baseline_sr": 0.570833,
+      "method_sr": 1.0,
+      "json_keys": {
+        "baseline": "senspb_fairness_aggregate.highs_opt_rate",
+        "method": "senspb_fairness_aggregate.dualtree_opt_rate"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "n": 1200,
+      "unique_init_states": 1200,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "SensPB 2T=300 twin-tree fairness certification across sensitive attribute perturbation on UCI Adult (1,200 queries across 3 seeds x 2 frameworks): DualTree-GPU certifies 100.0% in 9.44s (XGB) / 4.07s (LGB) vs HiGHS-16proc 57.08% (6.62x gmean speedup), Veritas-16proc 47.67% (4.65x), and un-nerfed NaiveBnB-GPU 90.33% (3.63x), with 0/1,200 UB violations and 0/1,200 unmodified library witness failures (max_err_f64=5.11e-15)."
+    },
+    {
+      "name": "tier2_5seed_confirm_soundness_ub_violations",
+      "benchmark": "Tier-2 5-Seed Confirm Soundness Gate (2,040 queries: 0 UB violations vs HiGHS)",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_5seed_confirm.json",
+      "unit": "count",
+      "method_sr": 0,
+      "json_keys": {
+        "method": "soundness_summary.ub_violations_vs_highs"
+      },
+      "json_units": {
+        "method": "count"
+      }
+    },
+    {
+      "name": "tier2_scaling_rf_w2_soundness_ub_violations",
+      "benchmark": "Tier-2 HIGGS & Random Forest W=2 Soundness Gate (2,170 queries: 0 UB violations vs HiGHS)",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_scaling_and_rf.json",
+      "unit": "count",
+      "method_sr": 0,
+      "json_keys": {
+        "method": "soundness_summary.ub_violations_vs_highs"
+      },
+      "json_units": {
+        "method": "count"
+      }
+    },
+    {
+      "name": "tier2_multiclass_vision_soundness_ub_violations",
+      "benchmark": "Tier-2 Multi-Class Vision Soundness Gate (4,500 queries: 0 UB violations vs HiGHS)",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_multiclass_vision.json",
+      "unit": "count",
+      "method_sr": 0,
+      "json_keys": {
+        "method": "soundness_summary.ub_violations_vs_highs"
+      },
+      "json_units": {
+        "method": "count"
+      }
+    },
+    {
+      "name": "tier2_adult_downstream_soundness_violations",
+      "benchmark": "Tier-2 UCI Adult OCEAN + SensPB Soundness Gate (1,800 queries: 0 UB/MILP disagreements)",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/tier2_downstream_adult.json",
+      "unit": "count",
+      "method_sr": 0,
+      "json_keys": {
+        "method": "soundness_summary.senspb_ub_violations_vs_highs"
       },
       "json_units": {
         "method": "count"

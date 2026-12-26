@@ -288,8 +288,14 @@ def extract_sklearn_rf_ensemble(rf, n_features: Optional[int] = None) -> Ensembl
         lc = tr.children_left.astype(np.int32).copy()
         rc = tr.children_right.astype(np.int32).copy()
         sf = tr.feature.astype(np.int32).copy()
-        st = tr.threshold.astype(np.float64).copy()
+        st_raw = tr.threshold.astype(np.float64).copy()
         is_leaf = (lc == -1)
+        # Bit-exact float32 floor: for any float32 x, float64(x) <= thr_f64 iff x <= floor_f32(thr_f64)!
+        st32 = st_raw.astype(np.float32)
+        over = (~is_leaf) & (st32.astype(np.float64) > st_raw)
+        if np.any(over):
+            st32[over] = np.nextafter(st32[over], np.float32(-np.inf))
+        st = st32.astype(np.float64)
         lv = np.zeros(n_nodes, dtype=np.float64)
         # sklearn >= 1.4 stores normalized class probabilities or counts in tr.value[u, 0, :]
         vals = tr.value[:, 0, :]
@@ -321,7 +327,7 @@ def extract_sklearn_rf_ensemble(rf, n_features: Optional[int] = None) -> Ensembl
         n_features=num_feat,
         base_margin=-0.5,
         split_op="<=",
-        thresh_dtype="float64",
+        thresh_dtype="float32",
         model_type="sklearn_rf",
     )
 
@@ -687,10 +693,10 @@ def compile_query(ens: EnsembleData, x_lo: np.ndarray, x_hi: np.ndarray, sign: f
                 lo_k = float(x_lo_c[j]) if k == 0 else float(arr_thr[k - 1])
                 hi_k = float(x_hi_c[j]) if k == Kj - 1 else float(arr_thr[k])
                 if k == 0:
-                    wits[k] = 0.5 * (lo_k + hi_k)
+                    wits[k] = np.float32(0.5 * (lo_k + hi_k)) if is_f32 else 0.5 * (lo_k + hi_k)
                 else:
-                    mid = 0.5 * (lo_k + hi_k)
-                    wits[k] = mid if (lo_k < mid <= hi_k) else hi_k
+                    mid = float(np.float32(0.5 * (lo_k + hi_k))) if is_f32 else 0.5 * (lo_k + hi_k)
+                    wits[k] = (np.float32(mid) if is_f32 else mid) if (lo_k < mid <= hi_k) else (np.float32(hi_k) if is_f32 else hi_k)
         feat_witness.append(wits)
 
     # Step 3: Map each active leaf's continuous bounds to exact discrete interval indices [a, b]

@@ -123,22 +123,21 @@ def verify_extraction_any(framework: str, model, ens: EnsembleData, X_te: np.nda
 def verify_witness_any(framework: str, model, ens: EnsembleData, x_lo, x_hi, signs, per_query_res) -> Dict:
     if framework in ("xgboost", "lightgbm"):
         return verify_witness_batch_against_raw_lib(framework, model, ens, x_lo, x_hi, signs, per_query_res)
-    # sklearn RandomForestClassifier: evaluate witness through unmodified rf.predict_proba
+    # sklearn RandomForestClassifier: bit-exact float32 witness verified directly in unmodified rf.predict_proba
     Q = len(per_query_res)
-    X_wit = np.vstack([r["witness_x"] for r in per_query_res])
+    X_wit = np.vstack([r["witness_x"] for r in per_query_res]).astype(np.float32)
+    x_lo_c = x_lo.astype(np.float32)
+    x_hi_c = x_hi.astype(np.float32)
     max_box_viol = max(
-        float(np.max(np.maximum(0.0, x_lo - X_wit))),
-        float(np.max(np.maximum(0.0, X_wit - x_hi))),
+        float(np.max(np.maximum(0.0, x_lo_c - X_wit))),
+        float(np.max(np.maximum(0.0, X_wit - x_hi_c))),
     )
-    m64, _ = eval_ensemble_exact(ens, X_wit, sign=1.0)
-    # Note sklearn casts X to float32 internally; check both exact f64 ensemble and raw rf.predict_proba(X_wit)
-    raw_rf = model.predict_proba(X_wit.astype(np.float32))[:, 1] - 0.5
+    m64, _ = eval_ensemble_exact(ens, X_wit.astype(np.float64), sign=1.0)
+    raw_rf = model.predict_proba(X_wit)[:, 1] - 0.5
     rep_lb = np.array([r["lb"] + float(signs[q]) * ens.base_margin for q, r in enumerate(per_query_res)], dtype=np.float64)
     err_f64 = np.abs(signs * m64 - rep_lb)
     err_rf = np.abs(signs * raw_rf - rep_lb)
-    # Note: if an interval is narrower than float32 ULP, float32 cast in sklearn could move across 1 threshold,
-    # so we also verify exact float64 tree semantics AND raw sklearn predict_proba!
-    fails = int(np.sum((err_f64 > 1e-11) | (err_rf > 1e-4))) + (Q if max_box_viol > 0.0 else 0)
+    fails = int(np.sum((err_f64 > 1e-11) | (err_rf > 1e-11))) + (Q if max_box_viol > 0.0 else 0)
     return {
         "n_checked": Q,
         "failures": fails,
@@ -171,15 +170,15 @@ def main():
     print("[Tier2-Scaling-RF] Warm-up OK!", flush=True)
 
     configs = [
-        # HIGGS Large-Scale T=300..500, d=6..8 (including W>=2!)
+        # HIGGS Large-Scale T=300..500, d=6..8 (unified eps=0.04, including W>=2!)
         {"name": "higgs_xgb_T300_d6_eps0p04", "group": "higgs_scaling", "ds": "higgs", "fw": "xgboost", "T": 300, "d": 6, "eps": 0.04},
         {"name": "higgs_xgb_T500_d6_eps0p04", "group": "higgs_scaling", "ds": "higgs", "fw": "xgboost", "T": 500, "d": 6, "eps": 0.04},
-        {"name": "higgs_xgb_T300_d8_eps0p05", "group": "higgs_scaling_w2", "ds": "higgs", "fw": "xgboost", "T": 300, "d": 8, "eps": 0.05},
+        {"name": "higgs_xgb_T300_d8_eps0p04", "group": "higgs_scaling_w2", "ds": "higgs", "fw": "xgboost", "T": 300, "d": 8, "eps": 0.04},
         {"name": "higgs_lgb_T300_d8_nl127_eps0p04", "group": "higgs_scaling_w2", "ds": "higgs", "fw": "lightgbm", "T": 300, "d": 8, "eps": 0.04},
         {"name": "higgs_lgb_T500_d6_eps0p04", "group": "higgs_scaling", "ds": "higgs", "fw": "lightgbm", "T": 500, "d": 6, "eps": 0.04},
         # Held-out model family: scikit-learn RandomForestClassifier deep trees (d=8, W>=2!)
-        {"name": "higgs_rf_T200_d8_eps0p08", "group": "random_forest_w2", "ds": "higgs", "fw": "sklearn_rf", "T": 200, "d": 8, "eps": 0.08},
-        {"name": "spambase_rf_T200_d8_eps0p08", "group": "random_forest_w2", "ds": "spambase", "fw": "sklearn_rf", "T": 200, "d": 8, "eps": 0.08},
+        {"name": "higgs_rf_T200_d8_eps0p04", "group": "random_forest_w2", "ds": "higgs", "fw": "sklearn_rf", "T": 200, "d": 8, "eps": 0.04},
+        {"name": "spambase_rf_T200_d8_eps0p05", "group": "random_forest_w2", "ds": "spambase", "fw": "sklearn_rf", "T": 200, "d": 8, "eps": 0.05},
     ]
     seeds = [101, 102, 103]
 
@@ -198,7 +197,7 @@ def main():
     for cfg in configs:
         cname = cfg["name"]
         print(f"\n==================== [Tier2-Scaling-RF] {cname} ====================", flush=True)
-        dtype_str = "float32" if cfg["fw"] == "xgboost" else "float64"
+        dtype_str = "float32" if cfg["fw"] in ("xgboost", "sklearn_rf") else "float64"
         q100_per_seed = []
         n1_seed101 = None
 
@@ -300,7 +299,7 @@ def main():
             if seed == 101:
                 at_pos = build_veritas_addtree(ens, sign=1.0)
                 at_neg = build_veritas_addtree(ens, sign=-1.0)
-                is_f32_flag = (cfg["fw"] == "xgboost")
+                is_f32_flag = (cfg["fw"] in ("xgboost", "sklearn_rf"))
                 n1_rows = []
                 n1_n = 10
                 n1_tl = 5.0

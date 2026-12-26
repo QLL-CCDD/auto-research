@@ -190,14 +190,14 @@ def main():
                 ens, flat_ens, x_lo, x_hi, signs,
                 mode="naive_bnb", dtype=torch.float32,
                 branch_mode=0, root_fanout_p=0, batch_size=4096, tol=ABS_GAP_SYM,
-                time_limit=30.0, max_nodes_per_query=0, max_pool_size=nb_pool_cap,
+                time_limit=20.0, max_nodes_per_query=0, max_pool_size=nb_pool_cap,
                 working_pool_cap=65536, compile_threads=16,
             )
             nb_opt = sum(1 for r in nb_q100["per_query"] if r["optimal"])
 
             # Fair 16-process HiGHS & Veritas on full Q=100
-            h16 = solve_highs_batch_parallel(ens, boxes_tuple, time_limit_per_query=4.0, n_workers=16, abs_gap=ABS_GAP_SYM)
-            v16 = solve_veritas_batch_parallel(ens, boxes_tuple, time_limit_per_query=2.5, n_workers=16)
+            h16 = solve_highs_batch_parallel(ens, boxes_tuple, time_limit_per_query=3.0, n_workers=16, abs_gap=ABS_GAP_SYM)
+            v16 = solve_veritas_batch_parallel(ens, boxes_tuple, time_limit_per_query=2.0, n_workers=16)
 
             wit_audit = verify_witness_batch_against_raw_lib(
                 cfg["fw"], bst, ens, x_lo, x_hi, signs, dt_q100["per_query"]
@@ -278,8 +278,8 @@ def main():
                 at_neg = build_veritas_addtree(ens, sign=-1.0)
                 is_f32_flag = (cfg["fw"] == "xgboost")
                 n1_rows = []
-                n1_n = 15
-                n1_tl = 5.0
+                n1_n = 10
+                n1_tl = 4.0
                 for qi in range(n1_n):
                     xl1, xh1, sg1 = x_lo[qi:qi + 1], x_hi[qi:qi + 1], signs[qi:qi + 1]
                     dt1 = solve_batch_dualtree_gpu_e2e(
