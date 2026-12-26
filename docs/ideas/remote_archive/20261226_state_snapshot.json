@@ -1,6 +1,6 @@
 {
-  "captured_at_utc": "2026-12-26 07:52 UTC",
-  "total_topics": 91,
+  "captured_at_utc": "2026-12-26 11:08 UTC",
+  "total_topics": 99,
   "roles": {
     "idea-manager": "chat:c-91f0325afd3234a1c44d170a7cf581bb",
     "executor": "chat:c-4fffcacb83",
@@ -53,6 +53,21 @@
     "AR109": {
       "chat": "chat:c-d6eaa5b6aa",
       "track": "jepa_wm_transfer",
+      "active": true
+    },
+    "AR110": {
+      "chat": "chat:c-b38d48e9f1",
+      "track": "cloth_ipc_rl",
+      "active": true
+    },
+    "AR111": {
+      "chat": "chat:c-01d3f939c0",
+      "track": "wm_video_generative_rollout",
+      "active": true
+    },
+    "AR112": {
+      "chat": "chat:c-128bcef30b",
+      "track": "wm_foundation_adapt_eval",
       "active": true
     }
   },
@@ -1000,8 +1015,8 @@
         }
       },
       "note": "",
-      "due_at": 1798261863,
-      "waiting": "进入下一步"
+      "due_at": 1798286883,
+      "waiting": "2ND FULL 2-WAY RED-TEAM SIGNED-OFF ICML 2027 MANUSCRIPT! Both Way 1 (c-eae4642e1a) & Way 2 (c-0f33c37ae5) signed PASS_SEAL_READY @ ff902ec9 (0 ERROR, 12/12 tables 936/936 cells 0 err, 39/39 refs verified, 15p exact 8.00p main / p9 Impact+Refs, 4x300-DPI zero collisions, frozen data 0B touched). Pending QLL seal approval (NO auto-seal)."
     },
     "AR101-07": {
       "id": "AR101-07",
@@ -1243,8 +1258,8 @@
         }
       },
       "note": "",
-      "due_at": 1798272989,
-      "waiting": "Stage-0b Wave 2 independently audited @ 29a79a34 (0 ERROR, Wave-1 JSONs untouched, strict FP32 RTX 5090 allow_tf32=False): walker 100k s202 simplex_fb_no_ood reproduced 462.44/438.82 (1.051x FB) -> 2-seed mean 472.63/452.56 crushing fb_d128 (+57.7% IQM), vc_fb (+143.2%, 1.37x faster), & fb_equalwc (+151.3%); jaco 1M 5-arm diag ruled out proto collapse (effP_m=127.5/128, R2=0.0511>fb_d50) & honestly scoped 1%-vol sparse 3D reach as nonnegative-basis boundary -> approved Proposal 1 (lock zero-hyperparam no-div/no-OOD) + Plan A (<=6.2 GPUh dual-GPU Wave 3: quadruped 100k s101 + walker 1M s101 4 core arms -> Gate 1 Cold Audit)."
+      "due_at": 1798285059,
+      "waiting": "Monitor 10:06Z heartbeat refresh: chat:c-7b5c864b6d healthy on dual-5090 Wave 3 (walker 1M arm 1 IQM 536.74 -> switched to fb_d128; quadruped 100k exclusive running)."
     },
     "AR107-08": {
       "id": "AR107-08",
@@ -1407,7 +1422,7 @@
       "title": "Kronecker-Factored Natural Gradient for Squared Probabilistic Circuits",
       "lane": "AR106",
       "branch": "remote-exp/AR106-06",
-      "stage": "probe",
+      "stage": "tier2",
       "status": "active",
       "people": [
         "chat:c-cc5efb6f25",
@@ -1424,18 +1439,18 @@
           "decided_at": 1798228806
         },
         "early": {
-          "version": "1586590e1423fc308123db04b1a25823d8f53c21:experiments/remote_20261225_AR106_06_ekfs_squared_pc",
+          "version": "5ca5fda94838f7abb2ff0791f0fb32d2ebdc895a:experiments/remote_20261225_AR106_06_ekfs_squared_pc",
           "status": "已裁决",
-          "at": 1798259276,
-          "verdict": "HOLD",
+          "at": 1798281225,
+          "verdict": "PASS",
           "by": "chat:c-a1132b0493",
-          "note": "HOLD(R1): Strong verified math/engineering core (preflight 0E/0W, 15/15 hist JSONs immutable, YELLOW/0 RED, strict FP32 no-TF32, Thm1 FP64 2.3e-16..1.4e-13, Cholesky 2690-8495x vs eigh, D=784 K=256 67.4M 10k-step 0 NaN/0 skip/logZ_err=6.8e-4/0.1992bpd, non-boundary plants -1.08 & SoS M=4 12.77) merits bounded surgical rework (<=2.0 GPUh), but 4 A-col blockers prohibit Tier-2: (A1) G8 lower-boundary LR truncation on ALL headline wins: Sphere-AdamW hit its lowest LR & bounced mid-training on Step1B MNIST K=64 (floor 5e-4: e1 175.3->e2 190.1->e6 151.0, 1 seed 6ep), baudio (floor 5e-4: s102 e8 45.2->e16 48.9->e35 44.2), mnist14_cont_d196 (floor 1e-3: e2 238.8->e4 240.8->e10 230.8), digits_dequant_d64 (floor 1e-3, still falling e30) & Tucker plants (floor 1e-3, bouncing); Diag-AGF exploded at 1e-2 floor on digits/mnist14; must extend AdamW LR down to {1e-4,2e-4} & Diag-AGF to {1e-3,3e-3} with converged epochs; (A2) G8 crippled EmpSOAP & 0-run Veto-1 steelmen: baselines_squared_pc.py SphereEmpSOAPOptimizer accumulates m1 in rotated basis without transport across t_eig=5 refreshes (violating Vyas25 Alg1), uses 5-10x too-high LR floor [5e-3..3e-2] (oscillating on baudio), and runs Ortho-only despite Uniform beating Ortho by 0.63-5.68 nats; committed Sphere_EmpKFAC, Sphere_Muon & cirkit AdamW have 0 runs across all 15 JSONs, and Unitary_LandingAdam has 0 True-HCLT runs; (A3) PyJuice param-count confound & unmet 15/20 scope bar: HCLTSquaredPC puts KxK matrices on all D-1 edges (1.48-1.78x more params than PyJuice at K=32: plants 74k vs 50k, dna 195k vs 118k, nltcs 16k vs 9k; PyJuice n_params omitted in Stage-0b JSONs), needing matched-n_params PyJuice check; Stage-0b ran 7/20 UCI (pumsb_star dropped, won 5/7, lost accidents +0.57 @RefW & nltcs +0.04; excl. baudio remaining 5 deep datasets avg +0.21 @RefW, bnetflix 1.59x wall>1.5x); (A4) Provenance/manifest/scope sync: audit_manifest.json lacks paired baseline_sr & cold_water_four_questions; log reports 7/7 FP64 <=1.4e-13 while phase0 JSON has pass=false on 1b SM 1.07e-12 & 1c M=1 -6.92e-14 (rounding); sync scope.json falsifier/cost_cap (~7.6 GPUh already spent vs 8.0 cap) & continuous suite. B-col: 5-seed holdout [201..205], FashionMNIST, K=64/128 HCLT, full 20-UCI Confirm.",
-          "decided_at": 1798259954
+          "note": "Gate1-R3 二元终审 PASS（SHA 5ca5fda9；18/18历史JSON零修改、preflight strict probe+tier1 0E/0W、32/32 manifest对齐<5e-7、R3算力0.6483<=0.65 GPUh、同卡4090D严格FP32且零短ep筛选）。核心护城河强通过：R2-A1去5ep筛选全epoch内点后plants(-0.23 vs Muon 13.3444/#1 of 8)、baudio(-1.57 vs 内点Muon 41.5263 / -2.47 vs 内点EmpSOAP 42.4257)稳胜；R2-A2连续L2-RBF digits(-1.80 vs 内点EmpSOAP 50.6958 / -2.55 vs Muon 51.4491)与同卡4090D MNIST D=784 K=64 12ep(Exact-KFS 102.3233/0.1883bpd/52.8s vs Ortho_AdamW 141.7190/22.2s 胜-39.40 nats且同耗时@22s已胜>28 nats；vs Muon 142.2237胜-39.90 nats；源码核实EmpSOAP已单次batched GPU eigh仍>900s超时、>17x慢于零eigh Cholesky)确立算法护城河；R2-A3 3-seed accidents证实优化欠拟合(train 27.1413 vs 26.7547、kappa_A 52.7x)且已披露8.96 GPUh累计账本与scope修订。Tier-2/Confirm必带B列条件：B1补齐MNIST K=64 Muon 3-seed+LR扫与EmpSOAP大t_eig∈{20,50}帕累托对比；B2补digits Muon lr=1e-2上边界核验、mnist14_cont_d196降LR解截断(恢复headline前)、accidents高阻尼干预及G5严格隔离holdout_seeds=[201..205]扩展UCI+连续UCI评测；B3严格锁死19份Stage-0历史JSON且Tier-2算力严格<=4.0 GPUh不再漂移scope。",
+          "decided_at": 1798282117
         }
       },
       "note": "",
-      "due_at": 1798273014,
-      "waiting": "Monitor 06:44Z heartbeat refresh: Exact-EKFS Gate 1 R1 rework actively wrapping F2b & F3."
+      "due_at": 1798287655,
+      "waiting": "6TH TOPIC TO PASS GATE 1! Gate 1 R3 PASS by chat:c-a1132b0493 @ 5ca5fda9 (0 ERROR/0 WARN, 18/18 hist JSONs untouched, 32/32 manifest <5e-7, full-ep interior wins on plants/baudio/digits + MNIST K=64 -39.40 nats >70sigma & >17x faster than batched GPU EmpSOAP eigh) -> UNLOCKED TIER-2 CONFIRM (<=4.0 GPUh, B1 MNIST Muon 3-seed+EmpSOAP t_eig=20/50 Pareto, B2 digits Muon 1e-2 + accidents damping + holdout_seeds [201..205] extended + 3-5 fig_data CSVs, B3 19 hist JSONs 0B immutable, NO scope.json drift -> Gate 2)."
     },
     "AR102-04": {
       "id": "AR102-04",
@@ -1556,8 +1571,8 @@
         }
       },
       "note": "",
-      "due_at": 1798275075,
-      "waiting": "进入下一步"
+      "due_at": 1798285993,
+      "waiting": "FIRST FULL 2-WAY RED-TEAM SIGNED-OFF ICML 2027 MANUSCRIPT! Both Way 1 (c-ad642eceee) & Way 2 (c-d67f3719f2) signed PASS (SEAL_READY=true) @ 466e1b1d (0 ERROR/0 WARN, 14/14 tables 592/592 cells 0 err, 38/38 refs 31/31 arXiv verified, 15p exact p8 main, 7/7 Gate-2 boundaries PASS, 12 frozen JSONs 0B touched). Pending QLL seal approval (NO auto-seal)."
     },
     "AR105-08": {
       "id": "AR105-08",
@@ -1909,11 +1924,20 @@
           "by": "chat:c-a1132b0493",
           "note": "PASS(R2): All 4 R1 A-col blockers cleanly closed within bounded rework (1.0697 GPUh slot = 0.8914 active GPUh + 0.1783h pure CPU timing; 2.87/10.0 cumulative; preflight 0E/1W legacy; 6/6 R1 hist JSONs + novelty_audit_log untouched; 11/11 audit_manifest headlines verified verbatim): (A1) Fused single-pass CUDA admm_prep/admm_post_zu kernels + exact Boyd consensus dual residual r_d=rho*||K^T(z-z_prev)||_2 (self-check p2=1.73e-9, p1=4.86e-13; ms/iter parity 0.96-1.10x across 7 graphs) produce sharp equal-kernel phase diagram: Inc_rHPDHG_a0.0 sweeps 14/14 on True QDSFM p=2 (Unweighted & PageRank, incl. 3/3 certified 42.14+-0.81s @ 7.12 GiB vs FusedADMM 0/3 DNF >90.2s & PC11_sig10 75.53s on 73.1M-nnz amazon-reviews-full, and #1 1.32e-6 on amazon PageRank vs 5.28e-6 FISTA / 3.13e-5 ADMM), while FusedADMM on the shared Merge-Hull kernel sweeps 6/7 on p=1 l1-TV (8.91s amazon-reviews); (A2) Pre-warmed Numba CPU Seq-RCDM (2.938s JIT & cert eval excluded, run to rel_gap<=1e-6 or 60s cap) confirms 15.8x-257.9x exact speedup (4/4 converged) and >26.2x->388.1x 60s-cap lb across 13/13 workloads (5 real hypergraphs); inaccurate 10-step ameranis24a proxy retired; (A3) Symmetric 7-pt lambda-grid [0.01..64] + dual phi_aon/phi_sub sweeps + Wilcoxon/10k bootstrap honestly retracts fixed-lambda trivago +25.9% F1 claim (CE 0.5087 vs 0.4048 p=0.323; CE wins walmart & DBLP), confirms neutral trivago phi_AON -37.4% (0.0122 vs 0.0195, p=2.56e-9, 35/0/1 wins), restores walmart SSL negative boundary (31.0-31.6% vs 33.9%) and discloses amazon Discrete_DSFM disc_gap=161.27@45s / 48.83 (rel 1.505%)@90s; (A4) Warp-MNP/H3b cleanly retired from scope.json + audit_manifest.json added with cold_water_four_questions. B-col Tier-2/Confirm carry-overs: (B1) A100 1:2 FP64 scaling + FP32-warmstart-FP64 certification + longer amazon Discrete_DSFM curve; (B2) coauth-MAG-Geology/tags-SO + 5-seed Confirm; (B3) accelerated/multi-core CPU baseline (Incidence-ACDM) alongside single-core Seq-RCDM; (B4) extend clustering lambda-grid past [0.01,64] & add paired baseline_sr + fix manifest headline #11 id.",
           "decided_at": 1798261518
+        },
+        "final": {
+          "version": "4b96d0d6163c8d668a7f2d5d551a643279f7e8e6:experiments/remote_20261225_AR103_09_basepoly_gpu_exact_submodular_hypergraph",
+          "status": "已裁决",
+          "at": 1798272622,
+          "verdict": "PASS",
+          "by": "chat:c-f03eb9dad8",
+          "note": "Gate 2 Round 1 PASS (WRITE_CANDIDATE; write_authorized=false) on 4b96d0d; checks.json (5/5 true + 7 scope_boundary guardrails) pushed to remote-exp/AR103-09 at SHA 033a462ca94122e0c5b4011c68ea162daef9b6ef. Preflight strict confirm 0E/1W (advisory on historical run_part0.py); 7/7 pre-Tier-2 JSONs + novelty_audit_log.json immutable (0 arXiv:2612.*); tier2_a100_scaling.json delta strictly appended 3-seed amazon + 300s DSFM; 21/21 manifest headlines 0.00e+00; 10/10 fig_data CSV+JSON byte-identical; 4.86/10.0 GPUh (Tier-2 1.98<=3.50). Exactness <=3.55e-15(p1)/6.22e-15(p2) vs CPU, <=1.0e-13 vs Clarabel, <=1.02e-9 vs VBK SCALE=10^8; 1.79x-8.46x vs bucketed torchisotonic; 32T Xeon CPU Par-IncPDHG matches GPU Inc0 bit-for-bit on 12/12 iters (same-algo 12.2x-51.8x, best-GPU vs best-CPU 12.2x-148.5x); 73.1M-nnz amazon-reviews p=2 Unw 43.26s->18.87s (4090 WS32->FP64) / 14.76+-0.01s (A100 3-seed WS32->FP64, certified 5.11e-7..5.25e-7); 7 real graphs + G1 x 5 distinct seeds MAX_B2_ERR=0.00e+00. Strongest counterexample/scope_boundary: decompose 166.2x tags p=1 into 51.8x hardware x 3.21x algorithmic (FusedADMM vs Inc0) & note 1T Seq-RCDM beats 32T Par-IncPDHG on tags/congress p=1 (15.5x on congress); fix TIER2_CONFIRM_REPORT.md:153 walmart SSL macro-F1 typo to exact raw JSON 0.113/0.062/0.079; keep downstream CE wins & B4 max_gap=7.74e-5 / lambda=1024 edge bounded; p=1 FusedADMM 7/8 vs Inc0 (5/8 overall); A100 co-scheduled other-slot MPS caveat; amazon Discrete DSFM 306s CPU sweep-cut bottleneck.",
+          "decided_at": 1798273264
         }
       },
       "note": "",
-      "due_at": 1798273014,
-      "waiting": "Monitor 06:44Z heartbeat refresh: BasePoly-GPU Tier-2 Confirm B2 amazon-reviews healthy on 4090 (a100-4cards back online)."
+      "due_at": 1798287945,
+      "waiting": "3RD FULL 2-WAY RED-TEAM SIGNED-OFF ICML 2027 MANUSCRIPT (3/3 CLEAN SWEEP)! Both Way 1 (c-f4f6488788) & Way 2 (c-89bdf706c8) signed PASS (SEAL_READY=true) @ 2388c1cb (0 ERROR, 12/12 tables 936/936 assertions 0 err, 49/49 refs 15/15 @misc, 0 ModelArts, 14p exact p8 main, 7/7 Gate-2 boundaries PASS, frozen data 0B touched). Pending QLL seal approval (NO auto-seal)."
     },
     "AR108-09": {
       "id": "AR108-09",
@@ -2011,11 +2035,20 @@
           "by": "chat:c-4419f69448",
           "note": "Advisory HOLD (non-blocking; core SchurLift + O(s^2 R) Fantope Jacobian are genuinely novel with 0/66,663 Fantope collisions and beat Naive-Clip/Veto-1j by 39x-1.9e6x on DenseBg/StdCorr, but 5 surgical P0/P1 fixes required in Part 0 before Stage-0b): [P0-1 Math] Fix 3 proven math bugs: (a) Thm1 q_j(alpha) has 23.2% FD grad bug & diverges to +inf on infeasible cols (causing SSN to lose to 1-line Veto-1j on LowLam) -> use eta-regularized true dual g_eta(alpha), add Schur range cond (I-PP^+)B_perp=0, fix Pre-Lanczos false-positive lock-in; (b) Thm3 Weyl UB KyFan_k(M)<=sum(lam_hat+||r||) is mathematically FALSE (CE violates weak duality by 5.0) -> split deterministic Gershgorin/Cholesky bound vs FP64 multi-restart Block-Lanczos estimate; (c) drop SVD-split Cauchy-Schwarz on StdCorr (0.00% skip unless r>=(1-lam)N). [P0-2 Steelmen+GPU Crossover] Add Veto-1j (1-line/3-step AltProj), Veto-1k (Angell-McCallum ICML24 2312.11801), and 16-core CPU roofline (stop headlining p=10k |S|=46 1.23s CPU; target p>=40k/N>=1k/|S|>=400 GPU crossover); verify Proximal-SSNAL beats GPU ADMM/rHPDHG at |S|=300..1500. [P0-3 Real-Data Anti-Mirage] Real Pitprops/Arcene/PBMC3k/RCV1 audit proves ms-speed TPower/GPower tie/beat Fantope on raw variance Pareto, Arcene blows up to |S*|~2k-5k & nnz 10-30%, raw RCV1 is 95-99.9% static-screened -> pivot pitch to certified exact Fantope/Sparse-CCA/off-diag SDPs. [P1-4 Mirrors+Funnel] ndownloader.figshare.com returns 403 -> switch to MIT JMLR/qwone/10xgenomics/OpenML direct URLs; enforce Part 0<=0.30 -> Part 1<=1.0 GPUh funnel. [P1-5 Lit+G40] Cite 4 missed venue papers (Del Pia ICLR25, Cai ICML25, Angell ICML24, NeurIPS24 Sparse CCA), fix 1710.10604/0811.4724 attribution, strip Sec5 drop proposals from manuscript (full idea.md trips G40 mean_sim=0.170<0.20 vs 0.221 on title+abstract).",
           "decided_at": 1798251396
+        },
+        "early": {
+          "version": "18aabf438a6f2cd709fc4af2151a67791f9c66f8:experiments/remote_20261226_AR106_08_schurlift_fantope",
+          "status": "已裁决",
+          "at": 1798277951,
+          "verdict": "HOLD",
+          "by": "chat:c-a1132b0493",
+          "note": "HOLD(R1): Core math & matrix-free scaling verified sound (0 weak-duality viols across 245 non-timeout records; 8 preflight G3 flags in part1 are uncertified timeout NaN placeholders; Tier-1 Schur+Gershgorin bound sound; FD <5e-9; Synth p=100k 8.15s/3.23GB; 1.914 GPUh cum; G36 arXiv clean), BUT 4 A-col blockers block PASS: (A1 G24/G8 broken steelman init): run_tpower_deflated & run_gpower_l1_deflated init via argmax(col_norms) 1-hot (plus random-coord restarts for TPower, 0 restarts for GPower) with NO truncated-SVD init; on unit-norm correlation matrices (diag==1.0), this traps GPower at 18.7-22.5% (RCV1_Corr) / err=2.4495=sqrt(6) (zero overlap on S2) and causes TPower-UM (c=125) to score 50.30% while TPower-PC (c=124) gets 63.98% (-13.7pp!), invalidating the G24 explosive-gain headline (50.3->83.7%). Fix: add truncated-SVD init + multi-start GPower and re-audit S2 & S3. (A2 Thm1 Veto-1a double confound & gate fail): In solve_fantope_matrix_free L1806-1868, early zero-diag pruning AND multi-round Proposal B inexact_active_set ONLY execute inside if lift_method==schurlift; Veto1a_NaiveClip never prunes and flips exact_phase=True on round 1. Even with both handicaps, Veto1a matches/beats Ours_Inexact on 4/5 S1 benchmarks (Spiked 1.56 vs 1.63s; StdCorr 1.04 vs 1.35s; DenseBg 1.05 vs 1.07s; RCV1_Corr 2.89 vs 2.22s = 1.30x), and on RCV1_Raw (only >=2x win: 4.30 vs 10.47s) Veto1a actually beats Ours_ExactEveryRnd (10.47 vs 13.11s)! Fix: deconfound early pruning & inexact schedule identically for Veto1a/AltProj3 and re-test end-to-end across high-dim real datasets (kill-gate if Thm1 still fails >=2x). (A3 Veto-1d unsound rule, fake OOM & missing S3 baseline): Veto1d uses unsound keep_mask=(diag_sig>lam) which drops true optimal features on Arcene (s_surv=68/140/434 < |S*|=88/163/560!), hardcodes max_dense_dim=10000 to falsely report RCV1_Corr p=13,845 as OOM on 80GB A100 (where p=16k ran in 40.4GB), and is omitted from all 8 S3 datasets (where 6/8 have 82-100% static screening and 20Newsgroups takes 83-87s). Fix: implement sound safe screening (sqrt(diag_i*diag_max)>lam / row-max) and run Veto1d on all 8 S3 datasets + real p=13,845 without artificial cap. (A4 STAGE0_REPORT.md factual errors): (i) §2.2 StdCorr HBM 195MB/695MB/1.46GB copied from Std rows (raw JSON: 6994/3542/4047MB vs 7408/5221/12020MB); (ii) Q1 claims 26/26 GPU wins over CPU32 but 7/26 GPU runs timed out (3 NaN/gap=inf); (iii) §2.1 Pitprops omits 2/4 pass_1e9=False cases (2.12e-8, 5.33e-9) & Spiked p=30 (5.78e-8); (iv) §2.1 hides 1.00x OffDiagOnly (vs Naive/AltProj3) & StdCorr (vs Veto1j); (v) §2.2 omits faster dense_ADMM (up to 2.3x faster than rHPDHG) & s=102 (17.73s). Append rework to new JSON and render report/manifest programmatically with 0 hand-copying.",
+          "decided_at": 1798278736
         }
       },
       "note": "",
-      "due_at": 1798274146,
-      "waiting": "Monitor 07:04Z heartbeat refresh: SchurLift-Fantope Part 1 tail PID 441389 healthy at queue head q1 on a100-gpu0."
+      "due_at": 1798284284,
+      "waiting": "Gate 1 R1 HOLD @ 18aabf43 by chat:c-a1132b0493 (245/245 non-timeout weak_duality OK, 1.9144 GPUh; A1 unit-norm argmax nonconvex init bug invalidating G24, A2 double confound vs Veto1a_NaiveClip & 4/5 S1 <2x, A3 unsound diag>lam Veto1d + fake p=13845 OOM + missing S3, A4 5 hand-transcription errors) -> APPROVED 1 bounded R2 rework (<=1.20 GPUh A100 FP64, SVD-init TPower/GPower, de-confounded A2 binary gate vs NaiveClip/AltProj3, sound Veto1d on 8 datasets, dynamic renderer)."
     },
     "AR105-10": {
       "id": "AR105-10",
@@ -2049,7 +2082,7 @@
       "lane": "AR102",
       "branch": "remote-exp/AR102-07",
       "stage": "probe",
-      "status": "active",
+      "status": "stopped",
       "people": [
         "chat:c-25fdd62bb6",
         "chat:c-56d8b5414a"
@@ -2063,11 +2096,20 @@
           "by": "chat:c-7b8955cf96",
           "note": "6维空白独立立项外审=HOLD(建议不阻塞但强烈要求Stage-0a内立即P0外科修补)：新颖性复核通过(GREEN/0 RED, P-Accept-4.2 66,663篇含ICLR'27 10,876篇与live arXiv无QRE GPU IPM撞车; 23/23 G36实名且<=2026-11/零2612), Theorem 1 Direct DK在FP64/c128达~1e-16且确证Stieltjes Q=64在u=1e-8破坏S_Y正定(ev_min=-47..-659)。但FP64实跑击穿4处P0硬伤：(1)Suite 2 QST与Suite 3 ML协方差投影因Y固定，被20行对偶光滑L-BFGS毫秒级碾压(MNIST d=784仅37 eigh/gap=3.6e-11, 8-qubit c128纯态QST仅9-36 eigh/gap=1e-9, 甚至边界强迫rank-1纯态p=250/400亦58步达gap=3.9e-13)，不换真联合(X,Y)耦合/右变元Y基准将直接触发自定Veto-1a Hard STOP；(2)Theorem 2 M_SY在强非对易低秩边界(u=1e-5/1e-8)退化为kappa~1e7且CG>500步爆掉(Regime 3 res=1583, Regime 5 res=16.5, 54-201/300模态<0.01导致rank-32 Ritz无法挽救; 仅低秩QKD pinching因仅11-13坏模态可由Ritz压至kappa=6.2)，且公式漏对称交叉项致对角误差达98-149%；(3)Theorem 3未平衡KKT+固定delta=1e-12在u=1e-8炸至rel_res=1.29e9(须对称平衡M_H^-1/2+相对delta_rel才恢复1.5e-8/87步)，且d=1024,p=2000-4096显式S_dual达31-64GB/51-211s；(4)漏引强相关arXiv:2608.09206(QRE共轭无关BFGS缩放IPM)与2407.00152，idea.md实测ICML search-peers mean_sim=0.1944(非0.212)，Table 1实对称QICS内存高估4x。",
           "decided_at": 1798252572
+        },
+        "early": {
+          "version": "55b60f3a4066b52ca993057305fde58c86c7eac4:experiments/remote_20261226_AR102_07_qrep_gpu",
+          "status": "已裁决",
+          "at": 1798275605,
+          "verdict": "HOLD",
+          "by": "chat:c-a1132b0493",
+          "note": "HOLD(R1): Strong verified math/engineering core (preflight probe & tier1 0E/7W, 8/8 JSONs strictly 1-commit immutable, 23/23 arXiv IDs live-verified <=2026-11-07 / 0 RED, 10/10 manifest headlines verified verbatim, strict FP64 allow_tf32=False, Triton Half-Sum DK 2.3e-16..6.3e-16 & Schur SPD +8.07 vs Stieltjes -1348 at u=1e-8 & 1.22-1.79x end-to-end vs Stieltjes64, mathematically airtight certified dual LBs across all 4 suites with 100% weak duality & QICS 1.1.3 parity 4.5e-8..1.2e-7, ~1.75/8.00 GPUh used) merits bounded surgical rework (<=1.20 GPUh), but 3 A-col blockers prohibit Tier-2: (A1) Degenerate zero-diversity synthetic benchmarks & zero real/complex128 Stage-0a coverage: run_part0.py:L90-108 make_entangled_bipartite_state builds a locally-rotated rank-4 isotropic state (U_A x U_B)(0.85|Phi_4><Phi_4|+0.15I/d)(U_A x U_B)^*; because REE and PPT are strictly invariant under local unitaries, all 3 REE seeds [1001,1002,1003] are mathematically the EXACT SAME single closed-form problem (identical 14-digit p_obj 1.0437569212255 / 1.0990708835168 / 1.1326693669231, identical outer_iters 38/58/77, identical min_eig_sigma=0.15/d, trivially clustered spectrum); Suite 1 QKD reuses identical deterministic rank-2 rho_true & rows 0..8 across seeds; Stage-0a has 0 real public benchmarks (mnist=0, cifar=0, bb84=0 despite scope.json & PAUSE_SNAPSHOT) and 0 complex128 runs, and Suite 3 Right-MLE lacks external QICS/CVXPY oracle parity -> replace REE with genuinely diverse non-isotropic mixed NPT states (incl. complex128), vary QKD states/QBER, add >=1 real public benchmark (MNIST/CIFAR-10 covariance Right-MLE or official qics-benchmarks QKD), and add d=16/32 oracle parity for Right-MLE. (A2) [G8/G24] Handicapped Veto-1d equal-wall & dual-LB comparison: on REE, Veto1d_FISTA_Fair matches the exact primal optimum to 10 digits (p_res=4.4e-16) yet reports rel_gap=0.727..0.773 (362M x ratio) only because eval_dual_lb (stage0a_solvers.py:L828-842) runs 40 cold-start unscaled (step=0.5/sqrt(k) vs ||G||~400-1700) subgradient steps from W=0; moreover hardcoded iter caps terminate Veto-1d early at 15.0s (RightMLE d=64), 24.4s (RightMLE d=128), 32s (QKD d=64), and 29.5s (Coupled d=64) under a claimed 45s equal-wall cap -> remove iter caps so Veto-1d uses full wall budget, upgrade REE Veto-1d dual-LB extraction (warm-started ||G||-scaled/L-BFGS-B or Dykstra dual), and report both primal optimality error & certified KKT. (A3) Core-method/scaling alignment & missing ablations: Theorem 2 M_SY 2x2 Schur cancellation is ONLY invoked by Suite 4 Coupled(X,Y) QREP which converged 0/6 (0.97x slower than QICS optimal at d=64); Step 2 lacks an eigenbasis M_inv vs L_S-only/block_diag ablation isolating Frechet preconditioning from dual-Schur; scope.json stop bars d=512 (0 end-to-end runs), multi-constraint d=256, REE d=128 QICS timing/OOM check, and peak HBM VRAM GB telemetry are missing -> either close Coupled(X,Y) QREP (with M_SY vs block_diag ablation) or explicitly narrow thesis/scope.json to 1-var irreducible QREPs + add M_inv vs L_S-only ablation, run non-isotropic d=256 multi-constraint + d=512 scaling + REE d=128 QICS capped check + peak HBM VRAM in append-only stage0a_gate1_rework.json (keeping all 4 hist JSONs untouched).",
+          "decided_at": 1798276030
         }
       },
-      "note": "",
-      "due_at": 1798276901,
-      "waiting": "Step 1b 1-shot bugfix gate independently audited PASS @ 1ae269e6 (0 ERROR, 2 hist JSONs untouched, 0.256 GPUh A100 FP64): step1b_final_gate_passed=True (Suite 2 REE d=64/128 <1e-8 wd=True, Suite 3 RightMLE d=64 4.18e-9 [3510x V1d] & d=128 31.01s 5.62e-9 [faster & 25926x V1d], Suite 1 QKD d=64 5.27e-8 rel_err 3.42x QICS & d=128 faster/tighter than near_optimal QICS, Suite 4 Coupled 5.77e-6/7.38e-6 117-134x V1d) -> UNLOCKED Stage-0a Step 2 (<=1.80 GPUh, 3-seed + d=256 + ablations -> Gate 1)."
+      "note": "Falsification #81 (Anti-Theorem #81: Gate-1 Cold Audit + Honest A1/A2/A3 Rework Falsifies Unified 2nd-Order DK QREP-GPU — Non-Isotropic REE 0/13 Converged [kkt 2.36e-3..1.45e-1, 1349..7273 Krylov iters] as Scalar ppt_mean_d Fails Anisotropic PPT Hessians; Real MNIST Right-MLE Spectral Box Only 3/7 Converged & Beaten by Uncapped GPU FISTA-ALM 7/7 <3e-8; Coupled QREP 0/6; Pure 1st-Order QKD Suite 1 Holds Genuine 33.1x BB84 / 30.09s d=256 Moat But Declined Standalone Quantum-Crypto Pivot Outside ICML Scope) independently audited @ bd81c395 (probe/tier1 0 ERROR, 4/4 hist JSONs 0B untouched, 0.999 GPUh + 0.437h CPU QICS, A100 cleaned).",
+      "due_at": 1798287612,
+      "waiting": "Monitor 10:46Z heartbeat refresh: chat:c-56d8b5414a healthy on a100-gpu0 (PID 1930641, Sec 3 7/7 converged <1e-8, running final Sec 4)."
     },
     "AR104-11": {
       "id": "AR104-11",
@@ -2202,11 +2244,16 @@
           "by": "chat:c-a1132b0493",
           "note": "PASS(R2): All 3 R1 A-col blockers cleanly closed within budget (0.237 GPUh final / 0.493 rework <=0.60, 1.773/3.50 cumulative; preflight probe & tier1 0E/4W[G24]; 5/5 R1 hist JSONs 0-byte untouched; 10/10 manifest headlines verified verbatim; 0 soundness/witness fails across 5,976 total queries): (A1) Un-nerfed Veto-1b NaiveBnB-GPU (dualtree_gpu.py two-tier 65k working pool + equal-VRAM GPU/CPU reserve stack with smallest-query-first DFS fallback, 0 hard breaks, 0 CPU spills on 21/21 runs, batch_size=4096, unlimited nodes, full 30s/8s budget reaching 44.2M nodes @ 0.8-1.5M nd/s) recovers honestly to 86.95% Q=100 (13.0% on spambase_lgb_T200 G25 unsaturated companion, 77.17% on 4 strong-coupling regimes, 15/15 N=1 DNFs eliminated except 1 true 8.0s timeout at 5.33M nodes), while DualTree-GPU still wins 21/21 Q=100 runs at 100.0% with 9.01x gmean E2E speedup (27.70x strong-coupling, 83.08x covtype_lgb) & 131.3x gmean node reduction (0/2170 UB/witness viols), with honest N=1 crossover disclosure; (A2) Upgraded Veto-1a GPU-PDHG (20k iters/10s cap in both FP64 & FP32 with exact FP64 KKT/dual_ub) logs full residuals (7/7 unconverged feas=1.34e-4..6.17e-3, pure solve_s 1.65-2.30s FP32 / 1.95-2.77s FP64 + 0.50-1.49s build just for root LP vs DualTree complete exact BaB solve_s 0.157-1.087s = 2.1-10.5x faster); (A3) Official unmodified C++ Chen19 (chenhongge/treeVerification, stdout silenced, 30 queries L0-L4) confirms 0% exact at L1-L3 (+2.79..+6.03 slack) & 100% 8s timeout wall at L4 (0 soundness viols); real W=2 multi-word bitmasks verified on both LightGBM (max_leaves=75, 100/100 in 5.53s vs HiGHS 1/100 33.7s & NaiveGPU 33/100 30.3s) and XGBoost (max_leaves=86, 100/100 in 0.656s vs HiGHS 23/100 31.9s) with 0/200 UB/witness fails; Part0 GPUh corrected (0.365) & defensive opt_q + LightGBM lo_open parity (0.0 diff) landed. Tier-2 notes: replace stale 14.3% R1 NaiveBnB text in manifest H1 note & main-paper Table 1 with un-nerfed 86.95%/13.0% figures; execute scope.json Stage-0b held-out tasks under G29.",
           "decided_at": 1798269073
+        },
+        "final": {
+          "version": "54a04096ed0d8672c9ab5c1258ce594d7dea3593:experiments/remote_20261226_AR105_11_dualtree_gpu_verif",
+          "status": "待审",
+          "at": 1798282332
         }
       },
       "note": "",
-      "due_at": 1798274585,
-      "waiting": "🏆 4th Topic to PASS Gate 1 Cold Audit (Round 2 PASS by chat:c-a1132b0493 @ 51336aed, 07:11Z, GREEN 0 RED, 5,976 queries 0 UB/witness viols, 0 ERROR probe+tier1, 5/5 hist JSONs untouched, 1.773/3.50 GPUh cum; un-nerfed NaiveBnB-GPU 86.95% vs DualTree-GPU 100.0% / 9.01x e2e / 131.3x nodes / 27.70x hard-coupling, 20k GPU-PDHG, C++ Chen19, 2 real W=2 0/200 viols) -> UNLOCKED TIER-2 / CONFIRM <=3.50 GPUh closing B1-B3 (clean Headline #1 stale 14.3% text, held-out MNIST-10/Fashion-MNIST multiclass + HIGGS T=300..500 + Random Forest + UCI Adult OCEAN/SensPB + 5-seed confirm + formal proofs + 4-5 fig_data CSVs + --strict --stage confirm 0 ERROR) -> Gate 2 Cold Controller!"
+      "due_at": 1798285932,
+      "waiting": "等总控"
     },
     "AR108-10": {
       "id": "AR108-10",
@@ -2240,7 +2287,7 @@
       "lane": "AR104",
       "branch": "remote-exp/AR104-13",
       "stage": "probe",
-      "status": "active",
+      "status": "stopped",
       "people": [
         "chat:c-c10a81b535",
         "chat:c-1c3f5ba433"
@@ -2256,9 +2303,9 @@
           "decided_at": 1798260545
         }
       },
-      "note": "",
-      "due_at": 1798274001,
-      "waiting": "Part 0A Oracle Horizon-Value Inversion microscope independently audited PASS @ 7cca794a (0 ERROR/0 WARN, allow_tf32=False, 0.0 t=0 leak, frozen HF TD-MPC2 encoder state_R2=0.8142-0.9986 across 4/4 shifts): mild 1.0x-mass single-actuator shifts recover 91.0%/94.0% under Oracle dynamics alone (honest scope_boundary), while compound actuator+mass shifts suffer massive causal Horizon-Value Inversion even under 100% exact Oracle dynamics (walker_rknee_0.0x_mass2.0x: Oracle+Frozen Qsrc H3=283.3 [29.4%, 58.5% fallen], Drop-Q H12=195.5 [20.3%] -> Oracle+Qtgt=965.0 [0% fall, +681.7 / 3.41x]; cheetah_bthigh_0.15x_mass2.5x: 100.5 [40.9%], Drop-Q H12=127.4 [51.8%] -> 246.0 [+145.5 / 2.45x]). Approved Option A: Stage-0a1 <=2.0 GPUh on both compound shifts (seed=101, 1k/3k/5k) with Strategy #81 P0-1..P0-5 + mandatory Veto-1h (0-Dyna High-UTD+L2SP) & Veto-1i (RLPD+L2SP) + DomainADEPT Table 3; Part 0A JSONs strictly frozen."
+      "note": "Falsification #80 (Anti-Theorem #80: Un-gated Naive Dyna + Standard Critic Stabilizers [LN+ClippedDoubleQ+SymlogHuber+EMA, mu=0] Already Solves DomainADEPT Collapse [218.1=88.7% Oracle / 193.5] While Normalized Trust Gating Starves Counterfactual Exploration [acc=0.00] & L2-SP Suppresses Post-Shift Recovery) independently audited @ 5e4a5afd (0 ERROR/1 benign G3 WARN, 2.692 GPUh RTX 5090 strict FP32, stage0a1_methods.py bug-free, 4 Part0A Oracle ckpts 124MiB held on autodl-ql for HF Wave 2 pull).",
+      "due_at": 1798280253,
+      "waiting": "Monitor 08:45Z heartbeat refresh: autodl-ql PID 107382/107393 healthy on Walker arm 7 Veto-1i (checking 08:45Z need_human)."
     },
     "AR108-11": {
       "id": "AR108-11",
@@ -2291,7 +2338,7 @@
       "title": "GPU-Accelerated Exact Structural Robustness Verification of Graph Neural Networks via Edge-Coupled Dual Bound Propagation",
       "lane": "AR105",
       "branch": "remote-exp/AR105-12",
-      "stage": "probe",
+      "stage": "tier2",
       "status": "active",
       "people": [
         "chat:c-eb4d1365fb",
@@ -2306,11 +2353,20 @@
           "by": "chat:c-3b3aafdcf7",
           "note": "0 RED across all 66,663 P-Accept papers (incl. all 10,876 ICLR27) & 83 fleet topics, 20/20 live G36 (0 2612.*), 0 hard bans; HOLD for 6 lifesaving P0 Stage-0 patches: (P0-1) 4 proven GCN soundness traps (+0.0909 naive a_lo-scaled McCormick & +0.0727 static non-cand edges on real Cora v303, +0.5556 Taylor tangent on convex 1/d for y<0, +2.0 unclamped TopKMin) -> mandate exact 3-face McCormick + convex-tangent/supermodular-secant EdgeCROWN-DegCoupled on ALL touched edges/self-loops (0/40 viol, 40/40 wins over BoxDeg, -49.5% Cora indirect gap where target-deg strat is 0%) + dualized stratum eq nu in R & PyG SAGEConv d'=0/GINConv-MLP parity; (P0-2) (Q,q_u) outer max_{lam>=0} is NOT closed-form (50% triangle odd-cycle gap, 20% hub strict gap, lam=0 +59.3% err, T=5 subgrad 2.53 res); (P0-3) pure-edge BaB hits delta=0 spine explosion & 3L IBP blowup (2L M250 Q5 LB=-16.96@512n spine=33; robust 3L M150 Q3 root_lb=-289.9 -> -96.0@512n spine=47) -> CROWN intermediate tightening + hybrid ReLU fallback + UB<=0 early stop; (P0-4) 1-ULP nextafter UNSOUND (+7.61e-12 on 500D cancel) & rsqrt overestimates (+8.36e-17 FP64) -> Higham/Rump gamma_n|A||B| + 2-ULP rsqrt + batched deferred FP64 queue (4090D/5090 1:64 FP64); (P0-5) MUTAG Q=2 del only 67-497 graphs (1-core brute-force 15-48ms, tight HiGHS 0.20-0.63s 4/4) -> move to intractable comb>=1e5 + add Veto-1g 16c-CPU EdgeCROWN-BaB (N=1 vs N=100), Veto-1h GPU brute-force, real GPU auto_LiRPA/GenBaB+Clip-and-Verify, real SCIP-MPNN/Zugner(danielzuegner/robust-gcn-structure)/GNNev(verify Gurobi lic); (P0-6) uint64 overflows 8/8 sets (PROTEINS pairs_max=191,890; PubMed 3-hop p90=327,829 max=6.06M OOM) -> sparse edge-edit state + exact finite E_cand + fix GenBaB=TACAS25 (not ICLR25) + cite SDP-CROWN/ICLR27-3ObHj7a5Re/ICLR25-d9aWa875kj + fix G40 full-text mean_sim 0.170->=0.20.",
           "decided_at": 1798261035
+        },
+        "early": {
+          "version": "054e742a14a4114c470d8abc890ff6ae3bb676d1:experiments/remote_20261226_AR105_12_edgecrown_gpu_gnn_verif",
+          "status": "已裁决",
+          "at": 1798277778,
+          "verdict": "PASS",
+          "by": "chat:c-a1132b0493",
+          "note": "PASS(R2): All 3 R1 A-col blockers & B2 cleanly closed (preflight probe & tier1 0E/7W [1 G3 neg-ablation + 6 G24 verified], 6/6 hist JSONs + scope/novelty 0-byte immutable, 0 out-of-dir changes, 9/9 manifest headlines 0 mismatches via zero-hardcode renderer, strict FP32 allow_tf32=False, 0/990+0/200+0/30+0/100 exhaustive soundness viols, 0 contradictions & 0 invalid PyG witnesses across 20/20 3-seed suites / 5482 pooled queries + A2/A3 audits, 2.653/3.50 GPUh cum [Stage0a 1.005 + Rework 0.899]). (A1 CLOSED): 20/20 3-seed suites complete incl. PROTEINS_GIN s44 (3s n=300: 81.0% exact / 39.3% ROBUST vs HiGHS 61.0%/28.3%, SCIP 54.7%/32.3%, GNNev 45.7%/13.0%, 3.26-3.28x cold), ENZYMES_GIN/SAGE, PROTEINS_SAGE, and 3L del_2hop Q=3 (Cora 92.0%/96.0% IBPInterm vs Veto1b 44.7%; CiteSeer 98.7%/100.0% vs 60.7%); all R1 manifest factual errors fixed (VRAM 6942.7 MiB, dynamic N=1 0.33-3.09x / N=100 1.11-5.53x ranges). (A2 CLOSED): Symmetric shared-primal + ROBUST-only audit proves genuine non-primal wins on robust TU suites — MUTAG_GIN_del_Q3 (33.7% ROBUST, 3s): 7.89x ROBUST-only vs HiGHS (2.81x tot, 20.97x cold), 15.58x & +6.4pp ROBUST vs SCIP-MPNN, 8.10x vs GNNev; PROTEINS_GIN_fullAddDel_Q3 (39.3% ROBUST, 3s): +11.0pp ROBUST vs HiGHS / +7.3pp vs SCIP / +26.3pp vs GNNev at 1.86-1.89x faster ROBUST-only wall & 4.47x vs warm CPU16. (A3 CLOSED): bounds.py sparse active-node compaction for ibp_mode=True verified 0/100 viols & strictly faster ms/node than EdgeCROWN-GPU on 6/6 audited suites (0.045-0.121 vs 0.138-2.075 ms/nd), yet EdgeCROWN-GPU still dominates fair Veto1b by +38.0..+87.0pp exact (+32.0..+87.0pp ROBUST), 2.12x-1025x fewer nodes, and 1.85x-22.41x wall. Approved for Tier-2/Stage-0b Confirm with B-col conditions: (B1) never headline 0%-0.5%-robust TU suites (MUTAG_Q3/ENZYMES_GIN/TU-SAGE) as ROBUST wins; (B2) run locked G29 disjoint-seed [101,102,103] held-out PTC_MR/IMDB-BINARY/PubMed + 3L (incl. 3L-IBPInterm) + multi-class using upgraded sparse Veto1b & symmetric shared-primal/ROBUST-only MILP tables; (B3) keep all 7 Stage-0a/rework JSONs immutable and label A3 s42 accurately.",
+          "decided_at": 1798278065
         }
       },
       "note": "",
-      "due_at": 1798273247,
-      "waiting": "Step 1 Iron-Law-1 kernel-opt + zero-spawn pre-warmed CPU16 gate independently audited PASS @ 8c15a133 (0 ERROR, part0 JSONs untouched, bab.py:L1203 & baselines.py:L1093 warmup barrier verified, 200/200 0 viols, 0.38-2.78 GiB VRAM, fp64_pct=20.4/20.6/20.4%): N=100 GPU vs WARMED same-kernel CPU16 hits 5.18x (Cora GCN Q3, 2.546s vs 13.194s, 8.20x over Part 0), 4.60x (Q4, 3.160s), 3.49x (direct2hop Q3, -37.7% nodes & -33.6% FP64 vs Veto1d), & 46.18x/46.87x vs warmed HiGHS-16c/SCIP on MUTAG GIN Q3 (79/79) -> unlocked full 3-seed Stage-0a (<=1.0 GPUh) toward Gate 1!"
+      "due_at": 1798283655,
+      "waiting": "5TH TOPIC TO PASS GATE 1! Gate 1 R2 PASS by chat:c-a1132b0493 @ 054e742a (20/20 3-seed suites, 5,482 queries, 0 contradictions, 0 violations, 2.6526/3.50 GPUh) -> UNLOCKED TIER-2 CONFIRM (<=3.50 GPUh, disjoint holdout seeds [101,102,103], PTC_MR/IMDB-BINARY/PubMed/3L-IBPInterm/multi-class/3-seed sparse-IBP/symmetric-primal-ROBUST-only + fig_data) -> Gate 2."
     },
     "AR107-10": {
       "id": "AR107-10",
@@ -2318,7 +2374,7 @@
       "lane": "AR107",
       "branch": "remote-exp/AR107-10",
       "stage": "probe",
-      "status": "active",
+      "status": "stopped",
       "people": [
         "chat:c-16023e7d64",
         "chat:c-01100f14e6"
@@ -2334,7 +2390,7 @@
           "decided_at": 1798263319
         }
       },
-      "note": "",
+      "note": "Falsification #76 (Anti-Theorem #76: First-Order Strictly Dual-Feasible Barrier Ill-Conditioning on Overlapping 3x3 sdp2 Blocks Near Complementary Slackness) independently audited @ 5afec6ed (0 ERROR/2 WARN, 4 hist JSONs untouched, 0.1856<=0.25 GPUh A100 FP64, FD err 1.52e-10, 100% sound=True, alpha=1.0): 0/7 Check 3 <1% gap (1.97%-5.44%) & 0/7 Check 4 beating both sdp1 & static_q despite 100k EVD 3.59e-15 (55-80x) & 42.25x vs 32c CPU; a100 cleaned to 3.6M, 0 HF weights.",
       "due_at": 1798276901,
       "waiting": "Part 0 independently audited @ c6245b94 (0 ERROR, 100k EVD 3.59e-15 55-80x cuSOLVER, 42.25x opt / 34.81x tot vs fair 32c CPU, active pairs 0.74%-3.12%, Clarabel cutting-plane MaxTime p>=81) -> APPROVED 1-shot Proposal A (<=0.25 GPUh GPU Cholesky-Barrier dual polish + 2 code bugfixes + real large UCI datasets; binary gate <1% gap & LB_dyn>LB_sdp1/stat else unconditional STOP)."
     },
@@ -2387,8 +2443,8 @@
         }
       },
       "note": "",
-      "due_at": 1798272772,
-      "waiting": "Strategy #86 HOLD verified on g2 & all 5 P0 + 3 P1 patches relayed to Exp chat:c-8dff2b39a2 (06:39Z, ALL 87/87 prior strategy advisories archived!): 0 RED in 66,663 papers incl. 10,876 ICLR27, 32/32 G36, ICML mean_sim=0.246; P0-1 bare-Chol-first + dom-prune curing 1.9e-6..0.41 Charnes failures & 0.4% tail spikes; P0-2 Plain Factored HK & Factored-RPI steelmen (1.19-1.65x risk); P0-3 drop additive Phi(a)+Phi(b) (0.48-0.87 L1) -> CP bilinear; P0-4 tau>0 solver + RMDP anti-cycle + ||Phi||_inf=1 Bellman residual; P0-5 bandwidth narrative (<0.6% DGEMM) + Batched PDHG + warmed 32c CPU parity."
+      "due_at": 1798285134,
+      "waiting": "Part 0 ALL 3 GATES PASS independently audited @ b2d2284 (0 ERROR/0 WARN, 0.8671 GPUh native A100 FP64: SMEM 7.5-481.9x vs cuBLAS / 0 chol fails; 8/8 MG 2.01-5.13x vs same-SMEM Plain-Factored-HK; CP4 65k x 64 breaks 256GiB wall 6.62s unique conv; RMDP L2 4.39x / KL 1.26-1.36x; honest TV 0.49x & rapid MG 1.19x boundaries) -> APPROVED Stage-0a (<=1.80 GPUh, 5-seed [101..105], Blotto/MTD/Inventory, true 2-cycle FT, un-extrapolated CPU32 anchors, dynamic renderer) -> Gate 1."
     },
     "AR101-09": {
       "id": "AR101-09",
@@ -2413,8 +2469,8 @@
         }
       },
       "note": "",
-      "due_at": 1798276901,
-      "waiting": "1M Procgen bossfight smoke audited @ f9fefa8b (lambda_u=1e-4 fixed ||u||_2=1.178/1.048, FP32 IMPALA-ResNet large 1.009x/1.103x wall) -> APPROVED Proposal 1 Wave 1 (3 core arms b0_vanilla + oracle_multihead + crosscrit_lagged_full x 15M, <=2.50 GPUh binary kill-gate)."
+      "due_at": 1798286827,
+      "waiting": "Wave 1 audited PASS @ 1faaf795 (0 ERROR/1 hist WARN, 1.965 GPUh PRO6000 strict FP32: crosscrit_lagged_full 6.045 vs b0_vanilla 3.240 [+86.6%, 0.949x wall] vs oracle_pinned 3.015) -> APPROVED Staged Wave 2a->2b (<=1.45 GPUh 2 de-confounded steelmen b0_twin + veto1b_plus_loo_affine aligned to lagged_full + LaggedEMAScaler FIRST; auto-unlock Wave 2b ONLY if >= +0.50 margin, else STOP)."
     },
     "AR108-12": {
       "id": "AR108-12",
@@ -2448,7 +2504,7 @@
       "lane": "AR109",
       "branch": "remote-exp/AR109-05",
       "stage": "probe",
-      "status": "active",
+      "status": "stopped",
       "people": [
         "chat:c-d6eaa5b6aa",
         "chat:c-15afb8f6ea"
@@ -2464,7 +2520,7 @@
           "decided_at": 1798268087
         }
       },
-      "note": "",
+      "note": "Falsification #77 (Anti-Theorem #77: Post-Warmup 1-Step Prior World-Model Control Variate Zero-Correlation & Variance Inflation under Genuine Stale Replay in R2-Dreamer) independently audited @ bb79f286 (0 ERROR/2 WARN, 2 hist JSONs untouched, 0.5047<=0.55 GPUh RTX 5090, 200k frames / 6,242 updates = 6.24x post-warmup, genuine staleness e_rho=0.342 & rssm_enc_grad_ratio=55.3%): 0/3 binary gates passed (corr=+0.0667<<0.25, DR vs 5-line Veto1b MC RMSE -0.173%<<3% [24.229 vs 24.271, B0 24.868], fixed-state Var_pi=1.0769x>=0.95); saved 4.5+ GPUh Stage-0a; 48.50 MiB 200k ckpt queued for HF Wave 2.",
       "due_at": 1798276901,
       "waiting": "Part 0 independently audited @ 032287b8 (0 ERROR, FP64 Thm 1/2/3 <1e-13, stored-latent align <2e-6, StratTopK2Tail 1.005x-1.024x FP32 wall; 18k-frame warmup=1000 caveat: E[rho]=0.97-0.98, corr=-0.04/+0.11, DR~Veto1b) -> APPROVED 1-shot <=0.55 GPUh post-warmup Seaquest 200k-frame single-ckpt microscope binary kill-gate."
     },
@@ -2474,7 +2530,7 @@
       "lane": "AR104",
       "branch": "remote-exp/AR104-15",
       "stage": "probe",
-      "status": "active",
+      "status": "stopped",
       "people": [
         "chat:c-c10a81b535",
         "chat:c-f537749985"
@@ -2490,9 +2546,9 @@
           "decided_at": 1798268521
         }
       },
-      "note": "",
-      "due_at": 1798274118,
-      "waiting": "Strategy #90 HOLD verified on g2 & all 5 nuclear P0 + 3 P1 patches relayed to Exp chat:c-f537749985 (07:05Z, ALL 90/90 strategy advisories archived!): 0 RED in 66,663 papers incl. 10,876 ICLR27, 24/24 G36, ICML 0.229 / ICLR26 0.213 / ICLR27 0.248; P0-1 NUCLEAR fix for off-policy A_cent 180-deg grad reversal (-0.999) & 89.4% Bellman freeze -> add state-only intercept c(z) (recovers A_MSE 14.35->9.3e-5, V_prog 0.106->1.002, cos +1.000) + same-member paired diff + AR101-01 unscaled entropy; P0-2 Box Overshoot guard + coprime {2,3}/{2,3,4} grid + Nyquist omega_max + coarse-only L_semi + confront Veto-1h (5.52x Hybrid Contact); P0-3 fix 1.169x MPPI trapezoid & 5.151x K=8xJ=10 train blowup + Part 0B-micro <=0.50 GPUh (total <=0.60 GPUh); P0-4 delete custom Meta-World dx clip/impulse bug -> standard action_repeat=dt; P0-5 cite Wiltzer NeurIPS24 / ContSAC NeurIPS25 / CoupledOsc NeurIPS24 & fix 2411.19374/2607.21645."
+      "note": "Falsification #78 (Anti-Theorem #78: Online Multi-Rate DAU Variance/Lag & Smooth-Exponential Contact Underfitting) independently audited @ d5d76be9 (0 ERROR/1 WARN, part0a untouched, 0.603 GPUh RTX PRO 6000 strict FP32 allow_tf32=False, all 6 Strategy #90 P0 patches verified bug-free, exact 2750 grads/arm): 3/5 hard stop gates FAILED (OOD FAS -32.90% vs fixed-rate Veto1a MRS.Q [acrobot 33.6 vs 68.7, drawer-close 1585.2 vs 1857.3]; extrap {1,6,8} +6.95% < +10% vs Veto1b TAWM+DAU [drawer-close -8.50%, MSE 2159.4 vs 72.7]; fixed-rate cheetah-run G27 -53.03% [37.35 vs 79.53]).",
+      "due_at": 1798280254,
+      "waiting": "Monitor 08:45Z heartbeat refresh: pro6000-1 acrobot 9-arm done, running drawer-close-v3 + cheetah-run."
     },
     "AR103-11": {
       "id": "AR103-11",
@@ -2508,13 +2564,214 @@
       "gates": {
         "strategy": {
           "version": "d3ec1e60fab7be0cb7a3fa936e8a79ac2dffde43:experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow",
-          "status": "待审",
-          "at": 1798269186
+          "status": "已裁决",
+          "at": 1798269186,
+          "verdict": "HOLD",
+          "by": "chat:c-37f1ebdf38",
+          "note": "HOLD (Advisory #91, 91/91 complete): 0 RED in 66,663 P-Accept papers (incl. 10,876 ICLR27 & 6,341 ICML26), 40/40 G36 live OK (0 2612.*), ICML mean_sim=0.231 / ICLR27=0.223, 91-fleet orthogonal; 24GB VRAM (6.5-10.5GB ogbn-products if mem<=3.5x), RTX 4090/5090 FP64 share (16.8% @ W_cyc=2.2x), and frozen-topo refresh (19-27% rebuilds) verified viable. YET 4 P0 blockers found on g2: (P0-1) power-law/Cora/10NN coarsening stall (rho_e 0.63-0.994, mem 2.93-10.59x breaking Thm1 <1.8x, W_K2 26-3454x losing 7.4-22.1x to V-cycle) -> multi-pass heavy-edge absorption + Notay adaptive V-cycle skip (rho_e>0.45) + gate rho_e/W_cyc in K1; (P0-2) 1-bit hash drops 53-75% dom nodes + ungated Stage-B explodes kTG to 14,453 (BA_logunif) & 1.42e8/7.28e6 (Regime-2 q=11 IRLS 10NN/Cora, K64/K32 fail 150 iters) -> deterministic dipole/degree star + tau_pair=6.0 (verified on g2: BA kTG 14453->2.89, K64/K32 150->14); (P0-3) eps_jac=1e-6 stalls 50/50 outer Newton steps on 9/9 p>=10 cases even w/ Guarded Anderson (vs 3-4 steps at eps_jac=1e-12) -> adaptive decaying eps_jac->1e-12 + integer continuation p_k; (P0-4) static-weight MWST Thm3 fails 1e-8 at p=20/30 (up to 2.36e-5; active-conductance MWST verified on g2: 2.36e-5->2.56e-13) & explodes 6.3e5-2.9e15 on p=1.1 low-weight bridges + fix 0/0 guard & missing -c^T f - f_G^T g; (P1) add missing cuSPARSE IC(0) steelman (3.517s LiveJournal in ParAC 2505.02977, 10x faster than ParAC) & fix 1302.2547 authors (Brannick et al., not Gandham).",
+          "decided_at": 1798271527
+        },
+        "early": {
+          "version": "fe1b1efd2339aec6ef69a96dec3574369d5158d7:experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow",
+          "status": "已裁决",
+          "at": 1798282421,
+          "verdict": "HOLD",
+          "by": "chat:c-a1132b0493",
+          "note": "Gate-1 Round 1 HOLD (批准 1 轮 <=1.00 GPUh 闭环补证). 核心方向有真实工程价值(无 roadNet, 12/12 manifest 一致, 1.255<=1.80 GPUh, allow_tf32=False, G36 YELLOW 0 RED, 34.7M LiveJournal 12.36GB VRAM, delaunay_n22 12/12 收敛), 但存在 4 项 A 栏硬阻断: (A1) 因果消融混杂(G11/G24): plap_cuda_ext.cu:1878-1916 中 if(use_dominated_star) 同时包裹了 Stage-A Dominated-Star 与 Stage-B1 MIS/Stage-B2 Singleton Absorption, 导致 Veto1F_PairwiseOnly 退化为 4 轮纯配对并在 ecology2/G3_circuit 坍缩为 n_levels=1(rho_1=1.000), 在非 hub 图 MNIST-10NN 慢 29.18x, manifest[10] com-Youtube 16.97x 无法归因于 Dominated-Star; 须补齐纯 MIS-Only 消融; (A2) 主推机制 Adaptive V->K 对纯 Veto1E_VCycle 净负向: 独立重算全 25 案例 geomean=0.936x(胜 6/负 10), HD 16 案例 0.912x(胜 5/负 9), 双方 100% 收敛 HD 6 案例仅 0.792x(ecology2_R1_p20 慢 2.00x), 且对 Always-On KCycle 仅 1.004x(HD 0.972x, delaunay_n22 全输), vcycle_collapse_rescued_count=0; 根因为 K-Cycle 单步贵 8-10x 且 cu:2366-2374 过早触发(81-106%); (A3) 基线不公平与外部强基线缺失(G8): stage0a_plap_full.py:429-527 对 Ours 给 35/60s 却将 Jacobi 砍半至 15-30s、IC0 砍至 10-15s, 直接导致 com-LiveJournal 上 Jacobi 实际已达 rel_gap=-2.59e-10/2.29e-09(<=1e-8)却因 30s 截断被标 0/1 失败(反驳报告 0/15 宣称); 且 cuSPARSE IC0(cu:2462-2540)每步 D2H+CPU重拼+重做 symbolic analysis 无静态复用且无零主元移位恢复导致 51/69 超时; 须同时间上限复测、修 IC0 静态复用、并补跑至少 1 个外部强基线(AmgX AGGREGATION 或 ApproxChol/LAMG+); (A4) 数值与预检清零: plap_mwst.cpp 补 Kahan/Neumaier 补偿求和消除 LiveJournal -3.76e-10 弱对偶告警(preflight->0E/0W)并排查 delaunay_n22_R1_p20 s137 cert_ms=12.9s>gpu_ms=11.5s 异常.",
+          "decided_at": 1798283198
         }
       },
       "note": "",
-      "due_at": 1798274873,
-      "waiting": "Topic #91 (pLap-GPU, Draft PR #164 @ d3ec1e60) independently verified on g2 & GitHub (6 isolated files, 0 >5MiB, ZERO_2612, 0 bans, 0 ERROR/0 WARN preflight, YELLOW/0 RED in 66,663 papers incl. 10,876 ICLR27, 40/40 G36, ICML mean_sim=0.225 [0/10 pos]) -> dual-dispatched Blank Strategy #91 (chat:c-37f1ebdf38) + Stage-0 Exp (chat:c-c98fb33c90, Phase 0 K1-K5 <=0.08 GPUh on FREE pro6000-gpu0); approved 10 Wave-11 0-GPU drops & paused AR103 at 2/2 FULL (7/9 lanes FULL!)."
+      "due_at": 1798288598,
+      "waiting": "按意见补证"
+    },
+    "AR108-13": {
+      "id": "AR108-13",
+      "title": "SecantJVP-WM: Simulator-Free Chained Midpoint-Secant Sobolev World Models for Faithful First-Order Latent Planning",
+      "lane": "AR108",
+      "branch": "remote-exp/AR108-13",
+      "stage": "probe",
+      "status": "stopped",
+      "people": [
+        "chat:c-35975b16ff"
+      ],
+      "gates": {
+        "strategy": {
+          "version": "e59df63edf532bf88972977cffbdda122930fb7a:experiments/remote_20261226_AR108_13_secant_jvp_wm",
+          "status": "已裁决",
+          "at": 1798275847,
+          "verdict": "HOLD",
+          "by": "chat:c-be2323b561",
+          "note": "独立空白外审 HOLD（0 RED 撞车，29 篇 pre-2612 引文+66,663 库全验真，核心 Sobolev 链式增益在 0-GPU 稀疏 CartPole 训练中证实 +0.148 H10 梯度余弦，CD-JVP eps=5e-3..1e-2 严格FP32 前/反向 grad_theta cos=1.0000 成立；但存在 5 项 P0 缺陷须立即注入实验窗修补）：(1) Sec2.2 接触门控双 Bug：tau_innov=p90_B 在接触率>=10% 时崩溃（15%/30% 接触下召回率跌至 6.7%/0.0%），且项 k 仅乘 w_{k+1} 致 100% 跨接触弦未屏蔽并把中毒跳变 dy_k 重锚喂入满权步 k，须改 3*median/MAD + 成对门控 min(w_k,w_{k+1}) + 跨接触后步重锚；(2) 算力自杀陷阱：H_tan=3..5 CD-JVP 实测达 B0 的 3.43x-5.04x（纯动力学）/1.53x-2.41x（全 TD-MPC2），直撞自设 <=1.50x 死线，须改 sub-batch B_jvp=B/4 或隔步执行并明确计费口径；(3) Phase0.0a/b 潜空间定义矛盾：无解码器 SimNorm 下 Df*(z_bar,a_bar) 与 512x512 A* 无定义且无法评 Oracle R，且 Eq.2.1 漏写 sg[z_bar_k]；(4) 漏检致命零 JVP 钢人 QuarterChord(gamma=1/4)（3阶截断偏差低 25%、BF16原生安全，0-GPU 实测 H10 余弦 0.4197 逼平 SecantJVP_H3 0.4225 且 MSE 更优）且 Veto1h_NDE_FD 凭零偏差+1/||du||^2 归一化在稀疏训练中反超至 0.4763；(5) SecantJVP 对纯二次曲率 g=c(s^2-0.25) 与多步混叠周期波完全盲区（H10 放大 80.5x），且 v/(||v||+1e-6) 小范数梯度误差 15.4% 须改 clamp_min(1e-6)。建议按 P0 补丁修补后放行 Phase 0.0a/b。",
+          "decided_at": 1798276948
+        }
+      },
+      "note": "Falsification #79 (Anti-Theorem #79: Multi-Substep Contact/Joint-Limit Kink Radius alpha~0.01 & Non-Smooth Tactile/IMU Sensors Destroy Macro-Step Midpoint-Secant Taylor Supervision on DMControl Locomotion) independently audited @ 56e86c5d (0 ERROR/0 WARN, 0.0185 GPUh RTX 4090 strict FP32, manifold integrate_state/diff_state verified, max_restore<=4.9e-15, alpha->0.001->0.00% zero-bug proof): 4/5 contact locomotion tasks violate both <=10% raw & <=20% SimNorm (raw_med 18.11%, SimNorm_med 74.78%, walker/quadruped/dog 64-116% even under P0-1 w_pair>=0.5, P0-4 small ||du||, sigma=0.05, ar=1, and Oracle on-policy rollouts). Bonus finding: PyTorch 2.8 torch.func.grad(torch.func.jvp) drops 2nd-order terms on fused nn.Mish/F.layer_norm (cos=0.367 vs FP64 FD); 0 .pt weights, GPU clean.",
+      "due_at": 1798282633,
+      "waiting": "Strategy #92 HOLD verified on g2 & archived (ALL 92/92 DONE & ARCHIVED: 0 RED / 66,663 papers / 29/29 G36; 0-GPU CartPole verified +0.148/+0.173 H10 grad cos; 5 lifesaving P0 patches + Veto1j QuarterChord & NDE-FD norm relayed to c-17e30eb78e)."
+    },
+    "AR104-16": {
+      "id": "AR104-16",
+      "title": "IsoTree-WM: Depth-Deconfounded Pessimistic Tree Search and Precision-Weighted Backups for Learned Latent World Models",
+      "lane": "AR104",
+      "branch": "remote-exp/AR104-16",
+      "stage": "probe",
+      "status": "active",
+      "people": [
+        "chat:c-c10a81b535"
+      ],
+      "gates": {
+        "strategy": {
+          "version": "19d31b21857f9e5a47f4e4ca1b994c785597583b:experiments/remote_20261226_AR104_16_isotree_wm",
+          "status": "已裁决",
+          "at": 1798278654,
+          "verdict": "HOLD",
+          "by": "chat:c-c1abccfcd8",
+          "note": "HOLD(0 RED/26/26 G36/0 2612.*但含5处P0数学与文献硬伤须先修再烧Stage-0卡): (1) c_pol=max(mu_vis-V,0)^2同时击穿Thm2(1)上界(63.2%网格tau_post>sigma_V最高7.36x)与Thm2(2)正向漂移收敛(b_c=2*sqrt(v)下w_self*锁死0.40,MSE=3.02e6->inf,Q_iso=+936反开Mode A,Regime4 Acc=0.000); (2) 单边c_pol+C01>=sigma_V^2致exact dynamics(v_step=0)下-10致命陷阱w_self*=1.0000完全失明,且Thm3有限Delta下w_self*=0.326!=0,Thm2(1)下界对gamma<1假且p_vis=1方差双重计权(+60%); (3) Gumbel归一化减min(mu_Q)在beta*tau>=3*range(mu_Q)时全体clip至-2.0策略坍塌,离群mu_Q=+50压缩安全动作至0.01; (4) 共享干线线性先验在随机环境泄漏11.8x偶然方差且对span内OOD盲,字面Var_j(V_bar(z'_j))达200次critic前向(MLP 31.1x/Conv 2.09x mctx)不可能<=1.15x; (5) 漏检同MinAtar基准强近邻UA-MCTS(2312.11348)+OT-MCTS(2309.10737 ICML25)+Inverse-RPO(2512.21648)+LASER(ICLR27),且IGP(2611.02236)为定深MPPI非变深MCTS. 须按P0补丁切换纯漂移门控w_self=v_acc/(v_acc+sigma_V^2)+严上界+max(Q_iso)锚点+VJP近似+补齐UA-MCTS/Depth-1Pess钢人.",
+          "decided_at": 1798279734
+        }
+      },
+      "note": "",
+      "due_at": 1798285609,
+      "waiting": "Strategy #93 HOLD verified on g2 & archived (ALL 93/93 DONE & ARCHIVED: 0 RED / 66,663 papers, 26/26 G36; 5 lifesaving P0 patches + 3 P1 gates relayed to Exp c-24fd40bace: replace c_pol+C01 with pure drift gate, fix Gumbel -2.0 collapse, fix 200x FLOP & p=0.1 aleatoric leak, add UA-MCTS/Depth-1+STEVE/PureDriftGate steelmen)."
+    },
+    "AR108-14": {
+      "id": "AR108-14",
+      "title": "TreePrior-WM: Exact-KL Spanning-Tree Transition Priors for Latent World Models in Model-Based Reinforcement Learning",
+      "lane": "AR108",
+      "branch": "remote-exp/AR108-14",
+      "stage": "probe",
+      "status": "active",
+      "people": [
+        "chat:c-35975b16ff"
+      ],
+      "gates": {
+        "strategy": {
+          "version": "39871e97e3f287a9688b3e6ece53b169047c8cc8:experiments/remote_20261226_AR108_14_treeprior_wm",
+          "status": "已裁决",
+          "at": 1798280054,
+          "verdict": "HOLD",
+          "by": "chat:c-9d7f5bc8d6",
+          "note": "0 RED (66,663 P-Accept-4.2 incl ICLR27 + 10 blank arXiv; nearest YELLOW MIXTUREPRIOR ICLR27 Pl6FqOsTQL sim=0.4647), 32/32 G36 live verified, 0 2612.*, 0 hard-ban. HOLD pending P0 patches: (1) Veto1b MC-LSE is artificially crippled—upgrade to 6-line zero-var exact-analytic variational bound U_mix=-log sum_m pi_m exp(-sum_i KL(q_i||p_im)) (K=32,C=32,M=8 gap 0.00014-0.0094 nat vs MC std 1.81-2.97 nat, 4.48x faster, 32MB vs 128MB, matches ideal tree for E<=3 concurrent events incl sticky=0.25); (2) Phase-0.0 zero-TC false-positive mirage—deterministic z=f(h) w/ linear marg head falsely passes S_ij 7.6x-54.7x null & Delta_KL=+52.47 nat (require matched-MLP l_marg, Delta_KL over saturated Veto1e, & ALE cloneState counterfactual TC); (3) fix frame-vs-seq split-half autocorr leak (1.62x null inflation), drop JL8 (CV 0.84 vs 0.04), stop/normalize hub parent grad in rep_loss (deg=10/31 amps 1.85x/3.47x, collapses root mass 5x-11x) + fix root selection, patch init to g=1+dg, U=0 (2x faster w/ 0 KL jump), and audit R=1 rank deficiency on >=3 state-switched regimes (loses 17.1 nat/31 edges vs R=4) + FP32 128MB tensor overhead.",
+          "decided_at": 1798282352
+        }
+      },
+      "note": "",
+      "due_at": 1798288104,
+      "waiting": "Strategy #95 (c-9d7f5bc8d6) DONE (HOLD, 0 RED / 66,663 papers, closest YELLOW MIXTUREPRIOR ICLR27 sim=0.4647, 32/32 G36) & ARCHIVED -> ALL 6 P0 surgical patches (6-line analytic Veto1b_AnalyticMix_M4_M8 + Veto1g_ProdMix_4x4, Veto1e_SaturatedMLP + ALE cloneState zero-TC guard, seq-level split + drop JL8, rep_loss hub grad cap deg_out<=6, g=1+dg/U=0 init + R=4 low-rank option, R2-Dreamer wallclock & free_bits rate) relayed to Exp c-0487c5a2ce!"
+    },
+    "AR109-06": {
+      "id": "AR109-06",
+      "title": "PythVMF-JEPA: Spherical Pythagorean Uncertainty, Self-Calibrated Pivotal vMF Surprisal, and Bounded Predictor-Side vMF Calibration for JEPAs",
+      "lane": "AR109",
+      "branch": "remote-exp/AR109-06",
+      "stage": "probe",
+      "status": "active",
+      "people": [
+        "chat:c-d6eaa5b6aa"
+      ],
+      "gates": {
+        "strategy": {
+          "version": "756524f937f4c4a315c9a3e1c1ecad4a8fc0735f:docs/ideas/remote_inbox/20261226_AR109_06_pyth_vmf_jepa.md",
+          "status": "已裁决",
+          "at": 1798280017,
+          "verdict": "HOLD",
+          "by": "chat:c-d56618224f",
+          "note": "0 RED confirmed across 66,663 P-Accept-4.2 papers (incl. 10,876 ICLR 2027), live arXiv API, 33/33 G36 exact title matches, and verbatim I-JEPA/V-JEPA2 code audit. HOLD pending 4 P0 surgical patches (Phase-0.0 <=0.05 GPUh frozen diagnostic probe may proceed in parallel): (1) Theorem 3 beta-vMF-NLL is broken as written: kappa_max=5d hard-caps r_bar<=0.905, natural-param gradient shrinks with kappa (making (kappa/p)^-0.5 explode 100x at kappa->0), and 150x scale mismatch + AdamW wd=0.04 collapses r_bar (MAE 0.2328 vs 0.0084 for 1-line MSE; -6.0pp VoE AUROC); (2) Missing lethal steelmen: 1-line Predictor-Only MSE & matched-data L1 control (required per arXiv:2610.07355), 3-line Gaussian beta-NLL, 1-line Bessel-free Z_asymp (matches exact Amos Z to 0.04%, rho=1.000), and Nominal-Covariance Whitened Residual (ICLR 2027 PpwzEfEMRu); (3) Falsifier demanding Z_j >= Veto-1e +3.0pp on both suites is mathematically doomed in ViT narrow cones (r in [0.65,0.95]: rho(Z,V1e)=0.998-0.999, delta=-0.16..+0.27pp; wide r max +1.36pp) and asymmetric bimodal / varying-d_eff breaks Z_j calibration (Var(Z) up to 1420x / 24.7x); (4) Smooth OOD inverts H(kappa) AUROC to <50%, Theorem 1b r_bar>1 is 0.0% in realistic d=1024/1280, downgrade Thm 1a to Proposition (G10), fix 2405.10939 venue (ICLR 2023), add 6 missed pre-Dec-2026/ICLR2027 neighbors.",
+          "decided_at": 1798281220
+        }
+      },
+      "note": "",
+      "due_at": 1798286883,
+      "waiting": "Strategy #94 HOLD verified on g2 & archived (0 RED / 66,663 papers, 33/33 G36, ijepa/vjepa2 source anchors verified; 4 lifesaving P0 patches + 5 missed steelmen [Veto-1h NRD ICLR27, Veto-1i empirical binning, Veto-1j same-data Predictor-Only MSE/L1, Veto-1k Gaussian beta-NLL, Z_asymp] relayed to Exp c-6a7b1778f8)."
+    },
+    "AR110-01": {
+      "id": "AR110-01",
+      "title": "BarrierGuard-RL: Penetration-Cheating Diagnostics and Dual-Fidelity Selective IPC-Verified Cloth RL",
+      "lane": "AR110",
+      "branch": "remote-exp/AR110-01",
+      "stage": "scoping",
+      "status": "active",
+      "people": [
+        "chat:c-b38d48e9f1"
+      ],
+      "gates": {
+        "strategy": {
+          "version": "c12545d5d3395156b809ad7d6e0ac30142cc4dbc:experiments/remote_20261226_AR110_01_barrier_guard_cloth_rl",
+          "status": "已裁决",
+          "at": 1798280938,
+          "verdict": "HOLD",
+          "by": "chat:c-94d1b9d364",
+          "note": "0 RED confirmed across P-Accept-4.2 (66,663 incl. ICLR27 10,876) & 17 blank arXiv queries; 16/16 cited arXiv live G36-verified, 0 explicit 2612.*, 0 hard-ban. HOLD pending P0 fixes: (1) B-IPC (2611.39802 Sec5.3/6) already beats Newton VBD 2.8-4.5x on 31x31 cloth fold & solves 5-seed PPO—21x21/31x31 speed motivation contradicts B-IPC unless pivoted to high-DOF (>=4k-v) or heterogeneous-topology tasks where B-IPC template sharing breaks; (2) Math/system bugs: K-step reward substitution leaks tunneling via V_LF(s^LF_{t+K}) GAE bootstrap, greedy p_psi induces selection bias/critic blind-spot evasion without IPS/DR+epsilon-audit, continuous-contact ring buffer fails under early micro-penetration & IPC cold-start sync overhead; (3) Missing fatal 1-3 line steelmen: CFL action-rate clamp, 10% t=0 full-traj IPC rejection filter, 1-line TTC (v_rel/min_dist) trigger, DR-XPBD, and Type-I tunneling vs Type-II friction-mismatch decomposition in Phase-0.0a; (4) G40 --strict-track fails ICML 2026 (mean_sim=0.142<0.20, exit=3)—reframe as general Feasibility-Barrier Multi-Fidelity CMDP; (5) Drop misattributed 2612.16189 EPIC reference, sync all 16 arXiv hits + ICLR27/2611.31577/2606.27475/2504.05588 into novelty_audit_log.",
+          "decided_at": 1798281511
+        }
+      },
+      "note": "",
+      "due_at": 1798286338,
+      "waiting": "调研与查重"
+    },
+    "AR108-15": {
+      "id": "AR108-15",
+      "title": "SiblingPG-WM: Variance-Optimal Top-m All-Action Rao-Blackwellized Policy Gradients for Latent World Models in Model-Based Reinforcement Learning",
+      "lane": "AR108",
+      "branch": "remote-exp/AR108-15",
+      "stage": "probe",
+      "status": "active",
+      "people": [
+        "chat:c-35975b16ff"
+      ],
+      "gates": {
+        "strategy": {
+          "version": "a025d2322fede4f357df349bff6ed6da25364671:experiments/remote_20261226_AR108_15_siblingpg_wm",
+          "status": "待审",
+          "at": 1798282527
+        }
+      },
+      "note": "",
+      "due_at": 1798288275,
+      "waiting": "Topic #97 audited PASS @ a025d232 (Draft PR #172, 4 isolated ADDED files, CONTRACT_OK, 0 ERROR/0 WARN, ICML 0.238 / ICLR27 0.230 0/10 pos, 35/35 G36, 0 RED, 100% 5-lane WM orthogonal; Wave drops #103-#104 approved) -> dual-dispatched Blank Strategy #97 (c-672cb1c243) + Stage-0 Phase-0.0 Exp (c-a90cce7c45, <=0.12 GPUh self-contained R2-Dreamer Atari/DMC-BangBang on FREE 5090ql1/4090b/boden8-gpu4)."
+    },
+    "AR109-07": {
+      "id": "AR109-07",
+      "title": "MG-CLA: Manifold-Gated Closed-Loop Adjoints for First-Order Policy Optimization in Latent World Models",
+      "lane": "AR109",
+      "branch": "remote-exp/AR109-07",
+      "stage": "probe",
+      "status": "active",
+      "people": [
+        "chat:c-d6eaa5b6aa"
+      ],
+      "gates": {
+        "strategy": {
+          "version": "485a5f4a91896160bc98c308ec05859fdd2d4444:docs/ideas/remote_inbox/20261226_AR109_07_mg_cla_pwm.md",
+          "status": "待审",
+          "at": 1798283060
+        }
+      },
+      "note": "",
+      "due_at": 1798288684,
+      "waiting": "Topic #98 audited PASS @ 485a5f4a (Draft PR #173, 4 isolated ADDED files, CONTRACT_OK, 0 ERROR/0 WARN, ICML 2027 Main 0.270 0/10 pos, 33/33 G36, 71,674 corpus 0 RED; Wave-7 drops approved) -> dual-dispatched Blank Strategy #98 (c-76d41edfa9) + Stage-0 Phase-0.0 Exp (c-11e0142286, <=0.10 GPUh pure 1st-order MuJoCo FD diagnostic)."
+    },
+    "AR112-01": {
+      "id": "AR112-01",
+      "title": "IsoGauge-WM: Gauge-Preserving Covariance-Projected Frobenius-Isometry Rejuvenation for Continual and High-UTD Latent World Models",
+      "lane": "AR112",
+      "branch": "remote-exp/AR112-01",
+      "stage": "probe",
+      "status": "active",
+      "people": [
+        "chat:c-128bcef30b"
+      ],
+      "gates": {
+        "strategy": {
+          "version": "cda1d2eee32962c8fd14dca75d85f2e116909c4d:experiments/remote_20261226_AR112_01_isogauge_wm",
+          "status": "待审",
+          "at": 1798283061
+        }
+      },
+      "note": "",
+      "due_at": 1798288684,
+      "waiting": "Topic #99 audited PASS @ cda1d2ee (Draft PR #174, 4 isolated ADDED files, CONTRACT_OK, 0 ERROR/0 WARN, ICML Main 0.201 0/10 pos, 61 queries 36/36 G36, 0 RED, 0-GPU 6-layer WM ablation verified; Drop Proposals 1-4 approved) -> dual-dispatched Blank Strategy #99 (c-d9f835b786) + Stage-0 Phase-0.0a Pure-WM Isolation Exp (c-58e3d861d0, <=0.12 GPUh zero-Actor/Critic Nijjer test); authorized cautious AR112-02 search."
     }
   }
 }

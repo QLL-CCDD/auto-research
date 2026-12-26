@@ -1,9 +1,7 @@
-# Remote Auto-Research Pipeline Archive (`2026-12-26`)
+# Remote Auto-Research Pipeline Archive (`2026-12-26`, 99 Topics)
 
-This directory archives the complete catalog of all **91** topics ideated and audited by the remote Auto-Research pipeline (`AR101`–`AR109`) as of `2026-12-26 07:52 UTC`, without modifying `main` or the office `MASTER_IDEA_LEDGER.md`.
-
-## Quick Links
-- **[20261226_REMOTE_PIPELINE_MASTER_CATALOG.md](20261226_REMOTE_PIPELINE_MASTER_CATALOG.md)** — Full executive dashboard, 2 Gate-2 `PASS` `WRITE_CANDIDATE`s (`AR107-06 TropMET`, `AR107-09 TriSOS-Dual`), 2 Gate-1 `PASS` Tier-2 topics (`AR103-09 BasePoly-GPU`, `AR105-11 DualTree-GPU`), 12 in-flight current-round experiments, all 91 PR/SHA links, and Hugging Face weight manifest.
-- **[20261226_ANTI_THEOREMS_75.md](20261226_ANTI_THEOREMS_75.md)** — Distilled scientific findings & anti-theorems from all 75 honest falsifications.
-- **[20261226_remote_ideas_91.json](20261226_remote_ideas_91.json)** / **[20261226_remote_ideas_91.csv](20261226_remote_ideas_91.csv)** — Machine-readable full dataset of all 91 topics.
-- **[20261226_state_snapshot.json](20261226_state_snapshot.json)** — Ground-truth `g2` state machine snapshot (`~/ar-remote/state.json`).
+- **[20261226_REMOTE_PIPELINE_MASTER_CATALOG.md](20261226_REMOTE_PIPELINE_MASTER_CATALOG.md)** — Full dashboard (99 topics, **3/3 full 2-Way signed-off `SEAL_READY` ICML 2027 manuscripts**, 3 Gate-1 `PASS` topics, 12 active experiments, 81 verified falsifications).
+- **[20261226_ANTI_THEOREMS_81.md](20261226_ANTI_THEOREMS_81.md)** — Distilled scientific findings & anti-theorems from all 81 clean falsifications.
+- **[20261226_remote_ideas_99.json](20261226_remote_ideas_99.json)** / **[20261226_remote_ideas_99.csv](20261226_remote_ideas_99.csv)** — Full machine-readable table.
+- **[20261226_state_snapshot.json](20261226_state_snapshot.json)** — Ground-truth `g2` state machine snapshot.
+- **Hugging Face Private Archive (3/3 Signed-Off PDFs + LaTeX/Data Bundles + Neural Checkpoints)**: [`Lei9999/auto-research-remote-archive` @ `53d370acbb5b1fa0d6ce1d0cdd62fd5963a31c46`](https://huggingface.co/datasets/Lei9999/auto-research-remote-archive/tree/53d370acbb5b1fa0d6ce1d0cdd62fd5963a31c46)
