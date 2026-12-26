@@ -1,0 +1,33 @@
+=== AR102-09 FactoredNash-GPU Part 0 (P0-1..P0-5 Patched) | GPU: NVIDIA A100-SXM4-80GB | PyTorch 2.8.0+cu128 ===
+W1226 15:22:21.932000 2206466 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+W1226 15:22:21.932000 2206466 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+CUDA SMEM extension v2 compiled/loaded in 172.57s
+[Part0-1 | P0-1] Stage-Game Exactness vs HiGHS + Multi-Scale/Degenerate/Tail-Fallback Audit
+  general_1024x16x16_scale100: smem_med=1.18e-11 p99=4.72e-10 max=7.52e-10 vs_HiGHS=5.00e+299 retries=877 highs_fb=0
+  general_512x32x32_scale100: smem_med=4.75e-11 p99=6.86e-10 max=9.39e-10 vs_HiGHS=5.00e+299 retries=432 highs_fb=4
+  general_256x64x64_scale100: smem_med=9.87e-11 p99=9.57e-10 max=3.60e-09 vs_HiGHS=5.00e+299 retries=185 highs_fb=21
+  nonsquare_128x16x32: smem_med=5.74e-12 p99=1.36e-10 max=3.45e-10 vs_HiGHS=5.00e+299 retries=102 highs_fb=1
+  nonsquare_128x32x16: smem_med=1.05e-11 p99=3.87e-10 max=4.48e-10 vs_HiGHS=5.00e+299 retries=111 highs_fb=0
+  nonsquare_64x12x48: smem_med=5.25e-12 p99=1.65e-10 max=2.27e-10 vs_HiGHS=5.00e+299 retries=55 highs_fb=0
+    deg[constant_span0]: smem_gap=0.00e+00 vs_HiGHS=8.88e-16
+    deg[all_zeros]: smem_gap=0.00e+00 vs_HiGHS=0.00e+00
+    deg[8_identical_cols]: smem_gap=5.76e-14 vs_HiGHS=1.98e-14
+    deg[8_identical_rows]: smem_gap=1.12e-14 vs_HiGHS=4.44e-15
+    deg[dup_rows_and_cols]: smem_gap=4.23e-14 vs_HiGHS=1.89e-14
+    deg[rank1]: smem_gap=5.55e-16 vs_HiGHS=1.85e-16
+    deg[pure_saddle_dominant]: smem_gap=0.00e+00 vs_HiGHS=5.00e+299
+    deg[multiscale_act1_dom1e6]: smem_gap=2.78e-16 vs_HiGHS=0.00e+00
+    deg[multiscale_2pass_dom1e6]: smem_gap=6.75e-14 vs_HiGHS=1.81e-14
+    deg[multiscale_unprunable_1e5]: smem_gap=3.61e-16 vs_HiGHS=0.00e+00
+    deg[large_span_1e5]: smem_gap=2.38e-10 vs_HiGHS=7.19e-11
+    deg[tiny_span_1e-7]: smem_gap=0.00e+00 vs_HiGHS=3.69e-10
+    deg[binary_sparse]: smem_gap=0.00e+00 vs_HiGHS=5.00e+299
+    deg[skew_symmetric]: smem_gap=3.19e-14 vs_HiGHS=1.35e-14
+    deg[block_rps_degenerate]: smem_gap=0.00e+00 vs_HiGHS=5.55e-17
+[Part0-2 | P0-5] A100 FP64 Stage-Game Roofline & Warmed 32-Core CPU Benchmark
+  |S|=16384 B= 8: SMEM= 904.24ms (max_gap=4.2e-10, fb=0) cuBLAS=1009.63ms (SMEM/cuBLAS= 1.12x) | CPU32-HiGHS= 19.05s (  21.1x) CPU32-IPM=172.65s (190.9x)
+  |S|= 2048 B=16: SMEM= 476.98ms (max_gap=4.6e-10, fb=0) cuBLAS= 919.76ms (SMEM/cuBLAS= 1.93x) | CPU32-HiGHS=  1.86s (   3.9x) CPU32-IPM= 45.86s ( 96.1x)
+  |S|=16384 B=16: SMEM=2302.39ms (max_gap=1.0e-09, fb=0) cuBLAS=1621.83ms (SMEM/cuBLAS= 0.70x) | CPU32-HiGHS= 24.20s (  14.9x) CPU32-IPM=323.24s (199.3x)
+  |S|=65536 B=16: SMEM=3521.46ms (max_gap=9.7e-10, fb=4) cuBLAS=2438.96ms (SMEM/cuBLAS= 0.69x) | CPU32-HiGHS= 84.43s (  34.6x) CPU32-IPM=1340.78s (549.7x)
+  |S|= 2048 B=32: SMEM= 805.18ms (max_gap=7.2e-10, fb=0) cuBLAS=1487.32ms (SMEM/cuBLAS= 1.85x) | CPU32-HiGHS=  1.90s (   2.4x) CPU32-IPM= 72.60s ( 90.2x)
+  |S|=16384 B=32: SMEM=12022.61ms (max_gap=8.0e-10, fb=11) cuBLAS=26162.15ms (SMEM/cuBLAS= 2.18x) | CPU32-HiGHS= 21.39s (   1.8x) CPU32-IPM=1023.12s ( 85.1x)
