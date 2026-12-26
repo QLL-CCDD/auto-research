@@ -28,6 +28,25 @@ torch.backends.cuda.matmul.allow_tf32 = False
 torch.backends.cudnn.allow_tf32 = False
 
 _EXT_CACHE = None
+_COMPILER_EXT_CACHE = None
+
+
+def get_compiler_ext():
+    global _COMPILER_EXT_CACHE
+    if _COMPILER_EXT_CACHE is not None:
+        return _COMPILER_EXT_CACHE
+    cpp_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dualtree_compiler.cpp")
+    build_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_cpp_compiler_build")
+    os.makedirs(build_dir, exist_ok=True)
+    _COMPILER_EXT_CACHE = load_cuda_ext(
+        name="dualtree_compiler_cpp_ext",
+        sources=[cpp_path],
+        build_directory=build_dir,
+        extra_cflags=["-O3", "-fopenmp", "-std=c++17"],
+        extra_ldflags=["-fopenmp"],
+        verbose=False,
+    )
+    return _COMPILER_EXT_CACHE
 
 
 def get_dualtree_ext():
@@ -705,6 +724,427 @@ def solve_batch_dualtree_gpu(
         "pack_s": float(t_pack),
         "solve_s": float(t_solve),
         "total_s": float(t_total),
+        "rounds": int(rounds),
+        "total_nodes": int(total_nodes_evaluated),
+        "peak_vram_mib": float(peak_vram_mib),
+        "per_query": per_query,
+    }
+
+
+def solve_batch_dualtree_gpu_e2e(
+    ens,
+    flat_ens: Dict,
+    x_lo_batch: np.ndarray,
+    x_hi_batch: np.ndarray,
+    signs_batch: np.ndarray,
+    mode: str = "gs_mplp",
+    dtype: torch.dtype = torch.float32,
+    root_sweeps: int = 30,
+    node_sweeps: int = 4,
+    root_soft_schedule: Optional[Sequence[Tuple[float, int]]] = None,
+    node_soft_schedule: Optional[Sequence[Tuple[float, int]]] = None,
+    jacobi_damping: float = 0.05,
+    warm_start: bool = True,
+    branch_mode: int = 0,
+    root_fanout_p: int = 0,
+    batch_size: int = 2048,
+    tol: float = 1e-6,
+    time_limit: float = 30.0,
+    max_nodes_per_query: int = 200000,
+    max_pool_size: int = 32768,
+    compile_threads: int = 16,
+    certify_sign_only: bool = False,
+) -> Dict:
+    """
+    Full End-to-End DualTree-GPU (Stage-0a Gate-1 Anti-HOLD #1 & #3):
+      1. Compiles Q query boxes in C++17 + OpenMP directly into PackedGPUQueries tensors (compile_s)
+      2. Transfers tensors to GPU in one shot (h2d_s)
+      3. Solves all Q queries simultaneously with symmetric abs_gap=tol=1e-6 (solve_s)
+      4. Reports BOTH solve_s AND full e2e_s = compile_s + h2d_s + solve_s, plus concrete witnesses x!
+    """
+    ext = get_dualtree_ext()
+    comp_ext = get_compiler_ext()
+
+    torch.cuda.synchronize()
+    torch.cuda.reset_peak_memory_stats()
+    t0 = time.perf_counter()
+
+    xlo_t = torch.as_tensor(np.asarray(x_lo_batch, dtype=np.float64), dtype=torch.float64).contiguous()
+    xhi_t = torch.as_tensor(np.asarray(x_hi_batch, dtype=np.float64), dtype=torch.float64).contiguous()
+    sgn_t = torch.as_tensor(np.asarray(signs_batch, dtype=np.float64), dtype=torch.float64).contiguous()
+    Q = int(xlo_t.shape[0])
+
+    # Step 1: Fast C++17 + OpenMP compilation
+    t_comp0 = time.perf_counter()
+    cdict = comp_ext.compile_and_pack_batch(
+        int(flat_ens["D"]),
+        flat_ens["tree_node_ptr"],
+        flat_ens["left_child"],
+        flat_ens["right_child"],
+        flat_ens["split_feat"],
+        flat_ens["split_thresh"],
+        flat_ens["leaf_value"],
+        flat_ens["is_leaf"],
+        int(flat_ens["split_op_le"]),
+        int(flat_ens["is_f32"]),
+        xlo_t, xhi_t, sgn_t,
+        int(compile_threads if Q > 1 else 1),
+    )
+    t_compile = time.perf_counter() - t_comp0
+
+    # Step 2: Single H2D transfer
+    t_h2d0 = time.perf_counter()
+    dev = torch.device("cuda")
+
+    class _FastPQ:
+        pass
+
+    pq = _FastPQ()
+    pq.Q = int(cdict["Q"])
+    pq.device = dev
+    pq.D_max = int(cdict["D_max"])
+    pq.T_max = int(cdict["T_max"])
+    pq.max_leaves = int(cdict["max_leaves"])
+    pq.n_words = int(cdict["n_words"])
+    pq.M_max = int(cdict["M_max"])
+    pq.R_max = int(cdict["R_max"])
+    pq.C_max = int(cdict["C_max"])
+    pq.max_R_edge = int(cdict["max_R_edge"])
+    pq.scratch_stride = max(int(cdict["max_deg"]) * pq.max_R_edge + int(cdict["max_K_feat"]), 64)
+    pq.R_stride = max(pq.R_max, 1)
+    pq.C_stride = max(pq.C_max, 1)
+    pq.compression_ratio = float(pq.M_max / max(pq.R_max, 1))
+
+    for k in [
+        "q_D", "q_T", "q_n_edges", "q_R", "q_feat_off", "q_tree_off", "q_edge_off", "q_class_off",
+        "feat_edge_start", "feat_edge_end", "leaf_weights_all",
+        "tree_edge_start", "tree_edge_end", "tree_edges_all",
+        "edge_tree_all", "edge_feat_all", "edge_m_global", "edge_r_start", "edge_r_end",
+        "edge_class_start", "edge_class_end",
+        "class_lo_all", "class_hi_all", "class_r_lo_all", "class_r_hi_all",
+        "leaf_class_all", "bin_of_k_all", "mask_le_all", "mask_ge_all",
+    ]:
+        setattr(pq, k, cdict[k].to(dev, non_blocking=True))
+
+    pool_qid = torch.arange(Q, dtype=torch.int32, device=dev)
+    pool_lo = torch.zeros((Q, pq.D_max), dtype=torch.int32, device=dev)
+    pool_hi = cdict["box_hi_root"].to(dev, non_blocking=True)
+    pool_mask = cdict["root_leaf_mask"].to(dev, non_blocking=True)
+
+    if mode == "naive_bnb":
+        pool_lam = torch.zeros((Q, 1), dtype=dtype, device=dev)
+        r_stride_eff = 1
+        q_R_eff = torch.zeros_like(pq.q_R)
+    else:
+        pool_lam = torch.zeros((Q, pq.R_stride), dtype=dtype, device=dev)
+        r_stride_eff = pq.R_stride
+        q_R_eff = pq.q_R
+
+    torch.cuda.synchronize()
+    t_h2d = time.perf_counter() - t_h2d0
+
+    # Step 3: Batched GPU Branch-and-Bound
+    buffers: Dict[str, torch.Tensor] = {}
+    t_solve0 = time.perf_counter()
+
+    ub, lb, k_best, bf, bs, fscore, fsplit = evaluate_batch_nodes(
+        ext, pq, pool_qid, pool_lo, pool_hi, pool_mask, pool_lam,
+        mode=mode, n_sweeps=root_sweeps,
+        soft_schedule=(root_soft_schedule if mode == "gs_soft_mplp" else None),
+        jacobi_damping=jacobi_damping, branch_mode=branch_mode, buffers=buffers,
+    )
+
+    best_lb = lb.clone()
+    best_k = k_best.clone()
+    root_ub = ub.cpu().numpy().copy()
+    root_lb = lb.cpu().numpy().copy()
+    nodes_eval = np.ones(Q, dtype=np.int64)
+    base_margins = torch.tensor(
+        [float(signs_batch[q]) * float(ens.base_margin) for q in range(Q)],
+        dtype=torch.float64, device=dev,
+    )
+
+    def _prune_mask(qids: torch.Tensor, ubs: torch.Tensor, bfs: torch.Tensor) -> torch.Tensor:
+        qlb = best_lb[qids]
+        keep = (ubs > qlb + tol) & (bfs >= 0)
+        if certify_sign_only:
+            bm = base_margins[qids]
+            keep = keep & ((qlb + bm) <= 0.0) & ((ubs + bm) >= 0.0)
+        return keep
+
+    keep = _prune_mask(pool_qid, ub, bf)
+    max_pruned_ub = torch.where(~keep, ub, torch.full((Q,), -1e300, dtype=torch.float64, device=dev))
+    pool_qid = pool_qid[keep]
+    pool_lo = pool_lo[keep]
+    pool_hi = pool_hi[keep]
+    pool_mask = pool_mask[keep]
+    pool_lam = pool_lam[keep]
+    pool_ub = ub[keep]
+    pool_bf = bf[keep]
+    pool_bs = bs[keep]
+
+    query_done = (~keep).cpu().numpy().copy()
+    query_solve_s = np.where(query_done, time.perf_counter() - t_solve0, 0.0)
+
+    max_total_nodes = int(max_nodes_per_query) * Q
+    total_nodes_evaluated = Q
+    half_batch = max(1, batch_size // 2)
+    rounds = 0
+
+    # P0-5 Top-Level 2^p multi-way expansion for Q=1
+    if Q == 1 and root_fanout_p > 0 and pool_qid.numel() == 1 and max_nodes_per_query > 1:
+        fs_np = fscore[0, :pq.D_max].cpu().numpy()
+        fsp_np = fsplit[0, :pq.D_max].cpu().numpy()
+        valid_feats = [j for j in range(pq.D_max) if fs_np[j] > 0.0 and fsp_np[j] >= 0]
+        valid_feats.sort(key=lambda j: fs_np[j], reverse=True)
+        top_feats = valid_feats[:int(root_fanout_p)]
+        if len(top_feats) >= 2:
+            cur_qid, cur_lo, cur_hi, cur_mask, cur_lam = pool_qid, pool_lo, pool_hi, pool_mask, pool_lam
+            for fj in top_feats:
+                P_f = int(cur_qid.numel())
+                C_f = 2 * P_f
+                p_idx = torch.arange(P_f, dtype=torch.int32, device=dev)
+                p_bf_t = torch.full((P_f,), int(fj), dtype=torch.int32, device=dev)
+                p_bs_t = torch.full((P_f,), int(fsp_np[fj]), dtype=torch.int32, device=dev)
+                nxt_qid = torch.empty((C_f,), dtype=torch.int32, device=dev)
+                nxt_lo = torch.empty((C_f, pq.D_max), dtype=torch.int32, device=dev)
+                nxt_hi = torch.empty((C_f, pq.D_max), dtype=torch.int32, device=dev)
+                nxt_mask = torch.empty((C_f, pq.T_max, pq.n_words), dtype=torch.int64, device=dev)
+                nxt_lam = torch.empty((C_f, r_stride_eff), dtype=dtype, device=dev)
+                ext.branch_children(
+                    P_f, 1 if (warm_start and mode != "naive_bnb") else 0,
+                    pq.D_max, pq.T_max, r_stride_eff, pq.n_words,
+                    pq.q_D, pq.q_T, q_R_eff, pq.q_feat_off,
+                    pq.feat_edge_start, pq.feat_edge_end,
+                    pq.edge_tree_all, pq.edge_m_global, pq.mask_le_all, pq.mask_ge_all,
+                    p_idx, p_bf_t, p_bs_t,
+                    cur_qid, cur_lo, cur_hi, cur_mask, cur_lam,
+                    nxt_qid, nxt_lo, nxt_hi, nxt_mask, nxt_lam,
+                )
+                cur_qid, cur_lo, cur_hi, cur_mask, cur_lam = nxt_qid, nxt_lo, nxt_hi, nxt_mask, nxt_lam
+
+            ch_ub, ch_lb, ch_k, ch_bf, ch_bs, _, _ = evaluate_batch_nodes(
+                ext, pq, cur_qid, cur_lo, cur_hi, cur_mask, cur_lam,
+                mode=mode, n_sweeps=node_sweeps,
+                soft_schedule=(node_soft_schedule if mode == "gs_soft_mplp" else None),
+                jacobi_damping=jacobi_damping, branch_mode=branch_mode, buffers=buffers,
+            )
+            C_tot = int(cur_qid.numel())
+            total_nodes_evaluated += C_tot
+            nodes_eval[0] += C_tot
+            rounds += 1
+            mx_lb, arg_lb = torch.max(ch_lb, dim=0)
+            if float(mx_lb.item()) > float(best_lb[0].item()):
+                best_lb[0] = mx_lb
+                best_k[0] = ch_k[arg_lb]
+            ch_keep = _prune_mask(cur_qid, ch_ub, ch_bf)
+            if torch.any(~ch_keep):
+                m_pub = torch.max(ch_ub[~ch_keep])
+                if m_pub > max_pruned_ub[0]:
+                    max_pruned_ub[0] = m_pub
+            pool_qid = cur_qid[ch_keep]
+            pool_lo = cur_lo[ch_keep]
+            pool_hi = cur_hi[ch_keep]
+            pool_mask = cur_mask[ch_keep]
+            pool_lam = cur_lam[ch_keep]
+            pool_ub = ch_ub[ch_keep]
+            pool_bf = ch_bf[ch_keep]
+            pool_bs = ch_bs[ch_keep]
+            if pool_qid.numel() == 0:
+                query_done[0] = True
+                query_solve_s[0] = time.perf_counter() - t_solve0
+
+    while pool_qid.numel() > 0:
+        elapsed = time.perf_counter() - t_solve0
+        if elapsed >= time_limit or total_nodes_evaluated >= max_total_nodes:
+            break
+        rounds += 1
+        n_open = int(pool_qid.numel())
+        P = min(n_open, half_batch)
+        gaps = pool_ub - best_lb[pool_qid]
+        if P < n_open:
+            _, top_idx = torch.topk(gaps, k=P, largest=True, sorted=False)
+            sel_mask = torch.zeros(n_open, dtype=torch.bool, device=dev)
+            sel_mask[top_idx] = True
+            rem_mask = ~sel_mask
+            rem_qid = pool_qid[rem_mask]
+            rem_lo = pool_lo[rem_mask]
+            rem_hi = pool_hi[rem_mask]
+            rem_mask_t = pool_mask[rem_mask]
+            rem_lam = pool_lam[rem_mask]
+            rem_ub = pool_ub[rem_mask]
+            rem_bf = pool_bf[rem_mask]
+            rem_bs = pool_bs[rem_mask]
+            parent_idx = top_idx.to(torch.int32).contiguous()
+            p_bf = pool_bf[top_idx].contiguous()
+            p_bs = pool_bs[top_idx].contiguous()
+        else:
+            rem_qid = None
+            parent_idx = torch.arange(P, dtype=torch.int32, device=dev)
+            p_bf = pool_bf.contiguous()
+            p_bs = pool_bs.contiguous()
+
+        C_num = 2 * P
+        ch_qid = torch.empty((C_num,), dtype=torch.int32, device=dev)
+        ch_lo = torch.empty((C_num, pq.D_max), dtype=torch.int32, device=dev)
+        ch_hi = torch.empty((C_num, pq.D_max), dtype=torch.int32, device=dev)
+        ch_mask = torch.empty((C_num, pq.T_max, pq.n_words), dtype=torch.int64, device=dev)
+        ch_lam = torch.empty((C_num, r_stride_eff), dtype=dtype, device=dev)
+
+        ext.branch_children(
+            P, 1 if (warm_start and mode != "naive_bnb") else 0,
+            pq.D_max, pq.T_max, r_stride_eff, pq.n_words,
+            pq.q_D, pq.q_T, q_R_eff, pq.q_feat_off,
+            pq.feat_edge_start, pq.feat_edge_end,
+            pq.edge_tree_all, pq.edge_m_global, pq.mask_le_all, pq.mask_ge_all,
+            parent_idx, p_bf, p_bs,
+            pool_qid, pool_lo, pool_hi, pool_mask, pool_lam,
+            ch_qid, ch_lo, ch_hi, ch_mask, ch_lam,
+        )
+
+        use_soft = (node_soft_schedule if (mode == "gs_soft_mplp" and rounds <= 4) else None)
+        ch_ub, ch_lb, ch_k, ch_bf, ch_bs, _, _ = evaluate_batch_nodes(
+            ext, pq, ch_qid, ch_lo, ch_hi, ch_mask, ch_lam,
+            mode=("gs_soft_mplp" if use_soft else ("gs_mplp" if mode == "gs_soft_mplp" else mode)),
+            n_sweeps=node_sweeps, soft_schedule=use_soft,
+            jacobi_damping=jacobi_damping, branch_mode=branch_mode, buffers=buffers,
+        )
+        total_nodes_evaluated += C_num
+        if Q == 1:
+            nodes_eval[0] += C_num
+        else:
+            nodes_eval += torch.bincount(ch_qid.to(torch.int64), minlength=Q).cpu().numpy()
+
+        if Q == 1:
+            max_ch_lb, argmax_ch = torch.max(ch_lb, dim=0)
+            if float(max_ch_lb.item()) > float(best_lb[0].item()):
+                best_lb[0] = max_ch_lb
+                best_k[0] = ch_k[argmax_ch]
+        else:
+            improved = ch_lb > best_lb[ch_qid]
+            if torch.any(improved):
+                imp_idx = torch.nonzero(improved, as_tuple=False).squeeze(1)
+                imp_q = ch_qid[imp_idx].cpu().numpy()
+                imp_lb = ch_lb[imp_idx].cpu().numpy()
+                cur_lb_np = best_lb.cpu().numpy()
+                for local_i, q_id in enumerate(imp_q):
+                    if imp_lb[local_i] > cur_lb_np[q_id]:
+                        cur_lb_np[q_id] = imp_lb[local_i]
+                        best_lb[q_id] = ch_lb[imp_idx[local_i]]
+                        best_k[q_id] = ch_k[imp_idx[local_i]]
+
+        ch_keep = _prune_mask(ch_qid, ch_ub, ch_bf)
+        if torch.any(~ch_keep):
+            pruned_q = ch_qid[~ch_keep]
+            pruned_ub = ch_ub[~ch_keep]
+            if Q == 1:
+                m_pub = torch.max(pruned_ub)
+                if m_pub > max_pruned_ub[0]:
+                    max_pruned_ub[0] = m_pub
+            else:
+                max_pruned_ub.scatter_reduce_(0, pruned_q.to(torch.int64), pruned_ub, reduce="amax", include_self=True)
+
+        if rem_qid is not None and rem_qid.numel() > 0:
+            rem_keep = _prune_mask(rem_qid, rem_ub, rem_bf)
+            if torch.any(~rem_keep):
+                pq_r = rem_qid[~rem_keep]
+                pub_r = rem_ub[~rem_keep]
+                if Q == 1:
+                    m_pub = torch.max(pub_r)
+                    if m_pub > max_pruned_ub[0]:
+                        max_pruned_ub[0] = m_pub
+                else:
+                    max_pruned_ub.scatter_reduce_(0, pq_r.to(torch.int64), pub_r, reduce="amax", include_self=True)
+            pool_qid = torch.cat([rem_qid[rem_keep], ch_qid[ch_keep]], dim=0)
+            pool_lo = torch.cat([rem_lo[rem_keep], ch_lo[ch_keep]], dim=0)
+            pool_hi = torch.cat([rem_hi[rem_keep], ch_hi[ch_keep]], dim=0)
+            pool_mask = torch.cat([rem_mask_t[rem_keep], ch_mask[ch_keep]], dim=0)
+            pool_lam = torch.cat([rem_lam[rem_keep], ch_lam[ch_keep]], dim=0)
+            pool_ub = torch.cat([rem_ub[rem_keep], ch_ub[ch_keep]], dim=0)
+            pool_bf = torch.cat([rem_bf[rem_keep], ch_bf[ch_keep]], dim=0)
+            pool_bs = torch.cat([rem_bs[rem_keep], ch_bs[ch_keep]], dim=0)
+        else:
+            pool_qid = ch_qid[ch_keep]
+            pool_lo = ch_lo[ch_keep]
+            pool_hi = ch_hi[ch_keep]
+            pool_mask = ch_mask[ch_keep]
+            pool_lam = ch_lam[ch_keep]
+            pool_ub = ch_ub[ch_keep]
+            pool_bf = ch_bf[ch_keep]
+            pool_bs = ch_bs[ch_keep]
+
+        if pool_qid.numel() > max_pool_size:
+            break
+
+        if Q > 1 and (rounds % 2 == 0 or pool_qid.numel() == 0):
+            now_s = time.perf_counter() - t_solve0
+            still_open = set(pool_qid.cpu().numpy().tolist()) if pool_qid.numel() > 0 else set()
+            for q in range(Q):
+                if not query_done[q] and q not in still_open:
+                    query_done[q] = True
+                    query_solve_s[q] = now_s
+
+    torch.cuda.synchronize()
+    t_solve = time.perf_counter() - t_solve0
+    t_e2e = time.perf_counter() - t0
+    peak_vram_mib = torch.cuda.max_memory_allocated(dev) / (1024.0 * 1024.0)
+
+    open_max_ub = torch.full((Q,), -1e300, dtype=torch.float64, device=dev)
+    open_counts = np.zeros(Q, dtype=np.int64)
+    if pool_qid.numel() > 0:
+        open_max_ub.scatter_reduce_(0, pool_qid.to(torch.int64), pool_ub, reduce="amax", include_self=True)
+        open_counts = torch.bincount(pool_qid.to(torch.int64), minlength=Q).cpu().numpy()
+
+    final_ub_t = torch.maximum(torch.maximum(open_max_ub, max_pruned_ub), best_lb)
+    final_ub_np = final_ub_t.cpu().numpy()
+    best_lb_np = best_lb.cpu().numpy()
+    best_k_np = best_k.cpu().numpy()
+
+    # Reconstruct concrete witnesses x[q, D] from C++ feat_witness_all
+    fwptr = cdict["feat_wit_ptr_all"].numpy()
+    fwit = cdict["feat_witness_all"].numpy()
+    D_val = pq.D_max
+    wit_dtype = np.float32 if ens.thresh_dtype == "float32" else np.float64
+    witness_x_all = np.zeros((Q, D_val), dtype=wit_dtype)
+    for q in range(Q):
+        f_off = q * D_val
+        for j in range(D_val):
+            kj = int(best_k_np[q, j])
+            witness_x_all[q, j] = fwit[fwptr[f_off + j] + kj]
+
+    per_query = []
+    for q in range(Q):
+        ub_q = float(final_ub_np[q])
+        lb_q = float(best_lb_np[q])
+        opt_q = (open_counts[q] == 0)
+        if not query_done[q]:
+            query_solve_s[q] = t_solve
+        per_query.append({
+            "ub": ub_q,
+            "lb": lb_q,
+            "gap": float(max(0.0, ub_q - lb_q)),
+            "root_ub": float(root_ub[q]),
+            "root_lb": float(root_lb[q]),
+            "optimal": bool(opt_q),
+            "nodes": int(nodes_eval[q]),
+            "open_remaining": int(open_counts[q]),
+            "solve_s": float(query_solve_s[q]),
+            "witness_x": witness_x_all[q],
+        })
+
+    return {
+        "mode": mode,
+        "dtype": str(dtype),
+        "Q": Q,
+        "n_words_u64": int(pq.n_words),
+        "max_leaves": int(pq.max_leaves),
+        "M_max": int(pq.M_max),
+        "R_max": int(pq.R_max),
+        "dual_vram_compression_x": float(pq.compression_ratio),
+        "compile_s": float(t_compile),
+        "h2d_s": float(t_h2d),
+        "solve_s": float(t_solve),
+        "e2e_s": float(t_e2e),
         "rounds": int(rounds),
         "total_nodes": int(total_nodes_evaluated),
         "peak_vram_mib": float(peak_vram_mib),

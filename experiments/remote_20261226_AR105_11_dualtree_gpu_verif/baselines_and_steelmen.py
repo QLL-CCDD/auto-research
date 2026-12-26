@@ -26,12 +26,16 @@ torch.backends.cudnn.allow_tf32 = False
 def build_veritas_addtree(ens: EnsembleData, sign: float = 1.0):
     """
     Build an exact veritas.AddTree from our verified EnsembleData (avoiding
-    dtai-veritas's XGBoost 3.5 JSON base_weights bug, guaranteeing 0.0 diff vs XGBoost f64).
+    dtai-veritas's XGBoost 3.5 JSON base_weights bug, guaranteeing 0.0 diff vs XGBoost f64
+    and <=1e-12 diff vs LightGBM raw_score).
+    Note: Veritas splits are strictly '<' in float64; for LightGBM ('<='), we use
+    nextafter(thr, +inf) in float64 so x <= thr <=> x < nextafter(thr, +inf)!
     """
     import veritas
 
     at = veritas.AddTree(1, veritas.AddTreeType.REGR)
     at.set_base_score(0, 0.0)
+    is_le = (ens.split_op == "<=")
     for tr in ens.trees:
         vt = at.add_tree()
         stack = [(0, vt.root())]
@@ -40,7 +44,10 @@ def build_veritas_addtree(ens: EnsembleData, sign: float = 1.0):
             if tr.is_leaf[u]:
                 vt.set_leaf_value(vu, 0, float(sign * tr.leaf_value[u]))
             else:
-                vt.split(vu, int(tr.split_feat[u]), float(tr.split_thresh[u]))
+                thr = float(tr.split_thresh[u])
+                if is_le:
+                    thr = float(np.nextafter(np.float64(thr), np.float64(np.inf)))
+                vt.split(vu, int(tr.split_feat[u]), thr)
                 stack.append((int(tr.left_child[u]), vt.left(vu)))
                 stack.append((int(tr.right_child[u]), vt.right(vu)))
     return at
@@ -53,6 +60,7 @@ def solve_veritas_query(
     time_limit: float = 30.0,
     focal_eps: Optional[float] = None,
     max_memory_bytes: int = 8 * 1024 * 1024 * 1024,
+    is_f32: bool = True,
 ) -> Dict:
     """Run official C++ Veritas (laudv/veritas via dtai-veritas) on query box [x_lo, x_hi]."""
     import veritas
@@ -60,8 +68,12 @@ def solve_veritas_query(
     t0 = time.perf_counter()
     box = []
     for j in range(len(x_lo)):
-        lo_j = float(np.float32(x_lo[j]))
-        hi_j = float(np.nextafter(np.float32(x_hi[j]), np.float32(np.inf)))
+        if is_f32:
+            lo_j = float(np.float32(x_lo[j]))
+            hi_j = float(np.nextafter(np.float32(x_hi[j]), np.float32(np.inf)))
+        else:
+            lo_j = float(np.float64(x_lo[j]))
+            hi_j = float(np.nextafter(np.float64(x_hi[j]), np.float64(np.inf)))
         box.append(veritas.Interval(lo_j, hi_j))
 
     at_pruned = at.prune(box)
@@ -112,18 +124,24 @@ def solve_veritas_query(
 
 _WORKER_AT_POS = None
 _WORKER_AT_NEG = None
+_WORKER_IS_F32 = True
 
 
 def _veritas_worker_init(ens: EnsembleData):
-    global _WORKER_AT_POS, _WORKER_AT_NEG
+    global _WORKER_AT_POS, _WORKER_AT_NEG, _WORKER_IS_F32
     _WORKER_AT_POS = build_veritas_addtree(ens, sign=1.0)
     _WORKER_AT_NEG = build_veritas_addtree(ens, sign=-1.0)
+    _WORKER_IS_F32 = (ens.thresh_dtype == "float32")
 
 
 def _veritas_worker_run(task: Tuple[np.ndarray, np.ndarray, float, float]) -> Dict:
     x_lo, x_hi, sign, tl = task
     at = _WORKER_AT_POS if sign > 0 else _WORKER_AT_NEG
-    return solve_veritas_query(at, x_lo, x_hi, time_limit=tl, max_memory_bytes=2 * 1024 * 1024 * 1024)
+    return solve_veritas_query(
+        at, x_lo, x_hi, time_limit=tl,
+        max_memory_bytes=2 * 1024 * 1024 * 1024,
+        is_f32=_WORKER_IS_F32,
+    )
 
 
 def solve_veritas_batch_parallel(
@@ -142,8 +160,9 @@ def solve_veritas_batch_parallel(
         initializer=_veritas_worker_init,
         initargs=(ens,),
     ) as pool:
-        # Warm up workers before timing
-        _ = list(pool.map(_veritas_worker_run, tasks[:min(n_workers, len(tasks))]))
+        # Warm up workers before timing (short 0.05s cap)
+        warm_tasks = [(x_lo, x_hi, sign, 0.05) for (x_lo, x_hi, sign) in boxes[:min(n_workers, len(tasks))]]
+        _ = list(pool.map(_veritas_worker_run, warm_tasks))
         t0 = time.perf_counter()
         results = list(pool.map(_veritas_worker_run, tasks))
         wall_s = time.perf_counter() - t0
@@ -154,10 +173,88 @@ def solve_veritas_batch_parallel(
         "n_queries": len(boxes),
         "n_workers": int(n_workers),
         "wall_s": float(wall_s),
+        "e2e_s": float(wall_s),
         "ms_per_query": float(1000.0 * wall_s / max(len(boxes), 1)),
         "opt_count": int(opt_cnt),
         "opt_rate": float(opt_cnt / max(len(boxes), 1)),
         "median_gap": med_gap,
+    }
+
+
+# =============================================================================
+# 1b. Gate-1 Anti-HOLD #2: 16-Process Parallel HiGHS (16 x 1-thread) Full Q=100
+# =============================================================================
+
+_HIGHS_WORKER_ENS = None
+
+
+def _highs_worker_init(ens: EnsembleData):
+    global _HIGHS_WORKER_ENS
+    _HIGHS_WORKER_ENS = ens
+
+
+def _highs_worker_run(task: Tuple[np.ndarray, np.ndarray, float, float, float]) -> Dict:
+    from dualtree_core import compile_query, solve_kantchelian_highs
+    x_lo, x_hi, sign, tl, abs_gap = task
+    t0 = time.perf_counter()
+    cq = compile_query(_HIGHS_WORKER_ENS, x_lo, x_hi, sign=sign)
+    t_comp = time.perf_counter() - t0
+    res = solve_kantchelian_highs(cq, mip=True, threads=1, time_limit=tl, abs_gap=abs_gap, rel_gap=1e-9)
+    return {
+        "optimal": bool(res["optimal"]),
+        "ub": float(res["ub"]),
+        "lb": float(res["lb"]),
+        "gap": float(res["gap"]),
+        "compile_s": float(t_comp),
+        "build_s": float(res["build_s"]),
+        "solve_s": float(res["solve_s"]),
+        "total_s": float(t_comp + res["total_s"]),
+    }
+
+
+def solve_highs_batch_parallel(
+    ens: EnsembleData,
+    boxes: Sequence[Tuple[np.ndarray, np.ndarray, float]],
+    time_limit_per_query: float = 10.0,
+    n_workers: int = 16,
+    abs_gap: float = 1e-6,
+) -> Dict:
+    """
+    Gate-1 Anti-HOLD #2 Fair CPU Batch Steelman:
+    Runs 16 parallel OS processes, each executing HiGHS MILP(threads=1, mip_abs_gap=abs_gap)
+    on ALL Q=100 queries (avoiding HiGHS single-query multi-thread overhead!).
+    """
+    tasks = [(x_lo, x_hi, sign, time_limit_per_query, abs_gap) for (x_lo, x_hi, sign) in boxes]
+    with concurrent.futures.ProcessPoolExecutor(
+        max_workers=int(n_workers),
+        initializer=_highs_worker_init,
+        initargs=(ens,),
+    ) as pool:
+        warm = [(x_lo, x_hi, sign, 0.05, abs_gap) for (x_lo, x_hi, sign) in boxes[:min(n_workers, len(tasks))]]
+        _ = list(pool.map(_highs_worker_run, warm))
+        t0 = time.perf_counter()
+        results = list(pool.map(_highs_worker_run, tasks))
+        wall_s = time.perf_counter() - t0
+
+    opt_cnt = sum(1 for r in results if r["optimal"])
+    med_gap = float(np.median([r["gap"] for r in results]))
+    sum_solve = float(sum(r["solve_s"] for r in results))
+    sum_build = float(sum(r["build_s"] + r["compile_s"] for r in results))
+    per_q_lbs = [float(r["lb"]) for r in results]
+    per_q_opts = [bool(r["optimal"]) for r in results]
+    return {
+        "n_queries": len(boxes),
+        "n_workers": int(n_workers),
+        "wall_s": float(wall_s),
+        "e2e_s": float(wall_s),
+        "solve_only_est_s": float(sum_solve / max(n_workers, 1)),
+        "build_only_est_s": float(sum_build / max(n_workers, 1)),
+        "ms_per_query": float(1000.0 * wall_s / max(len(boxes), 1)),
+        "opt_count": int(opt_cnt),
+        "opt_rate": float(opt_cnt / max(len(boxes), 1)),
+        "median_gap": med_gap,
+        "per_q_lb": per_q_lbs,
+        "per_q_opt": per_q_opts,
     }
 
 

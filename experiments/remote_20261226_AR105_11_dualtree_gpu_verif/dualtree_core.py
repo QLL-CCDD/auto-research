@@ -140,6 +140,115 @@ def extract_xgboost_ensemble(booster, n_features: Optional[int] = None) -> Ensem
     )
 
 
+def extract_lightgbm_ensemble(booster, n_features: Optional[int] = None) -> EnsembleData:
+    """
+    Extract exact float64 split thresholds ('<=') and leaf weights from an unmodified
+    lightgbm.Booster via booster.dump_model() (zero decimal truncation).
+    """
+    dump = booster.dump_model()
+    num_feat = int(dump.get("max_feature_idx", 0)) + 1
+    if n_features is not None:
+        num_feat = max(num_feat, int(n_features))
+
+    trees: List[TreeData] = []
+    for tinfo in dump["tree_info"]:
+        root = tinfo["tree_structure"]
+        lc_list: List[int] = []
+        rc_list: List[int] = []
+        sf_list: List[int] = []
+        st_list: List[float] = []
+        lv_list: List[float] = []
+        il_list: List[bool] = []
+        max_d = 0
+
+        def _visit(node: Dict, depth: int) -> int:
+            nonlocal max_d
+            if depth > max_d:
+                max_d = depth
+            uid = len(lc_list)
+            lc_list.append(-1)
+            rc_list.append(-1)
+            sf_list.append(-1)
+            st_list.append(0.0)
+            lv_list.append(0.0)
+            il_list.append(True)
+            if "leaf_value" in node:
+                lv_list[uid] = float(node["leaf_value"])
+                il_list[uid] = True
+            else:
+                assert node.get("decision_type", "<=") == "<=", f"Unsupported LightGBM decision_type: {node.get('decision_type')}"
+                sf_list[uid] = int(node["split_feature"])
+                st_list[uid] = float(node["threshold"])
+                il_list[uid] = False
+                l_id = _visit(node["left_child"], depth + 1)
+                r_id = _visit(node["right_child"], depth + 1)
+                lc_list[uid] = l_id
+                rc_list[uid] = r_id
+            return uid
+
+        _visit(root, 0)
+        trees.append(TreeData(
+            n_nodes=len(lc_list),
+            left_child=np.asarray(lc_list, dtype=np.int32),
+            right_child=np.asarray(rc_list, dtype=np.int32),
+            split_feat=np.asarray(sf_list, dtype=np.int32),
+            split_thresh=np.asarray(st_list, dtype=np.float64),
+            leaf_value=np.asarray(lv_list, dtype=np.float64),
+            is_leaf=np.asarray(il_list, dtype=bool),
+            depth=max_d,
+        ))
+
+    return EnsembleData(
+        trees=trees,
+        n_features=num_feat,
+        base_margin=0.0,
+        split_op="<=",
+        thresh_dtype="float64",
+        model_type="lightgbm",
+    )
+
+
+def pack_ensemble_flat(ens: EnsembleData) -> Dict:
+    """Pack an EnsembleData into flat contiguous CPU tensors once for C++/OpenMP query compilation."""
+    import torch
+
+    T = len(ens.trees)
+    tnp = np.zeros(T + 1, dtype=np.int32)
+    for t, tr in enumerate(ens.trees):
+        tnp[t + 1] = tnp[t] + tr.n_nodes
+    N_tot = int(tnp[T])
+
+    lc = np.empty(N_tot, dtype=np.int32)
+    rc = np.empty(N_tot, dtype=np.int32)
+    sf = np.empty(N_tot, dtype=np.int32)
+    st = np.empty(N_tot, dtype=np.float64)
+    lv = np.empty(N_tot, dtype=np.float64)
+    il = np.empty(N_tot, dtype=np.uint8)
+
+    for t, tr in enumerate(ens.trees):
+        s, e = int(tnp[t]), int(tnp[t + 1])
+        lc[s:e] = tr.left_child
+        rc[s:e] = tr.right_child
+        sf[s:e] = tr.split_feat
+        st[s:e] = tr.split_thresh.astype(np.float64)
+        lv[s:e] = tr.leaf_value.astype(np.float64)
+        il[s:e] = tr.is_leaf.astype(np.uint8)
+
+    return {
+        "D": int(ens.n_features),
+        "T": T,
+        "tree_node_ptr": torch.from_numpy(tnp),
+        "left_child": torch.from_numpy(lc),
+        "right_child": torch.from_numpy(rc),
+        "split_feat": torch.from_numpy(sf),
+        "split_thresh": torch.from_numpy(st),
+        "leaf_value": torch.from_numpy(lv),
+        "is_leaf": torch.from_numpy(il),
+        "split_op_le": 1 if ens.split_op == "<=" else 0,
+        "is_f32": 1 if ens.thresh_dtype == "float32" else 0,
+    }
+
+
 def eval_ensemble_exact(ens: EnsembleData, X: np.ndarray, sign: float = 1.0) -> Tuple[np.ndarray, np.ndarray]:
     """
     Evaluate extracted ensemble on X (shape [N, D]) in exact float64 and float32-accumulated modes.
@@ -628,6 +737,8 @@ def solve_kantchelian_highs(
     mip: bool = True,
     threads: int = 1,
     time_limit: float = 30.0,
+    abs_gap: float = 1e-6,
+    rel_gap: float = 1e-9,
 ) -> Dict:
     """
     Solve the canonical Kantchelian (ICML 2016) / Misic (OR 2020) aggregated threshold-split
@@ -643,8 +754,8 @@ def solve_kantchelian_highs(
     h.setOptionValue("threads", int(threads))
     h.setOptionValue("time_limit", float(time_limit))
     if mip:
-        h.setOptionValue("mip_rel_gap", 1e-7)
-        h.setOptionValue("mip_abs_gap", 1e-6)
+        h.setOptionValue("mip_rel_gap", float(rel_gap))
+        h.setOptionValue("mip_abs_gap", float(abs_gap))
 
     # Variable indexing:
     # 1. y_{t,l}: leaf variables (continuous in [0, 1]; integrality of s forces y integral up to tie,

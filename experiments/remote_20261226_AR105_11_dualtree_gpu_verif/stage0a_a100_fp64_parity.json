@@ -1,0 +1,76 @@
+{
+  "meta": {
+    "id": "AR105-11",
+    "stage": "stage0a_a100_fp64_parity",
+    "gpu_name": "NVIDIA A100-SXM4-80GB",
+    "cuda_version": "12.8",
+    "torch_version": "2.8.0+cu128",
+    "allow_tf32": false,
+    "directed_rounding_hw_test": [
+      1.0,
+      1.0,
+      3.0
+    ],
+    "symmetric_abs_gap_tol": 1e-06,
+    "hostname": "os-node-created-7qz2v",
+    "total_wall_s": 417.0965876914561,
+    "estimated_gpuh": 0.11586016324762669
+  },
+  "soundness_parity": {
+    "total_queries_checked": 400,
+    "ub_violations": 0,
+    "witness_failures": 0
+  },
+  "regimes": {
+    "spambase_xgb_T200_d6_eps0p05": {
+      "q100_fp32_fp64ru": {
+        "opt_count": 100,
+        "compile_s": 9.90119869634509,
+        "solve_s": 1.5247300006449223,
+        "e2e_s": 11.508791937492788,
+        "total_nodes": 31320,
+        "peak_vram_mib": 586.1279296875
+      },
+      "q100_pure_fp64": {
+        "opt_count": 100,
+        "compile_s": 1.2072024438530207,
+        "solve_s": 1.1733494363725185,
+        "e2e_s": 2.3986986819654703,
+        "total_nodes": 31324,
+        "peak_vram_mib": 965.50927734375
+      },
+      "q100_fp64_over_fp32_solve_ratio": 0.7695457135861572,
+      "q100_fp64_over_fp32_e2e_ratio": 0.2084231511867988,
+      "q100_max_opt_ub_diff_fp32_vs_fp64": 2.2351733264258655e-07,
+      "n1_10q_fp32_median_e2e_s": 0.40019749104976654,
+      "n1_10q_fp64_median_e2e_s": 0.39833627128973603,
+      "n1_10q_fp32_mean_nodes": 512.4,
+      "n1_10q_fp64_mean_nodes": 512.4
+    },
+    "spambase_xgb_T100_d8_eps0p04": {
+      "q100_fp32_fp64ru": {
+        "opt_count": 100,
+        "compile_s": 0.9242150839418173,
+        "solve_s": 1.1061974968761206,
+        "e2e_s": 2.043834160082042,
+        "total_nodes": 20768,
+        "peak_vram_mib": 292.3779296875
+      },
+      "q100_pure_fp64": {
+        "opt_count": 100,
+        "compile_s": 1.1166209988296032,
+        "solve_s": 1.1655780440196395,
+        "e2e_s": 2.2949049677699804,
+        "total_nodes": 20768,
+        "peak_vram_mib": 396.244140625
+      },
+      "q100_fp64_over_fp32_solve_ratio": 1.0536798784224413,
+      "q100_fp64_over_fp32_e2e_ratio": 1.1228430430372394,
+      "q100_max_opt_ub_diff_fp32_vs_fp64": 3.9115544847589945e-07,
+      "n1_10q_fp32_median_e2e_s": 0.19204356847330928,
+      "n1_10q_fp64_median_e2e_s": 0.21713673137128353,
+      "n1_10q_fp32_mean_nodes": 419.4,
+      "n1_10q_fp64_mean_nodes": 419.4
+    }
+  }
+}
