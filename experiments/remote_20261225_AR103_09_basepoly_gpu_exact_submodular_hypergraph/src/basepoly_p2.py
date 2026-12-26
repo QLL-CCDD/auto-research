@@ -507,10 +507,14 @@ def solve_overrelaxed_admm(
 
     z = a[hg.node_idx].clone() if p == 2 else torch.zeros(nnz, dtype=dtype, device=device)
     u = torch.zeros(nnz, dtype=dtype, device=device)
+    zu = z.clone()
+    q_buf = torch.empty(nnz, dtype=dtype, device=device)
+    v_buf = torch.empty(nnz, dtype=dtype, device=device)
     y = torch.zeros(nnz, dtype=dtype, device=device)
     t_r = torch.zeros(R, dtype=dtype, device=device)
     z_prev = torch.empty_like(z)
     kt_zu = torch.empty(N, dtype=dtype, device=device)
+    kt_dz = torch.empty(N, dtype=dtype, device=device)
 
     history = []
     rho_updates = 0
@@ -525,24 +529,30 @@ def solve_overrelaxed_admm(
 
     for it in range(1, max_iters + 1):
         iters_done = it
-        z_prev.copy_(z)
-        hg.kt_mul(z + u, out=kt_zu)
+        is_check = (it % check_every == 0 or it == max_iters)
+        if is_check and adaptive_rho:
+            z_prev.copy_(z)
+
+        hg.kt_mul(zu, out=kt_zu)
         x = (Wa + rho * kt_zu) / (W_node + rho * hg.deg)
 
-        kx = x[hg.node_idx]
-        x_hat = omega * kx + (1.0 - omega) * z
-        q = x_hat - u
-        v = rho * q
+        stream = hg._stream()
+        hg.lib.lib.launch_admm_prep_f64(
+            nnz, _ptr(hg.node_idx), _ptr(x), _ptr(z), _ptr(u),
+            omega, rho, _ptr(q_buf), _ptr(v_buf), stream,
+        )
 
         if p == 2:
-            newton_pava_prox_gpu(hg, v, alpha_prox, y_out=y, t_out=t_r)
+            newton_pava_prox_gpu(hg, v_buf, alpha_prox, y_out=y, t_out=t_r)
         else:
-            hg.project(v, y_out=y)
+            hg.project(v_buf, y_out=y)
 
-        u = -(1.0 / rho) * y
-        z = q + u
+        hg.lib.lib.launch_admm_post_zu_f64(
+            nnz, _ptr(q_buf), _ptr(y), 1.0 / rho,
+            _ptr(z), _ptr(u), _ptr(zu), stream,
+        )
 
-        if it % check_every == 0 or it == max_iters:
+        if is_check:
             if p == 2:
                 cert = certificate_p2_qdsfm(hg, x, y, t_r, a, W_node, w_edge)
             else:
@@ -553,7 +563,10 @@ def solve_overrelaxed_admm(
                 best_gap = cur_gap
                 best_rel_gap = cur_rel
                 best_x = x.clone()
-                best_y = y.clone()
+                if best_y is None:
+                    best_y = y.clone()
+                else:
+                    best_y.copy_(y)
 
             torch.cuda.synchronize(device)
             elapsed = time.perf_counter() - t_start
@@ -565,20 +578,24 @@ def solve_overrelaxed_admm(
             if elapsed >= time_limit_s:
                 break
 
-            # Boyd et al. (2011) primal-dual residual balancing
+            # Exact Boyd et al. (2011) consensus primal-dual residual balancing:
+            # Constraint z - K x = 0 => r_p = ||K x - z||_2, r_d = rho * ||K^T (z - z_prev)||_2!
             if adaptive_rho and it >= 2 * check_every:
-                r_p = float(torch.norm(kx - z).item())
-                r_d = float(rho * torch.norm(z - z_prev).item())
+                r_p = float(torch.norm(x[hg.node_idx] - z).item())
+                hg.kt_mul(z - z_prev, out=kt_dz)
+                r_d = float(rho * torch.norm(kt_dz).item())
                 if r_p > 10.0 * r_d and rho < 1e4:
                     rho *= 2.0
-                    u *= 0.5
+                    u.mul_(0.5)
+                    zu.copy_(z).add_(u)
                     rho_vec.fill_(rho)
                     if p == 2:
                         alpha_prox = w_edge / rho_vec
                     rho_updates += 1
                 elif r_d > 10.0 * r_p and rho > 1e-4:
                     rho *= 0.5
-                    u *= 2.0
+                    u.mul_(2.0)
+                    zu.copy_(z).add_(u)
                     rho_vec.fill_(rho)
                     if p == 2:
                         alpha_prox = w_edge / rho_vec

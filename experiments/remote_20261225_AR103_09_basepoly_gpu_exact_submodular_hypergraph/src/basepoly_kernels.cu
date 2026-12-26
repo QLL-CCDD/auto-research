@@ -2707,4 +2707,72 @@ void launch_halpern_update_f64(
     halpern_update_f64_kernel<<<blocks, threads, 0, stream>>>(n, v, v_next, v_anch, c_v, c_vn, c_va);
 }
 
+// Single-pass fused Over-Relaxed ADMM prep kernel (G12 parity with fused Halpern PDHG):
+//   q[e] = omega * x[node_idx[e]] + (1 - omega) * z[e] - u[e]
+//   v[e] = rho * q[e]
+__global__ void admm_prep_f64_kernel(
+    int64_t nnz,
+    const int32_t* __restrict__ node_idx,
+    const double* __restrict__ x,
+    const double* __restrict__ z,
+    const double* __restrict__ u,
+    double omega,
+    double one_minus_omega,
+    double rho,
+    double* __restrict__ q_out,
+    double* __restrict__ v_out
+) {
+    int64_t e = (int64_t)blockIdx.x * blockDim.x + threadIdx.x;
+    if (e < nnz) {
+        double q_i = omega * x[node_idx[e]] + one_minus_omega * z[e] - u[e];
+        q_out[e] = q_i;
+        v_out[e] = rho * q_i;
+    }
+}
+
+// Single-pass fused Over-Relaxed ADMM post-prox & (z+u) accumulator kernel:
+//   u_new = -inv_rho * y[e]; z_new = q[e] + u_new; zu[e] = z_new + u_new
+__global__ void admm_post_zu_f64_kernel(
+    int64_t nnz,
+    const double* __restrict__ q,
+    const double* __restrict__ y,
+    double inv_rho,
+    double* __restrict__ z,
+    double* __restrict__ u,
+    double* __restrict__ zu_out
+) {
+    int64_t e = (int64_t)blockIdx.x * blockDim.x + threadIdx.x;
+    if (e < nnz) {
+        double u_new = -inv_rho * y[e];
+        double z_new = q[e] + u_new;
+        u[e] = u_new;
+        z[e] = z_new;
+        zu_out[e] = z_new + u_new;
+    }
+}
+
+void launch_admm_prep_f64(
+    int64_t nnz, const int32_t* node_idx, const double* x, const double* z, const double* u,
+    double omega, double rho, double* q_out, double* v_out, cudaStream_t stream
+) {
+    if (nnz <= 0) return;
+    int threads = 256;
+    int blocks = (int)((nnz + threads - 1) / threads);
+    admm_prep_f64_kernel<<<blocks, threads, 0, stream>>>(
+        nnz, node_idx, x, z, u, omega, 1.0 - omega, rho, q_out, v_out
+    );
+}
+
+void launch_admm_post_zu_f64(
+    int64_t nnz, const double* q, const double* y, double inv_rho,
+    double* z, double* u, double* zu_out, cudaStream_t stream
+) {
+    if (nnz <= 0) return;
+    int threads = 256;
+    int blocks = (int)((nnz + threads - 1) / threads);
+    admm_post_zu_f64_kernel<<<blocks, threads, 0, stream>>>(
+        nnz, q, y, inv_rho, z, u, zu_out
+    );
+}
+
 } // extern "C"

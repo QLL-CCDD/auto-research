@@ -1,0 +1,173 @@
+{
+  "idea_id": "AR103-09",
+  "short_name": "BasePoly-GPU",
+  "stage": "stage0b_gate1_round2",
+  "audit_date": "2026-12-26",
+  "uses_robodojo": false,
+  "deterministic_seed_invariance_verified": true,
+  "immutable_historical_jsons": [
+    "results/part0_checks.json",
+    "results/part1_clarabel_p2_verified.json",
+    "results/part1_main.json",
+    "results/part1_patch.json",
+    "results/stage0b_step1.json",
+    "results/stage0b_step2.json",
+    "novelty_audit_log.json"
+  ],
+  "retired_scope_items": [
+    "Warp-MNP (k_r<=16) and H3b retired cleanly from scope.json and main claims per Gate 1 Round-1 recommendation; historical part0_checks.json preserved untouched.",
+    "Inaccurate 10-step subgradient cpu_ameranis24_pagerank_numba proxy retired; replaced by pre-warmed fair compiled CPU_Seq_RCDM (rel_gap <= 1e-6 or 60s cap).",
+    "Step-2 fixed-lambda=1.0 trivago +25.9% F1 claim explicitly retracted after symmetric 7-point lambda-grid audit showed tuned CliqueExpansion_CG achieves higher F1 (0.5087 vs 0.4048, p=0.323)."
+  ],
+  "headlines": [
+    {
+      "id": "kernel_exactness_p1_sqrt_sym_f64",
+      "description": "5-tier parallel Merge-Hull CSR p=1 PAVA max FP64 error vs compiled Numba CPU (k in [2, 9350])",
+      "json_path": "results/stage0b_step1.json",
+      "json_keys": [
+        "exactness_5tier.sqrt_sym.p1_max_err_vs_cpu_f64"
+      ],
+      "json_units": {
+        "exactness_5tier.sqrt_sym.p1_max_err_vs_cpu_f64": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 3.552713678800501e-15
+    },
+    {
+      "id": "kernel_exactness_p2_newton_sqrt_sym_f64",
+      "description": "5-tier parallel Merge-Hull single-sort Newton-PAVA p=2 max FP64 y-error vs compiled Numba CPU",
+      "json_path": "results/stage0b_step1.json",
+      "json_keys": [
+        "exactness_5tier.sqrt_sym.p2_newton_y_max_err_vs_cpu_f64"
+      ],
+      "json_units": {
+        "exactness_5tier.sqrt_sym.p2_newton_y_max_err_vs_cpu_f64": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 6.217248937900877e-15
+    },
+    {
+      "id": "vbk_scale1e8_walmart_rel_parity",
+      "description": "VBK+Dinic SCALE=10^8 vs BasePoly-GPU relative objective parity on walmart-trips",
+      "json_path": "results/stage0b_step1.json",
+      "json_keys": [
+        "vbk_scale1e8_parity.walmart-trips.rel_obj_diff_vs_vbk"
+      ],
+      "json_units": {
+        "vbk_scale1e8_parity.walmart-trips.rel_obj_diff_vs_vbk": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 1.023539419199973e-09
+    },
+    {
+      "id": "kernel_speedup_trivago_p1_f64_vs_lb_ti",
+      "description": "Exclusive RTX 4090 kernel speedup (FP64 p=1) vs length-bucketed torchisotonic on trivago-clicks",
+      "json_path": "results/stage0b_step2.json",
+      "json_keys": [
+        "exclusive_gate1a_kernel_bench.Real_trivago_clicks_233k.speedup_p1_f64_vs_lb_ti"
+      ],
+      "json_units": {
+        "exclusive_gate1a_kernel_bench.Real_trivago_clicks_233k.speedup_p1_f64_vs_lb_ti": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 3.220361523789525
+    },
+    {
+      "id": "kernel_speedup_trivago_p2_newton_ms_vs_lb_ti",
+      "description": "Exclusive RTX 4090 kernel speedup (FP64 p=2 Newton vs multisort length-bucketed torchisotonic) on trivago-clicks",
+      "json_path": "results/stage0b_step2.json",
+      "json_keys": [
+        "exclusive_gate1a_kernel_bench.Real_trivago_clicks_233k.speedup_p2_f64_vs_lb_ti_multisort_newton5"
+      ],
+      "json_units": {
+        "exclusive_gate1a_kernel_bench.Real_trivago_clicks_233k.speedup_p2_f64_vs_lb_ti_multisort_newton5": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 8.459744262244048
+    },
+    {
+      "id": "kernel_speedup_dblp_p1_f64_vs_lb_ti",
+      "description": "Exclusive RTX 4090 kernel speedup (FP64 p=1) vs length-bucketed torchisotonic on coauth-DBLP-full (2.96M edges)",
+      "json_path": "results/stage0b_step2.json",
+      "json_keys": [
+        "exclusive_gate1a_kernel_bench.Real_coauth_DBLP_full.speedup_p1_f64_vs_lb_ti"
+      ],
+      "json_units": {
+        "exclusive_gate1a_kernel_bench.Real_coauth_DBLP_full.speedup_p1_f64_vs_lb_ti": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 3.4986195150478685
+    },
+    {
+      "id": "fair_cpu_exact_speedup_walmart_p2_unw",
+      "description": "Exact convergence speedup (rel_gap <= 1e-6) vs pre-warmed compiled Numba CPU Seq-RCDM on walmart-trips p=2 Unweighted",
+      "json_path": "results/stage0b_gate1_rework.json",
+      "json_keys": [
+        "section_a2_fair_cpu_baselines.datasets.walmart-trips.problems.TrueQDSFM_p2_Unweighted.speedup_inc_vs_cpu_lb"
+      ],
+      "json_units": {
+        "section_a2_fair_cpu_baselines.datasets.walmart-trips.problems.TrueQDSFM_p2_Unweighted.speedup_inc_vs_cpu_lb": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 257.89422256362064
+    },
+    {
+      "id": "fair_cpu_exact_speedup_walmart_p1_tv",
+      "description": "Exact convergence speedup (rel_gap <= 1e-6) vs pre-warmed compiled Numba CPU Seq-RCDM on walmart-trips p=1 TV (Fused ADMM)",
+      "json_path": "results/stage0b_gate1_rework.json",
+      "json_keys": [
+        "section_a2_fair_cpu_baselines.datasets.walmart-trips.problems.Proximal_DSFM_p1_TV.speedup_best_gpu_vs_cpu_lb"
+      ],
+      "json_units": {
+        "section_a2_fair_cpu_baselines.datasets.walmart-trips.problems.Proximal_DSFM_p1_TV.speedup_best_gpu_vs_cpu_lb": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 237.94580134011005
+    },
+    {
+      "id": "fair_cpu_lb_speedup_tags_p2_unw",
+      "description": "60s-cap lower-bound speedup vs pre-warmed compiled Numba CPU Seq-RCDM on tags-ask-ubuntu p=2 Unweighted",
+      "json_path": "results/stage0b_gate1_rework.json",
+      "json_keys": [
+        "section_a2_fair_cpu_baselines.datasets.tags-ask-ubuntu.problems.TrueQDSFM_p2_Unweighted.speedup_inc_vs_cpu_lb"
+      ],
+      "json_units": {
+        "section_a2_fair_cpu_baselines.datasets.tags-ask-ubuntu.problems.TrueQDSFM_p2_Unweighted.speedup_inc_vs_cpu_lb": "scalar"
+      },
+      "unit": "scalar",
+      "method_sr": 388.11656449190446
+    },
+    {
+      "id": "amazon_reviews_discrete_dsfm_90s_rel_disc_gap",
+      "description": "Full amazon-reviews (N=2.27M, R=4.29M, nnz=73.1M) Discrete DSFM 90s relative discrete gap (VBK OOM at 7.35B edges / 112 GB)",
+      "json_path": "results/stage0b_gate1_rework.json",
+      "json_keys": [
+        "section_a1_fused_admm_and_amz90.amazon_reviews_90s.Discrete_DSFM_90s.rel_disc_gap"
+      ],
+      "json_units": {
+        "section_a1_fused_admm_and_amz90.amazon_reviews_90s.Discrete_DSFM_90s.rel_disc_gap": "fraction"
+      },
+      "unit": "fraction",
+      "method_sr": 0.015048119574992453
+    },
+    {
+      "id": "trivago_symmetric_grid_phi_aon_wilcoxon_p",
+      "description": "Symmetric 7-point lambda-grid neutral phi_AON conductance on trivago-clicks (n=36 queries, BasePoly 0.0122 vs CE 0.0195, paired Wilcoxon p=2.56e-9)",
+      "json_path": "results/stage0b_gate1_rework.json",
+      "json_keys": [
+        "section_a3_unbiased_local_clustering.datasets.trivago-clicks.paired_stats.BasePoly_p2_sqrt_sym_vs_CE.phi_aon_at_best_lam.mean_a"
+      ],
+      "json_units": {
+        "section_a3_unbiased_local_clustering.datasets.trivago-clicks.paired_stats.BasePoly_p2_sqrt_sym_vs_CE.phi_aon_at_best_lam.mean_a": "fraction"
+      },
+      "unit": "fraction",
+      "method_sr": 0.012192318158044616
+    }
+  ],
+  "cold_water_four_questions": {
+    "q1_weakest_point": "Downstream ML gains are modeling-choice dependent (tuned CliqueExpansion_CG wins F1 on trivago & walmart, phi_AON on walmart & coauth-DBLP, and SSL accuracy on walmart 33.9% vs 31.0-31.6%). We retract the fixed-lambda=1.0 F1 claim and anchor the paper strictly as an exact million-scale GPU optimization engine + equal-kernel algorithmic phase diagram.",
+    "q2_fairness_and_precision": "Fused OverRelaxed_ADMM_1.5 matches Inc_rHPDHG ms/iter (0%-7%) with true Boyd consensus residual r_d = rho ||K^T(z-z_prev)||_2; CPU Seq-RCDM excludes 2.938s JIT warmup and certificate eval; inaccurate 10-step ameranis24a proxy and Warp-MNP/H3b are cleanly retired; amazon-reviews Discrete DSFM 45s (161.27) and 90s (48.83, rel=1.51%) disc_gaps are disclosed verbatim.",
+    "q3_stop_loss_check": "Fair compiled CPU speedup is 15.8x-257.9x exact (>26.2x->388.1x 60s lb), trivago neutral phi_AON improves -37.4% (p=2.56e-9, 35/0/1 wins), and equal-kernel phase diagram is sharp (Inc_rHPDHG sweeps 14/14 on p=2; FusedADMM sweeps 6/7 on p=1) on the shared 1.79x-8.46x Merge-Hull CUDA engine.",
+    "q4_stage1_next": "If Gate 1 passes, run A100 1:2 FP64 wall-clock scaling + FP32-warmstart-to-FP64 certification on amazon-reviews and add coauth-MAG-Geology."
+  }
+}

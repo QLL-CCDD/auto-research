@@ -112,6 +112,15 @@ class BasePolyLib:
         fn_h.argtypes = [ci64, vp, vp, vp, cd, cd, cd, vp]
         fn_h.restype = None
 
+        # Single-pass fused ADMM prep & post-prox kernels (G12 parity)
+        fn_ap = self.lib.launch_admm_prep_f64
+        fn_ap.argtypes = [ci64, vp, vp, vp, vp, cd, cd, vp, vp, vp]
+        fn_ap.restype = None
+
+        fn_az = self.lib.launch_admm_post_zu_f64
+        fn_az.argtypes = [ci64, vp, vp, cd, vp, vp, vp, vp]
+        fn_az.restype = None
+
     @classmethod
     def get(cls, so_path: Optional[str] = None) -> "BasePolyLib":
         if cls._instance is None:
