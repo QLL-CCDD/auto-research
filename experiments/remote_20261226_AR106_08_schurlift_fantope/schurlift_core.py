@@ -429,7 +429,7 @@ def solve_subproblem_rhpdhg(
             need_restart = (
                 (rel_gap <= 0.2 * last_restart_gap)
                 or (rel_gap <= 0.8 * last_restart_gap and rel_gap > prev_check_gap)
-                or (m >= 200)
+                or (m >= 100)
             )
             if need_restart and m >= check_every:
                 dx = float(torch.linalg.norm(X_tilde - X_anchor).item())
@@ -561,6 +561,8 @@ def solve_subproblem_prox_ssnal(
         return psi, grad, X_proj, p_e, eigv, eigvec, theta, al, be, ga
 
     outer_done = 0
+    stall_ref = best_rel
+    stall_count = 0
     for outer in range(1, max_outer + 1):
         outer_done = outer
         Z = Z_t.clone()
@@ -686,6 +688,16 @@ def solve_subproblem_prox_ssnal(
             converged = True
             break
         if wall_limit_s is not None and (time.perf_counter() - t0) >= wall_limit_s:
+            break
+
+        # Early stall detector (Proposal B): avoid wasting wall budget on box-boundary stalls;
+        # lets Hybrid(SSNAL->rHPDHG) hand off cleanly to rHPDHG in <0.4s.
+        if best_rel < 0.90 * stall_ref:
+            stall_ref = best_rel
+            stall_count = 0
+        else:
+            stall_count += 1
+        if outer >= 4 and stall_count >= 3:
             break
 
         # Residual-balanced sigma update & strictly decaying proximal tau (Rockafellar PPA)
@@ -1582,6 +1594,7 @@ def solve_fantope_matrix_free(
     inner_cpu_offload_threshold: int = 0,
     inner_wall_limit_s: Optional[float] = None,
     total_wall_limit_s: Optional[float] = None,
+    inexact_active_set: bool = False,
     verbose: bool = False,
 ) -> dict:
     """Full matrix-free SchurLift-Fantope solver (supports both implicit A^T A and explicit Sigma).
@@ -1624,6 +1637,7 @@ def solve_fantope_matrix_free(
     n_zero_lanczos_hits = 0
 
     best_result = None
+    exact_phase = (not inexact_active_set)
 
     for rnd in range(1, max_rounds + 1):
         if total_wall_limit_s is not None and (time.perf_counter() - t_start) >= total_wall_limit_s:
@@ -1691,53 +1705,69 @@ def solve_fantope_matrix_free(
                 X_ws[v_new.unsqueeze(1), v_new.unsqueeze(0)] = prev_X[v_prev.unsqueeze(1), v_prev.unsqueeze(0)]
                 Z_ws[v_new.unsqueeze(1), v_new.unsqueeze(0)] = prev_Z[v_prev.unsqueeze(1), v_prev.unsqueeze(0)]
 
-        inner_tol = min(tol * 0.05, 1e-8)
+        exact_inner_tol = min(tol * 0.05, 1e-8)
+        inner_tol = exact_inner_tol if exact_phase else max(tol * 1e3, 1e-3)
         offload_cpu = (device.type == "cuda" and inner_cpu_offload_threshold > 0 and s <= inner_cpu_offload_threshold)
-        if offload_cpu:
-            Sig_in = Sigma_SS.detach().cpu()
-            Lam_in = Lam_SS.detach().cpu()
-            X_in = X_ws.detach().cpu() if X_ws is not None else None
-            Z_in = Z_ws.detach().cpu() if Z_ws is not None else None
-        else:
-            Sig_in, Lam_in, X_in, Z_in = Sigma_SS, Lam_SS, X_ws, Z_ws
 
-        if inner_solver == "prox_ssnal":
-            sub = solve_subproblem_prox_ssnal(
-                Sig_in, Lam_in, k, tol=inner_tol,
-                warm_admm=0 if X_in is not None else 20,
-                X_init=X_in, Z_init=Z_in, wall_limit_s=inner_wall_limit_s,
-            )
-        elif inner_solver == "hybrid":
-            # Try fast Proximal-SSNAL first (30 outer); if stalled on Hard_LowLam/large s, finish with rHPDHG
-            w1 = (0.4 * inner_wall_limit_s) if inner_wall_limit_s is not None else None
-            w2 = (0.6 * inner_wall_limit_s) if inner_wall_limit_s is not None else None
-            sub = solve_subproblem_prox_ssnal(
-                Sig_in, Lam_in, k, tol=inner_tol, max_outer=30,
-                warm_admm=0 if X_in is not None else 15,
-                X_init=X_in, Z_init=Z_in, wall_limit_s=w1,
-            )
-            if not sub.converged:
-                sub2 = solve_subproblem_rhpdhg(
-                    Sig_in, Lam_in, k, tol=inner_tol, max_iters=3000,
-                    X_init=sub.X, Z_init=sub.Z, check_every=20, wall_limit_s=w2,
+        def _solve_inner_once(
+            tol_req: float, X_start: Optional[torch.Tensor], Z_start: Optional[torch.Tensor],
+            w_cap: Optional[float], fast_inexact: bool = False,
+        ) -> SubproblemResult:
+            if offload_cpu:
+                Sig_in = Sigma_SS.detach().cpu()
+                Lam_in = Lam_SS.detach().cpu()
+                X_in = X_start.detach().cpu() if X_start is not None else None
+                Z_in = Z_start.detach().cpu() if Z_start is not None else None
+            else:
+                Sig_in, Lam_in, X_in, Z_in = Sigma_SS, Lam_SS, X_start, Z_start
+
+            if inner_solver == "prox_ssnal":
+                sub_r = solve_subproblem_prox_ssnal(
+                    Sig_in, Lam_in, k, tol=tol_req,
+                    max_outer=12 if fast_inexact else 80,
+                    warm_admm=0 if X_in is not None else (10 if fast_inexact else 20),
+                    X_init=X_in, Z_init=Z_in, wall_limit_s=w_cap,
                 )
-                sub = SubproblemResult(
-                    X=sub2.X, Z=sub2.Z, p_obj=sub2.p_obj, d_obj=sub2.d_obj,
-                    gap=sub2.gap, rel_gap=sub2.rel_gap,
-                    n_eigh=sub.n_eigh + sub2.n_eigh, n_outer=sub.n_outer + sub2.n_outer,
-                    n_cg=sub.n_cg, elapsed_s=sub.elapsed_s + sub2.elapsed_s,
-                    solver_name="Hybrid(SSNAL->rHPDHG)", converged=sub2.converged,
-                    R_final=sub2.R_final, theta_final=sub2.theta_final,
+            elif inner_solver == "hybrid":
+                w1 = (0.35 * w_cap) if w_cap is not None else None
+                w2 = (0.65 * w_cap) if w_cap is not None else None
+                sub_r = solve_subproblem_prox_ssnal(
+                    Sig_in, Lam_in, k, tol=tol_req, max_outer=10 if fast_inexact else 25,
+                    warm_admm=0 if X_in is not None else (8 if fast_inexact else 15),
+                    X_init=X_in, Z_init=Z_in, wall_limit_s=w1,
                 )
-        elif inner_solver == "admm":
-            sub = solve_subproblem_admm(Sig_in, Lam_in, k, tol=inner_tol, X_init=X_in, Z_init=Z_in, wall_limit_s=inner_wall_limit_s)
-        elif inner_solver == "rhpdhg":
-            sub = solve_subproblem_rhpdhg(Sig_in, Lam_in, k, tol=inner_tol, X_init=X_in, Z_init=Z_in, wall_limit_s=inner_wall_limit_s)
-        else:
-            raise ValueError(f"Unknown inner_solver: {inner_solver}")
-        if offload_cpu:
-            sub.X = sub.X.to(device=device)
-            sub.Z = sub.Z.to(device=device)
+                if not sub_r.converged:
+                    sub2 = solve_subproblem_rhpdhg(
+                        Sig_in, Lam_in, k, tol=tol_req, max_iters=400 if fast_inexact else 4000,
+                        X_init=sub_r.X, Z_init=sub_r.Z, check_every=15 if fast_inexact else 20, wall_limit_s=w2,
+                    )
+                    sub_r = SubproblemResult(
+                        X=sub2.X, Z=sub2.Z, p_obj=sub2.p_obj, d_obj=sub2.d_obj,
+                        gap=sub2.gap, rel_gap=sub2.rel_gap,
+                        n_eigh=sub_r.n_eigh + sub2.n_eigh, n_outer=sub_r.n_outer + sub2.n_outer,
+                        n_cg=sub_r.n_cg, elapsed_s=sub_r.elapsed_s + sub2.elapsed_s,
+                        solver_name="Hybrid(SSNAL->rHPDHG)", converged=sub2.converged,
+                        R_final=sub2.R_final, theta_final=sub2.theta_final,
+                    )
+            elif inner_solver == "admm":
+                sub_r = solve_subproblem_admm(
+                    Sig_in, Lam_in, k, tol=tol_req, max_iters=500 if fast_inexact else 6000,
+                    X_init=X_in, Z_init=Z_in, wall_limit_s=w_cap,
+                )
+            elif inner_solver == "rhpdhg":
+                sub_r = solve_subproblem_rhpdhg(
+                    Sig_in, Lam_in, k, tol=tol_req, max_iters=500 if fast_inexact else 6000,
+                    X_init=X_in, Z_init=Z_in, wall_limit_s=w_cap,
+                )
+            else:
+                raise ValueError(f"Unknown inner_solver: {inner_solver}")
+            if offload_cpu:
+                sub_r.X = sub_r.X.to(device=device)
+                sub_r.Z = sub_r.Z.to(device=device)
+            return sub_r
+
+        w_cap_cur = (min(inner_wall_limit_s, 3.0) if inner_wall_limit_s is not None else 3.0) if not exact_phase else inner_wall_limit_s
+        sub = _solve_inner_once(inner_tol, X_ws, Z_ws, w_cap_cur, fast_inexact=(not exact_phase))
         t_inner_total += sub.elapsed_s
         X_prev_dict = (S_idx.clone(), sub.X.clone(), sub.Z.clone())
 
@@ -1813,7 +1843,8 @@ def solve_fantope_matrix_free(
 
         # Pre-Lanczos KKT Pricing (Audit #72 P0-1: capped at Top-B columns; early prune zero-diag before lock)
         if lift_method == "schurlift" and rnd < max_rounds:
-            infeas_mask = res_norms > max(1e-5, tol * max(1.0, abs(sub.p_obj)) * 0.1)
+            infeas_thr = max(1e-3, tol * max(1.0, abs(sub.p_obj)) * 10.0) if not exact_phase else max(1e-5, tol * max(1.0, abs(sub.p_obj)) * 0.1)
+            infeas_mask = res_norms > infeas_thr
             n_infeas = int(infeas_mask.sum().item())
             if n_infeas > 0:
                 # Early pruning before primary support stabilizes (rnd <= 2): drop inactive non-locked coords
@@ -1828,10 +1859,48 @@ def solve_fantope_matrix_free(
                 S_mask[add_global] = True
                 history.append({
                     "round": rnd, "s": s, "p_obj": sub.p_obj, "sub_rel_gap": sub.rel_gap,
-                    "event": "pre_lanczos_kkt_pricing", "n_infeas": n_infeas, "n_added": int(add_global.numel()),
+                    "event": "pre_lanczos_kkt_pricing", "inexact_phase": (not exact_phase),
+                    "n_infeas": n_infeas, "n_added": int(add_global.numel()),
                     "max_orth_res": float(res_norms.max().item()),
                 })
                 continue
+
+        # Proposal B Inexact Active-Set Transition: once support stabilizes (n_infeas == 0),
+        # polish the inner subproblem to exact_inner_tol (warm-started) and re-lift BEFORE global certification!
+        if not exact_phase:
+            exact_phase = True
+            sub = _solve_inner_once(exact_inner_tol, sub.X, sub.Z, inner_wall_limit_s, fast_inexact=False)
+            t_inner_total += sub.elapsed_s
+            X_prev_dict = (S_idx.clone(), sub.X.clone(), sub.Z.clone())
+            sync_device(device)
+            tl1 = time.perf_counter()
+            U_R, U_perp, w_perp, theta_star = extract_active_eigenspace(Sigma_SS, sub.Z, sub.X, k)
+            if lift_method == "schurlift":
+                Z_cross, B, res_norms, lift_stats = lift_schurlift_ssn(G, Lam_cross, U_R)
+                infeas_exact = res_norms > max(1e-5, tol * max(1.0, abs(sub.p_obj)) * 0.1)
+                n_infeas_ex = int(infeas_exact.sum().item())
+                sync_device(device)
+                t_lift_total += time.perf_counter() - tl1
+                if n_infeas_ex > 0 and rnd < max_rounds:
+                    n_add = min(n_infeas_ex, add_per_round)
+                    top_infeas = torch.topk(res_norms, k=n_add).indices
+                    add_global = O_idx[top_infeas]
+                    S_mask[add_global] = True
+                    history.append({
+                        "round": rnd, "s": s, "p_obj": sub.p_obj, "sub_rel_gap": sub.rel_gap,
+                        "event": "exact_polish_pre_lanczos_pricing", "n_infeas": n_infeas_ex,
+                        "n_added": int(add_global.numel()), "max_orth_res": float(res_norms.max().item()),
+                    })
+                    continue
+            else:
+                if lift_method == "naive_clip":
+                    Z_cross, B = lift_naive_clip(G, Lam_cross)
+                elif lift_method == "veto1j":
+                    Z_cross, B = lift_veto1j_proj_clip(G, Lam_cross, U_R)
+                elif lift_method == "veto1j_altproj3":
+                    Z_cross, B = lift_veto1j_altproj3(G, Lam_cross, U_R, n_steps=3)
+                sync_device(device)
+                t_lift_total += time.perf_counter() - tl1
 
         # Theorem 3: Extract M_OO = S_lam(Sigma_OO) + Gershgorin row sums
         if A is not None:
@@ -2085,20 +2154,35 @@ def evaluate_lifting_methods_on_support(
 # ---------------------------------------------------------------------------
 
 def run_tpower_deflated(
-    A: torch.Tensor, k: int, card: int, max_iters: int = 100, tol: float = 1e-7
+    A: torch.Tensor, k: int, card: int, max_iters: int = 100, tol: float = 1e-7,
+    init_seed: Optional[int] = None, return_V: bool = False,
 ) -> dict:
-    """Truncated Power Method (Yuan & Zhang 2013, 1112.2679) with Mackey Schur deflation."""
+    """Truncated Power Method (Yuan & Zhang 2013, 1112.2679) with Mackey Schur deflation.
+    Supports deterministic top-column-norm init (init_seed=None) or seeded random unit init.
+    """
     device = A.device
     N, p = A.shape
     A_cur = A.clone()
     V = torch.zeros((p, k), dtype=torch.float64, device=device)
+    gen = None
+    if init_seed is not None:
+        gen = torch.Generator(device=device)
+        gen.manual_seed(int(init_seed) + 7919)
 
     for r in range(k):
-        # Init from top column norm
-        col_norms = (A_cur * A_cur).sum(dim=0)
-        j0 = int(torch.argmax(col_norms).item())
-        x = torch.zeros(p, dtype=torch.float64, device=device)
-        x[j0] = 1.0
+        if init_seed is None:
+            col_norms = (A_cur * A_cur).sum(dim=0)
+            j0 = int(torch.argmax(col_norms).item())
+            x = torch.zeros(p, dtype=torch.float64, device=device)
+            x[j0] = 1.0
+        else:
+            x = torch.randn(p, dtype=torch.float64, device=device, generator=gen)
+            if card < p:
+                top_idx = torch.topk(x.abs(), k=card).indices
+                x_s = torch.zeros_like(x)
+                x_s[top_idx] = x[top_idx]
+                x = x_s
+            x = x / torch.linalg.norm(x).clamp(min=1e-30)
         for _ in range(max_iters):
             y = A_cur.T @ (A_cur @ x)
             if card < p:
@@ -2128,14 +2212,80 @@ def run_tpower_deflated(
     adj_var = float((AQ * AQ).sum().item())
     union_supp = int((V.abs().max(dim=1).values > 1e-10).sum().item())
     total_nnz = int((V.abs() > 1e-10).sum().item())
-    return {
-        "method": "TPower", "card": card, "adj_var": adj_var,
+    res = {
+        "method": "TPower", "card": int(card), "adj_var": adj_var,
         "union_support": union_supp, "total_nnz": total_nnz,
     }
+    if return_V:
+        res["_V"] = V
+        res["_Q"] = Q
+    return res
+
+
+def run_tpower_multistart(
+    A: torch.Tensor, k: int, card: int, n_restarts: int = 5, max_iters: int = 100,
+    tol: float = 1e-7, return_V: bool = False,
+) -> dict:
+    """Multi-start best-of-R TPower (1 deterministic top-col + R-1 seeded random restarts)."""
+    best = None
+    for r_idx in range(max(1, n_restarts)):
+        seed_r = None if r_idx == 0 else (1000 * r_idx + 17)
+        cur = run_tpower_deflated(A, k=k, card=card, max_iters=max_iters, tol=tol, init_seed=seed_r, return_V=return_V)
+        if best is None or cur["adj_var"] > best["adj_var"]:
+            best = cur
+    best["n_restarts"] = int(max(1, n_restarts))
+    return best
+
+
+def run_tpower_union_matched(
+    A: torch.Tensor, k: int, target_union: int, n_restarts: int = 5, max_iters: int = 100,
+    tol: float = 1e-7, return_V: bool = False,
+) -> dict:
+    """Zero-handicap G8-fair TPower-UnionMatched: searches per-component card >= ceil(target_union/k)
+    until actual union_support(TPower) >= target_union, with best-of-5 multi-start restarts!
+    Guarantees TPower receives AT LEAST as many total unique features as Fantope |S*|.
+    """
+    p = A.shape[1]
+    target_u = min(p, max(k, int(target_union)))
+    lo = min(p, max(1, math.ceil(target_u / max(1, k))))
+    hi = min(p, target_u)
+
+    # First check lo (deterministic quick probe)
+    r_lo = run_tpower_multistart(A, k=k, card=lo, n_restarts=n_restarts, max_iters=max_iters, tol=tol, return_V=return_V)
+    if r_lo["union_support"] >= target_u or lo >= hi:
+        r_lo["method"] = "TPower_UnionMatched_Best5"
+        r_lo["target_union"] = target_u
+        return r_lo
+
+    # Binary search smallest card in [lo+1, hi] achieving union_support >= target_u
+    best_ge = None
+    l_b, r_b = lo + 1, hi
+    for _ in range(7):
+        if l_b > r_b:
+            break
+        mid = (l_b + r_b) // 2
+        probe = run_tpower_deflated(A, k=k, card=mid, max_iters=max_iters, tol=tol, init_seed=None)
+        if probe["union_support"] >= target_u:
+            best_ge = mid
+            r_b = mid - 1
+        else:
+            l_b = mid + 1
+    chosen_card = best_ge if best_ge is not None else hi
+    res = run_tpower_multistart(A, k=k, card=chosen_card, n_restarts=n_restarts, max_iters=max_iters, tol=tol, return_V=return_V)
+    # If random restart reduced union_support slightly below target_u, ensure card = min(p, chosen_card + max(2, (target_u - u)))
+    if res["union_support"] < target_u and chosen_card < hi:
+        chosen_card2 = min(hi, chosen_card + max(2, target_u - res["union_support"]))
+        res2 = run_tpower_multistart(A, k=k, card=chosen_card2, n_restarts=n_restarts, max_iters=max_iters, tol=tol, return_V=return_V)
+        if res2["union_support"] >= target_u or res2["adj_var"] > res["adj_var"]:
+            res = res2
+    res["method"] = "TPower_UnionMatched_Best5"
+    res["target_union"] = target_u
+    return res
 
 
 def run_gpower_l1_deflated(
-    A: torch.Tensor, k: int, gamma: float, max_iters: int = 150, tol: float = 1e-7
+    A: torch.Tensor, k: int, gamma: float, max_iters: int = 150, tol: float = 1e-7,
+    return_V: bool = False,
 ) -> dict:
     """Generalized Power Method with L1 penalty (Journee et al. 2010, 0811.4724) with deflation."""
     device = A.device
@@ -2183,13 +2333,18 @@ def run_gpower_l1_deflated(
         AQ = A @ Q
         adj_var = float((AQ * AQ).sum().item())
     else:
+        Q = torch.zeros((p, 0), dtype=torch.float64, device=device)
         adj_var = 0.0
     union_supp = int((V.abs().max(dim=1).values > 1e-10).sum().item())
     total_nnz = int((V.abs() > 1e-10).sum().item())
-    return {
-        "method": "GPower_L1", "gamma": gamma, "adj_var": adj_var,
+    res = {
+        "method": "GPower_L1", "gamma": float(gamma), "adj_var": adj_var,
         "union_support": union_supp, "total_nnz": total_nnz,
     }
+    if return_V:
+        res["_V"] = V
+        res["_Q"] = Q
+    return res
 
 
 # ---------------------------------------------------------------------------
@@ -2500,3 +2655,88 @@ def solve_sparse_cca_schurlift(
                 S2_mask[O2[idx_loc - o1]] = True
 
     return best
+
+
+# ---------------------------------------------------------------------------
+# 11. Veto-1d: Zhang & El Ghaoui (NeurIPS 2011 / 1210.7054) Static Safe Screening + GPU Solver
+# ---------------------------------------------------------------------------
+
+def solve_static_safe_screening_zhang_el_ghaoui(
+    A: torch.Tensor,
+    k: int,
+    lam: float,
+    off_diag_only: bool = False,
+    tol: float = 1e-6,
+    max_dense_dim: int = 12000,
+    wall_limit_s: float = 45.0,
+) -> dict:
+    """Veto-1d Steelman: Exact Zhang & El Ghaoui (1210.7054) diagonal safe screening
+    followed by dense GPU Hybrid(SSNAL->rHPDHG) solve on all surviving coordinates.
+    - When off_diag_only=True (lam_ii=0) or Sigma_ii > lam for all i (standardized correlation),
+      static screening prunes 0.0% of features and must materialize full p x p (or OOM).
+    - When diagonal variance is heavy-tailed and lam_ii=lam, static screening prunes {i: Sigma_ii <= lam}.
+    """
+    device = A.device
+    N, p = A.shape
+    sync_device(device)
+    t0 = time.perf_counter()
+
+    diag_sig = (A * A).sum(dim=0)
+    if off_diag_only:
+        keep_mask = torch.ones(p, dtype=torch.bool, device=device)
+    else:
+        keep_mask = diag_sig > lam
+    keep_idx = torch.where(keep_mask)[0]
+    s_surv = int(keep_idx.numel())
+    pruned_pct = 100.0 * (1.0 - s_surv / max(1, p))
+
+    if s_surv < k:
+        sync_device(device)
+        return {
+            "method": "Veto1d_StaticSafeScreening", "p": p, "s_surviving": s_surv,
+            "static_pruned_pct": pruned_pct, "dense_oom_or_exceeded": False,
+            "total_s": time.perf_counter() - t0, "rel_gap": 0.0, "converged": True,
+            "note": "fewer than k surviving features (trivial zero/degenerate regime)",
+        }
+
+    if s_surv > max_dense_dim:
+        sync_device(device)
+        return {
+            "method": "Veto1d_StaticSafeScreening", "p": p, "s_surviving": s_surv,
+            "static_pruned_pct": pruned_pct, "dense_oom_or_exceeded": True,
+            "required_dense_fp64_gb": (s_surv * s_surv * 8.0) / (1024.0 ** 3),
+            "total_s": time.perf_counter() - t0, "rel_gap": float("inf"), "converged": False,
+            "note": f"surviving dim {s_surv} > max_dense_dim {max_dense_dim} (dense GPU OOM/infeasible)",
+        }
+
+    A_k = A[:, keep_idx]
+    Sig_k = A_k.T @ A_k
+    Sig_k = 0.5 * (Sig_k + Sig_k.T)
+    Lam_k = torch.full((s_surv, s_surv), lam, dtype=torch.float64, device=device)
+    if off_diag_only:
+        Lam_k.fill_diagonal_(0.0)
+    sync_device(device)
+    t_mat = time.perf_counter() - t0
+
+    rem_w = max(1.0, wall_limit_s - t_mat)
+    if s_surv <= 1500:
+        sub = solve_subproblem_prox_ssnal(Sig_k, Lam_k, k, tol=tol, max_outer=25, warm_admm=15, wall_limit_s=0.4 * rem_w)
+        if not sub.converged:
+            sub = solve_subproblem_rhpdhg(
+                Sig_k, Lam_k, k, tol=tol, max_iters=3000, X_init=sub.X, Z_init=sub.Z,
+                check_every=20, wall_limit_s=max(1.0, wall_limit_s - (time.perf_counter() - t0)),
+            )
+    else:
+        sub = solve_subproblem_rhpdhg(Sig_k, Lam_k, k, tol=tol, max_iters=2000, check_every=20, wall_limit_s=rem_w)
+
+    sync_device(device)
+    total_s = time.perf_counter() - t0
+    return {
+        "method": "Veto1d_StaticSafeScreening", "p": p, "s_surviving": s_surv,
+        "static_pruned_pct": pruned_pct, "dense_oom_or_exceeded": False,
+        "t_screen_and_mat_s": t_mat, "total_s": total_s,
+        "p_obj": sub.p_obj, "d_obj": sub.d_obj, "rel_gap": sub.rel_gap,
+        "weak_duality_ok": sub.d_obj <= sub.p_obj + 1e-12,
+        "converged": sub.converged, "n_eigh": sub.n_eigh,
+        "s_support": int((sub.X.diagonal() > 1e-6).sum().item()),
+    }

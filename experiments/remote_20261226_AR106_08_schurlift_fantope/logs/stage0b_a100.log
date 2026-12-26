@@ -1,0 +1,91 @@
+AR106-08 Stage-0b starting on cuda (NVIDIA A100-SXM4-80GB), torch=2.8.0+cu128, allow_tf32=False, resume=True
+
+=== BLOCK S1: Same-A100 End-to-End Veto-1a/1b/1c/1d/1g & Proposal B Ablation ===
+/home/ma-user/work/qll/ar-exp/AR106-08/src/schurlift_core.py:1206: UserWarning: Sparse CSR tensor support is in beta state. If you miss a functionality in the sparse tensor support, please submit a feature request to https://github.com/pytorch/pytorch/issues. (Triggered internally at /pytorch/aten/src/ATen/SparseCsrTensorImpl.cpp:53.)
+  csr_mat = coo.to_sparse_csr()
+  [S1 Spiked_p2k_N600_k3 s=101] Ours_Inex=2.72s(g=2.4e-09,sf=29) | ExactRnd=2.38s(0.87x) | Naive=2.43s(c=True,sf=88) | ADMM=13.11s(c=True) | rHPDHG=6.78s(c=True) | Static1d=30.35s(scr=0.0%,c=False) | Stream1g=1.66s
+  [S1 Spiked_p2k_N600_k3 s=102] Ours_Inex=1.48s(g=3.3e-09,sf=64) | ExactRnd=0.88s(0.59x) | Naive=1.30s(c=True,sf=64) | ADMM=25.15s(c=True) | rHPDHG=10.90s(c=True) | Static1d=30.45s(scr=0.0%,c=False) | Stream1g=1.60s
+  [S1 Spiked_p2k_N600_k3 s=103] Ours_Inex=0.68s(g=2.2e-11,sf=64) | ExactRnd=0.61s(0.89x) | Naive=0.94s(c=True,sf=88) | ADMM=12.52s(c=True) | rHPDHG=8.02s(c=True) | Static1d=24.40s(scr=0.0%,c=True) | Stream1g=0.77s
+  [S1 StdCorr_OffDiag_p4k_N600_k3 s=101] Ours_Inex=1.20s(g=3.3e-10,sf=29) | ExactRnd=1.40s(1.17x) | Naive=1.21s(c=True,sf=112) | ADMM=15.11s(c=True) | rHPDHG=15.71s(c=True) | Static1d=34.58s(scr=0.0%,c=False) | Stream1g=1.89s
+  [S1 StdCorr_OffDiag_p4k_N600_k3 s=102] Ours_Inex=1.23s(g=6.7e-09,sf=28) | ExactRnd=1.21s(0.98x) | Naive=1.19s(c=True,sf=112) | ADMM=12.00s(c=True) | rHPDHG=10.38s(c=True) | Static1d=30.49s(scr=0.0%,c=False) | Stream1g=1.77s
+  [S1 StdCorr_OffDiag_p4k_N600_k3 s=103] Ours_Inex=1.63s(g=1.5e-11,sf=98) | ExactRnd=1.53s(0.94x) | Naive=0.72s(c=True,sf=88) | ADMM=4.42s(c=True) | rHPDHG=9.62s(c=True) | Static1d=34.06s(scr=0.0%,c=False) | Stream1g=2.31s
+  [S1 DenseBg_p2k_N600_k3 s=101] Ours_Inex=1.75s(g=1.6e-11,sf=29) | ExactRnd=1.71s(0.97x) | Naive=1.61s(c=True,sf=88) | ADMM=13.01s(c=True) | rHPDHG=8.10s(c=True) | Static1d=30.17s(scr=0.0%,c=False) | Stream1g=1.80s
+  [S1 DenseBg_p2k_N600_k3 s=102] Ours_Inex=0.91s(g=2.2e-10,sf=64) | ExactRnd=0.93s(1.02x) | Naive=0.84s(c=True,sf=64) | ADMM=25.37s(c=True) | rHPDHG=11.62s(c=True) | Static1d=30.13s(scr=0.0%,c=False) | Stream1g=1.04s
+  [S1 DenseBg_p2k_N600_k3 s=103] Ours_Inex=0.54s(g=1.3e-09,sf=64) | ExactRnd=0.48s(0.89x) | Naive=0.70s(c=True,sf=88) | ADMM=12.40s(c=True) | rHPDHG=6.75s(c=True) | Static1d=22.44s(scr=0.0%,c=True) | Stream1g=0.59s
+  [S1 RCV1_p47k_Raw_lam1.8 s=0] Ours_Inex=4.30s(g=1.8e-10,sf=60) | ExactRnd=13.11s(3.05x) | Naive=10.47s(c=True,sf=175) | ADMM=50.77s(c=False) | rHPDHG=11.92s(c=True) | Static1d=43.46s(scr=95.4%,c=True) | Stream1g=7.06s
+  [S1 RCV1_p13.8k_Corr_OffDiag_lam0.75 s=0] Ours_Inex=2.22s(g=2.5e-10,sf=438) | ExactRnd=2.22s(1.00x) | Naive=2.89s(c=True,sf=512) | ADMM=14.39s(c=True) | rHPDHG=20.72s(c=True) | Static1d=OOM(scr=0.0%,c=False) | Stream1g=23.52s
+
+=== BLOCK S2: Zero-Handicap G8 Nonconvex Steelmen (Overlapping Multi-Factor + Distractor, 3 Seeds) ===
+  [S2 seed=101] SubspaceErr: Ours=0.971(u=50,gap=2.1e-09) | TPower-UM=2.108(u=51,c=17) | TPower-PC=2.134(u=48) | GPower-GE=2.449(u=116) | DensePCA=2.139 | Reduc vs TP-UM=+53.9%
+  [S2 seed=102] SubspaceErr: Ours=1.010(u=50,gap=7.4e-09) | TPower-UM=2.083(u=51,c=17) | TPower-PC=2.069(u=48) | GPower-GE=2.006(u=148) | DensePCA=2.139 | Reduc vs TP-UM=+51.5%
+  [S2 seed=103] SubspaceErr: Ours=1.089(u=46,gap=9.4e-09) | TPower-UM=2.113(u=48,c=16) | TPower-PC=2.123(u=45) | GPower-GE=2.449(u=74) | DensePCA=2.158 | Reduc vs TP-UM=+48.5%
+
+=== BLOCK S3: Full 8-Dataset Real High-Dim Suite (Proposal B Inexact Active-Set + G8 Fair TPower-UnionMatched) ===
+
+--- Real Dataset: RCV1_p47k_N2000_Raw (N=2000, p=47,236, off_diag=False) ---
+  PCA top-3=409.06 (3.0%), diag_max=61.46, lam_grid=[5.0, 3.0, 1.8]
+  lam=5.000 | scr=99.1% | |S*|=25(fin=55,r=4) | PureInex=37.97s(in=36.24,ext=0.73) | gap=1.8e-07(deterministic_sound_gershgorin_schur) | MB=2799 | Var: Ours=61.2% vs TP-UM(u=26)=64.9% (-3.7pp) vs GP-GE(u=25)=65.1%
+  lam=3.000 | scr=97.6% | |S*|=39(fin=72,r=3) | PureInex=32.01s(in=31.37,ext=0.03) | gap=9.3e-07(deterministic_sound_gershgorin_schur) | MB=3081 | Var: Ours=70.4% vs TP-UM(u=40)=70.1% (+0.3pp) vs GP-GE(u=44)=69.2%
+  lam=1.800 | scr=95.4% | |S*|=57(fin=60,r=2) | PureInex=4.60s(in=3.93,ext=0.15) | gap=1.8e-10(fp64_block_lanczos_numerical) | MB=3060 | Var: Ours=75.4% vs TP-UM(u=92)=72.9% (+2.5pp) vs GP-GE(u=70)=72.1%
+
+--- Real Dataset: RCV1_p13845_N2000_Corr_OffDiag (N=2000, p=13,845, off_diag=True) ---
+  PCA top-3=437.54 (3.2%), diag_max=1.00, lam_grid=[0.75, 0.55, 0.45]
+  lam=0.750 | scr=0.0% | |S*|=374(fin=438,r=9) | PureInex=2.10s(in=0.97,ext=0.32) | gap=2.5e-10(deterministic_sound_gershgorin_schur) | MB=1640 | Var: Ours=83.7% vs TP-UM(u=373)=50.3% (+33.4pp) vs GP-GE(u=402)=22.5%
+  lam=0.550 | scr=0.0% | |S*|=505(fin=581,r=13) | PureInex=29.63s(in=27.51,ext=0.38) | gap=2.6e-10(deterministic_sound_gershgorin_schur) | MB=1715 | Var: Ours=90.7% vs TP-UM(u=502)=47.2% (+43.4pp) vs GP-GE(u=677)=18.7%
+  lam=0.450 | scr=0.0% | |S*|=526(fin=653,r=17) | PureInex=28.97s(in=26.43,ext=0.35) | gap=7.1e-09(deterministic_sound_gershgorin_schur) | MB=1752 | Var: Ours=92.7% vs TP-UM(u=521)=47.3% (+45.4pp) vs GP-GE(u=677)=18.7%
+
+--- Real Dataset: PBMC3k_p13714_Raw (N=2700, p=13,714, off_diag=False) ---
+  PCA top-3=999.40 (7.3%), diag_max=25.21, lam_grid=[9.5, 5.5, 2.9, 1.6]
+  lam=9.500 | scr=99.6% | |S*|=20(fin=51,r=3) | PureInex=23.63s(in=22.98,ext=0.02) | gap=6.2e-09(deterministic_sound_gershgorin_schur) | MB=1454 | Var: Ours=21.9% vs TP-UM(u=21)=23.4% (-1.5pp) vs GP-GE(u=39)=28.3%
+  lam=5.500 | scr=96.9% | |S*|=49(fin=81,r=3) | PureInex=10.62s(in=10.25,ext=0.02) | gap=8.1e-09(deterministic_sound_gershgorin_schur) | MB=1458 | Var: Ours=33.3% vs TP-UM(u=51)=35.6% (-2.3pp) vs GP-GE(u=67)=36.9%
+  lam=2.900 | scr=90.9% | |S*|=118(fin=121,r=4) | PureInex=6.69s(in=6.06,ext=0.02) | gap=3.8e-09(fp64_block_lanczos_numerical) | MB=1730 | Var: Ours=45.7% vs TP-UM(u=129)=50.7% (-5.0pp) vs GP-GE(u=194)=52.7%
+  lam=1.600 | scr=82.2% | |S*|=257(fin=263,r=11) | PureInex=47.77s(in=45.18,ext=0.06) | gap=8.1e-07(fp64_block_lanczos_numerical) | MB=1789 | Var: Ours=56.8% vs TP-UM(u=252)=62.7% (-5.9pp) vs GP-GE(u=316)=60.6%
+
+--- Real Dataset: PBMC3k_p13714_Corr_OffDiag (N=2700, p=13,714, off_diag=True) ---
+  PCA top-3=245.23 (1.8%), diag_max=1.00, lam_grid=[0.55, 0.45, 0.38]
+  lam=0.550 | scr=0.0% | |S*|=58(fin=79,r=6) | PureInex=23.89s(in=22.62,ext=0.17) | gap=4.4e-09(fp64_block_lanczos_numerical) | MB=1716 | Var: Ours=11.9% vs TP-UM(u=57)=9.7% (+2.2pp) vs GP-GE(u=77)=4.0%
+  lam=0.450 | scr=0.0% | |S*|=97(fin=171,r=10) | PureInex=35.70s(in=33.38,ext=0.39) | gap=5.1e-10(fp64_block_lanczos_numerical) | MB=1754 | Var: Ours=17.0% vs TP-UM(u=96)=13.8% (+3.2pp) vs GP-GE(u=167)=5.4%
+  lam=0.380 | scr=0.0% | |S*|=71(fin=83,r=5) | PureInex=75.64s(in=25.47,ext=0.09) | gap=4.5e-01(fp64_block_lanczos_numerical) | MB=1715 | Var: Ours=12.0% vs TP-UM(u=72)=12.8% (-0.9pp) vs GP-GE(u=77)=4.0%
+
+--- Real Dataset: Gisette_p5000_N1000_Raw (N=1000, p=5,000, off_diag=False) ---
+  PCA top-3=582.94 (12.4%), diag_max=3.12, lam_grid=[4.5, 3.0, 2.0]
+  lam=4.500 | scr=100.0% | |S*|=3(fin=1016,r=18) | PureInex=41.21s(in=35.96,ext=0.04) | gap=1.0e+00(fp64_block_lanczos_numerical) | MB=543 | Var: Ours=1.6% vs TP-UM(u=3)=1.6% (+0.0pp) vs GP-GE(u=5)=2.3%
+  lam=3.000 | scr=99.3% | |S*|=3(fin=64,r=1) | PureInex=0.31s(in=0.29,ext=0.00) | gap=-8.9e-16(deterministic_sound_gershgorin_schur) | MB=157 | Var: Ours=1.6% vs TP-UM(u=3)=1.6% (+0.0pp) vs GP-GE(u=5)=2.3%
+  lam=2.000 | scr=82.9% | |S*|=18(fin=54,r=3) | PureInex=5.09s(in=4.48,ext=0.05) | gap=3.3e-09(fp64_block_lanczos_numerical) | MB=652 | Var: Ours=6.9% vs TP-UM(u=18)=6.7% (+0.2pp) vs GP-GE(u=64)=12.6%
+
+--- Real Dataset: Arcene_p10k_N100_Calibrated (N=100, p=10,000, off_diag=False) ---
+  PCA top-3=7271.72 (72.7%), diag_max=15.91, lam_grid=[10.0, 8.0, 5.0]
+  lam=10.000 | scr=99.3% | |S*|=88(fin=139,r=3) | PureInex=28.67s(in=28.08,ext=0.01) | gap=1.0e-08(deterministic_sound_gershgorin_schur) | MB=572 | Var: Ours=10.1% vs TP-UM(u=87)=11.6% (-1.5pp) vs GP-GE(u=178)=15.1%
+  lam=8.000 | scr=98.6% | |S*|=163(fin=213,r=5) | PureInex=42.12s(in=41.18,ext=0.01) | gap=1.2e-07(deterministic_sound_gershgorin_schur) | MB=613 | Var: Ours=16.3% vs TP-UM(u=162)=15.1% (+1.2pp) vs GP-GE(u=178)=15.1%
+  lam=5.000 | scr=95.7% | |S*|=560(fin=632,r=14) | PureInex=89.37s(in=85.55,ext=0.09) | gap=2.6e-05(fp64_block_lanczos_numerical) | MB=767 | Var: Ours=33.3% vs TP-UM(u=610)=37.5% (-4.2pp) vs GP-GE(u=648)=34.1%
+
+--- Real Dataset: Dorothea_p100000_N1150_Raw (N=1150, p=100,000, off_diag=False) ---
+  PCA top-3=2423.87 (2.6%), diag_max=20.24, lam_grid=[13.153, 9.106, 6.071]
+  lam=13.153 | scr=100.0% | |S*|=4(fin=64,r=1) | PureInex=0.35s(in=0.18,ext=0.03) | gap=1.2e-16(deterministic_sound_gershgorin_schur) | MB=2863 | Var: Ours=2.2% vs TP-UM(u=6)=2.3% (-0.0pp) vs GP-GE(u=4)=2.2%
+  lam=9.106 | scr=99.9% | |S*|=4(fin=64,r=1) | PureInex=0.33s(in=0.27,ext=0.02) | gap=2.6e-16(deterministic_sound_gershgorin_schur) | MB=3369 | Var: Ours=2.2% vs TP-UM(u=6)=2.3% (-0.0pp) vs GP-GE(u=4)=2.2%
+  lam=6.071 | scr=99.3% | |S*|=9(fin=96,r=2) | PureInex=1.03s(in=0.66,ext=0.04) | gap=1.5e-10(deterministic_sound_gershgorin_schur) | MB=3474 | Var: Ours=3.4% vs TP-UM(u=9)=2.3% (+1.1pp) vs GP-GE(u=2130)=30.2%
+
+--- Real Dataset: 20Newsgroups_p130107_N2000_Raw (N=2000, p=130,107, off_diag=False) ---
+  PCA top-3=5259.55 (11.7%), diag_max=2359.96, lam_grid=[25.0, 12.0, 6.0]
+  lam=25.000 | scr=99.9% | |S*|=57(fin=235,r=7) | PureInex=87.38s(in=84.14,ext=0.19) | gap=7.5e-07(deterministic_sound_gershgorin_schur) | MB=7276 | Var: Ours=92.2% vs TP-UM(u=48)=93.9% (-1.6pp) vs GP-GE(u=48)=91.8%
+  lam=12.000 | scr=99.6% | |S*|=100(fin=308,r=7) | PureInex=86.65s(in=82.99,ext=0.28) | gap=8.2e-07(deterministic_sound_gershgorin_schur) | MB=7756 | Var: Ours=95.1% vs TP-UM(u=89)=96.4% (-1.3pp) vs GP-GE(u=48)=91.8%
+  lam=6.000 | scr=99.2% | |S*|=172(fin=386,r=10) | PureInex=83.41s(in=79.52,ext=0.15) | gap=5.5e-07(deterministic_sound_gershgorin_schur) | MB=8327 | Var: Ours=96.7% vs TP-UM(u=139)=97.4% (-0.6pp) vs GP-GE(u=48)=91.8%
+
+=== BLOCK S4: 3-Seed [101,102,103] Ultra-High-Dim Scaling (p=20k..100k) & Sparse CCA ===
+  [S4 Synth_p20k_N1000_k4 s=101] t=2.12s (ext=0.11,in=1.96) | |S*|=37(fin=64) | gap=1.8e-09 (deterministic_sound_gershgorin_schur) | MB=1276
+  [S4 Synth_p20k_N1000_k4 s=102] t=1.88s (ext=0.13,in=1.45) | |S*|=39(fin=41) | gap=2.7e-09 (deterministic_sound_gershgorin_schur) | MB=1261
+  [S4 Synth_p20k_N1000_k4 s=103] t=0.90s (ext=0.11,in=0.67) | |S*|=39(fin=40) | gap=2.7e-10 (deterministic_sound_gershgorin_schur) | MB=1260
+  [S4 Synth_p50k_N1000_k4 s=101] t=18.71s (ext=1.09,in=17.30) | |S*|=39(fin=64) | gap=1.0e-07 (deterministic_sound_gershgorin_schur) | MB=2023
+  [S4 Synth_p50k_N1000_k4 s=102] t=13.61s (ext=0.56,in=12.77) | |S*|=39(fin=42) | gap=1.0e-08 (deterministic_sound_gershgorin_schur) | MB=1992
+  [S4 Synth_p50k_N1000_k4 s=103] t=1.58s (ext=0.58,in=0.60) | |S*|=39(fin=40) | gap=1.7e-10 (deterministic_sound_gershgorin_schur) | MB=1989
+  [S4 Synth_p100k_N1000_k4 s=101] t=5.10s (ext=1.95,in=2.97) | |S*|=40(fin=64) | gap=3.2e-09 (deterministic_sound_gershgorin_schur) | MB=3270
+  [S4 Synth_p100k_N1000_k4 s=102] t=15.87s (ext=2.09,in=13.44) | |S*|=43(fin=44) | gap=4.5e-07 (deterministic_sound_gershgorin_schur) | MB=3209
+  [S4 Synth_p100k_N1000_k4 s=103] t=3.47s (ext=1.91,in=1.33) | |S*|=40(fin=40) | gap=6.9e-09 (deterministic_sound_gershgorin_schur) | MB=3197
+  [S4 Synth_p10k_N1000_StdCorr_OffDiag s=101] t=1.89s (ext=0.09,in=1.35) | |S*|=40(fin=40) | gap=1.7e-09 (deterministic_sound_gershgorin_schur) | MB=1026
+  [S4 Synth_p10k_N1000_StdCorr_OffDiag s=102] t=2.08s (ext=0.08,in=1.60) | |S*|=42(fin=43) | gap=6.8e-11 (deterministic_sound_gershgorin_schur) | MB=1026
+  [S4 Synth_p10k_N1000_StdCorr_OffDiag s=103] t=0.79s (ext=0.04,in=0.38) | |S*|=40(fin=41) | gap=2.6e-11 (deterministic_sound_gershgorin_schur) | MB=1026
+  [S4 SparseCCA s=101] SchurLift=3.35s(g=4.8e-09,MB=174) vs Dense=25.73s(g=1.3e-02,c=False,MB=2258) | speedup=7.7x
+  [S4 SparseCCA s=102] SchurLift=1.41s(g=2.1e-10,MB=417) vs Dense=25.41s(g=7.3e-03,c=False,MB=2503) | speedup=18.1x
+  [S4 SparseCCA s=103] SchurLift=0.72s(g=6.9e-09,MB=418) vs Dense=25.95s(g=1.9e-03,c=False,MB=2503) | speedup=36.1x
+
+STAGE-0B COMPLETE! Saved to /home/ma-user/work/qll/ar-exp/AR106-08/results/stage0b_schurlift_full.json (total=2081.0s = 0.5781 GPUh)
