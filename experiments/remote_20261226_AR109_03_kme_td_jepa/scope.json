@@ -1,0 +1,58 @@
+{
+  "id": "AR109-03",
+  "slug": "kme_td_jepa",
+  "lane": "AR109",
+  "track": "jepa_wm_transfer",
+  "date": "2026-12-26",
+  "title": "KME-TD-JEPA: Kernel-Mean Successor Representations for Zero-Shot Reinforcement Learning with Latent World Models",
+  "brief": {
+    "loss": "Unsupervised zero-shot reinforcement learning methods—Forward-Backward (FB) representations (arXiv:2103.07945, arXiv:2209.14935), TD-JEPA (ICLR 2026 Oral, arXiv:2510.00739), and Sparse-TD-JEPA (ICLR 2027, arXiv:2610.14400)—project downstream rewards onto a compact linear basis r(s) ~ psi(s)^T z_r (d_psi=50, verified verbatim in facebookresearch/td_jepa/metamotivo/agents/td_jepa/agent.py) and predict only first-moment expected successor features T_phi(phi(s),a,z) ~ E[sum gamma^t psi(s_t)]. This induces a severe span-versus-control bottleneck on non-navigation manipulation and clustered offline benchmarks: (1) low-dimensional linear projection smears localized, sparse, and nonlinear manipulation rewards across background states, leaving 54%-94% unsolved gaps on OGBench manipulation (cube-single 34.2%/46.0%, scene 38.4%/43.4%, puzzle-3x3 15.6%/22.0%, cube-double 3.6%/6.4%) and 47%-85% gaps on ExORL Jaco (FB 21-32, BREEZE 74-132, omitted by TD-JEPA/Sparse-TD-JEPA); (2) first-moment successor prediction aliases multimodal occupancy distributions on clustered offline data (ExORL Quadruped-PROTO drops 725->222, Walker-DIAYN drops 693->338) into off-manifold mean barycenters; and (3) naively scaling d_psi from 50 to 512 breaks TD-JEPA's batch covariance _orth_loss (agent.py:L238, batch_size=256 < 512 rank-deficient), overfits finite-sample test-time least squares, and suffers uniform sphere task concentration.",
+    "prior": "TD-JEPA (Bagatella et al., ICLR 2026 Oral, arXiv:2510.00739); Sparse-TD-JEPA (Nakshbandi et al., ICLR 2027, arXiv:2610.14400); K-JEPA (ICLR 2027, openreview:GMRGQIf7n4); Distributional Analogue to the Successor Representation / DSM (Wiltzer et al., ICML 2024 Spotlight, arXiv:2402.08530); DiSPOs (Zhu et al., NeurIPS 2024, arXiv:2403.06328); Beyond the Mean: Gaussian Distributional Successor Features / GDSF (Zhao et al., IJCAI 2026); Forward-Backward Representations / FB (Touati & Ollivier, NeurIPS 2021, arXiv:2103.07945; ICLR 2023, arXiv:2209.14935); VC-FB / MC-FB (Jeen et al., NeurIPS 2024, arXiv:2309.15178); BREEZE (Zheng et al., NeurIPS 2025, arXiv:2510.15382); Zero-Shot Off-Policy Learning / ZOL (Asadulaev et al., ICML 2026, arXiv:2602.01962); Soft-FB (Bagatella et al., RLC 2026, arXiv:2602.06769); RLDP (Jajoo et al., ICLR 2026, arXiv:2603.15857); Proto Successor Measure / PSM (Agarwal et al., ICML 2025, arXiv:2411.19418); HILP (Park et al., ICML 2024, arXiv:2402.15567); Improving Zero-Shot Offline RL via Behavioral Task Sampling (ICML 2026, openreview:VqXCLPKdrp); Switching Successor Measures (arXiv:2605.13207); ABI (arXiv:2611.30636); KerJEPA (arXiv:2512.19605); Modelling Transition Dynamics in MDPs with RKHS Embeddings (Grunewalder et al., ICML 2012, arXiv:1206.4655); Hilbert Space Embeddings of PSRs (Boots et al., UAI 2013, arXiv:1309.6819); SPEDER (Ren et al., ICLR 2023, arXiv:2208.09515); DiffSR (Shribak et al., NeurIPS 2024, arXiv:2406.16121); Nonparametric Bellman Mappings with RFF (Akiyama & Slavakis, arXiv:2503.16192); KE-DRL (Mohammadi et al., arXiv:2601.18952); Overcoming Spectral Bias in Neural Value Approximation (Yang et al., NeurIPS 2022, arXiv:2206.04672); ExORL (Yarats et al., arXiv:2201.13425); OGBench (Park et al., arXiv:2410.20092).",
+    "gap": "No prior zero-shot RL or latent world-model method decouples compact orthonormality-regularized base encoders phi(s), psi(s) in R^50 (preserving well-conditioned _orth_loss even at B=256) from a multi-scale characteristic Random Fourier Feature (RFF) RKHS lifting Phi(psi(s)) = [alpha_0 u; alpha_1 Phi_{sigma_1}(u); ...; alpha_L Phi_{sigma_L}(u)] in R^512 so that the deterministic TD-JEPA predictor T_phi estimates the injective Conditional Kernel Mean Embedding (CKME) of the discounted successor occupancy measure M^pi(s,a,.), paired with a trainable compact task-conditioning bottleneck c = Enc_task(w) trained under lifted linear + localized-kernel task priors and closed-form <5ms Generalized Cross-Validation (GCV) Kernel Ridge Regression at test time. We establish strict subspace dominance over d=50 linear spans (Theorem 1), characteristic injectivity on multimodal occupancy measures with exact Bellman Q-linearity (Theorem 2), finite-sample RFF+KRR generalization bounds avoiding d=512 overfitting (Theorem 3), and covariance-conditioning preservation under decoupled _orth_loss (Proposition 4).",
+    "baseline": "B0_TDJEPA_d50 (official facebookresearch/td_jepa d_psi=50 linear OLS readout, K=1 and matched K=16 reranking); S1_SparseTDJEPA_d50 (ICLR 2027 arXiv:2610.14400 d_psi=50 + tuned L1 sparsity penalty, K=1 and K=16); S2_TDJEPA_d512 (naive high-dim linear TD-JEPA d_psi=512 at B=256 and B=1024, plus Sparse-TD-JEPA d=512); S3_RawState_RFF (identical M=512 multi-scale RFF applied directly to raw states bypassing learned psi); S4_PostHoc_KRR_FrozenPsi (test-time GCV KRR projected back to d=50 linear z_r without lifting T_phi, plus ZOL arXiv:2602.01962 density-ratio reweighting); S5_SingleScale_RFF (single bandwidth sigma=0.75 vs multi-scale); S6_RFF_Only_NoLinear (dropping linear slice alpha_0 u); S7_OrthOnPhi_BadAblation (applying _orth_loss directly on Phi in R^512); plus cross-backbone KME-FB on Forward-Backward representations.",
+    "falsifier": "Stage-0a STOP (<=3.0 GPUh, probe_seeds=[101,102]) if (1) 0-hour reward-projection probe on OGBench cube-single/scene and ExORL Jaco-proto fails >= 40% MSE reduction for M=512 GCV KRR over d=50 linear psi; (2) KME-TD-JEPA fails >= +10 pp SR on OGBench cube-single/scene OR >= +25% return on ExORL Jaco-proto over B0_TDJEPA_d50; (3) KME-TD-JEPA fails to beat S1_SparseTDJEPA_d50, S2_TDJEPA_d512, and S3_RawState_RFF by >= +5 pp SR / >= +10% return at strictly matched K (K=1 vs K=1 and K=16 vs K=16) and identical FlowQ-BC/TD3 actor regularization; (4) smooth ExORL walker-rnd G27 guardrail regresses > 3% vs B0_TDJEPA_d50; or (5) training wall-clock exceeds 1.25x B0_TDJEPA_d50 or test-time GCV KRR exceeds 50 ms.",
+    "covered": false,
+    "crowding": 2,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.202,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (ICML 2026 accepted peers, top-10 mean_sim=0.202, position_anchors=0/10)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261226_AR109_03_kme_td_jepa",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "zero_shot_manipulation_success_and_clustered_offline_return_via_characteristic_kernel_mean_successor_embeddings_in_td_jepa_across_ogbench_manipulation_and_exorl",
+    "unit": "pp",
+    "target": 15.0,
+    "minimum": 8.0,
+    "cost_cap": 22.0,
+    "guard": "Identical facebookresearch/td_jepa base codebase, identical FlowQ-BC/TD3 actor regularizer alpha, identical offline datasets, and matched gradient-step budgets across all arms; strict torch.float32 (allow_tf32=False); same physical GPU across all compared arms (G12); zero t=0 leakage (atol=1e-6); exact 5-key arm parity (action_dim, obs_dim, max_steps, action_limit, control_hz); report both K=1 direct actor and K=16 exact RKHS-Q reranking paired against matched B0_K16 and S1_K16 steelmen; ExORL walker-rnd G27 non-regression guardrail (<=3% Stage-0a, <=2% Stage-0b); strictly exclude all navigation/maze tasks (no antmaze, no point_mass_maze), dexterous hands, VLA/BC/SFT/action-chunk/flow-diffusion heads, 3B+ models, and toy-XML; training wall-clock overhead <= 1.25x B0_TDJEPA_d50 and test-time GCV KRR <= 50 ms.",
+    "stop": "Halt after Stage-0a (<=3.0 GPUh, probe_seeds=[101,102] on OGBench cube-single, OGBench scene, ExORL Jaco-proto, and ExORL walker-rnd G27 guardrail) if 0-hour localized reward-projection probe fails >= 40% MSE reduction vs d=50 linear psi, OR KME-TD-JEPA fails >= +10 pp SR on OGBench cube-single/scene OR >= +25% return on ExORL Jaco-proto over B0_TDJEPA_d50, OR fails >= +5 pp SR / >= +10% return over S1_SparseTDJEPA_d50, S2_TDJEPA_d512, and S3_RawState_RFF at matched K, OR ExORL walker-rnd G27 regresses > 3%, OR training wall-clock exceeds 1.25x B0 or GCV KRR exceeds 50 ms; halt after Stage-0b (<=5.0 GPUh, probe_seeds=[101,102,103] across all 4 OGBench manipulation suites, ExORL Jaco rnd/proto/diayn, ExORL Quadruped-proto & Walker-diayn, and S5/S6/S7 ablations) if 3-seed mean lift fails >= +12 pp over TD-JEPA and >= +6 pp over Sparse-TD-JEPA across OGBench manipulation + ExORL Jaco, OR fails positive gain on clustered PROTO/DIAYN, OR regresses > 2% on ExORL RND locomotion.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b diagnostics, reward-projection probes, and ablations; locked holdout_seeds=[201, 202, 203, 204, 205] for Tier-1/Tier-2 confirmation across OGBench non-navigation manipulation (cube-single, cube-double, scene, puzzle-3x3), ExORL Jaco (rnd, proto, diayn, 100k), clustered ExORL (Quadruped-proto, Walker-diayn), ExORL RND locomotion (walker, quadruped, cheetah), and cross-backbone KME-FB.",
+    "ml_models": [
+      "KME-TD-JEPA (Compact d=50 Orthonormal Base Encoders + Multi-Scale Characteristic RFF RKHS Lifting M=512 + CKME TD Predictor + Trainable Enc_task Bottleneck + Closed-Form GCV Kernel Ridge Inference, K=1 and K=16)",
+      "Direct Linear & Sparse Zero-Shot Baselines (Official TD-JEPA d=50 B0 & B0_K16, ICLR 2027 Sparse-TD-JEPA d=50 S1 & S1_K16, High-Dim Linear TD-JEPA d=512 S2 at B=256/1024)",
+      "Mechanism-Isolation Steelmen (Raw-State Multi-Scale RFF S3, Post-Hoc Frozen-Psi KRR & ZOL S4, Single-Scale RFF S5, RFF-Only Without Linear Slice S6, _orth_loss on Phi S7)",
+      "Second Zero-Shot Backbone Family (KME-FB porting identical multi-scale RFF CKME + GCV KRR onto Forward-Backward representations alongside baseline FB and BREEZE references)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "OGBench Non-Navigation Robotic Manipulation Suite (cube-single, cube-double, scene, puzzle-3x3; strictly excluding all antmaze/pointmaze navigation tasks)",
+      "ExORL Non-Navigation Manipulation & Clustered Offline Suite (6-DOF Jaco arm manipulation across rnd/proto/diayn/100k; clustered Quadruped-proto & Walker-diayn; smooth RND locomotion guardrail on walker/quadruped/cheetah; strictly excluding point_mass_maze)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_microscope": 3.0,
+      "stage0b_core_validation": 5.0,
+      "tier1_and_tier2_confirm": 14.0
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
