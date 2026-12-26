@@ -1,0 +1,52 @@
+{
+  "schema_version": "4.0",
+  "kl_reduction_mode": "sum",
+  "deterministic_seed_invariance_verified": true,
+  "stage": "probe_part0",
+  "headlines": [
+    {
+      "name": "crosscrit_ideal_vs_causal_gru_thide25_td_sign_early",
+      "benchmark": "Analytical Delayed-Reveal Continuous Contextual MDP Crucible (M=inf, t_hide=25)",
+      "unit": "fraction",
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "baseline_sr": 0.776758,
+      "method_sr": 0.878594,
+      "n": 1024,
+      "unique_init_states": 512,
+      "json_path": "experiments/remote_20261226_AR101_09_crosscrit/results/part0a_math_and_controls.json",
+      "json_keys": {
+        "baseline": "assertion_2_analytical_crucible.by_t_hide.t_hide_25.veto1c_causal_gru.td_adv_sign_acc_early",
+        "method": "assertion_2_analytical_crucible.by_t_hide.t_hide_25.crosscrit_ideal.td_adv_sign_acc_early"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Part 0a analytical delayed-reveal crucible (+10.18 pp early-horizon TD sign accuracy over Causal-GRU; below 20 pp explosive threshold). Concurrent-truncated pool drops to 0.7206 and Lagged-Full recovers to 0.8119 overall / 81.1% Twin-2 MSE reduction. BipedalWalker-Unlimited 10/90 6.4M-step Wave 1 probe (seed=101) shows crosscrit_concurrent -43.3 vs b0_vanilla -36.5 and oracle_multihead_pinned -30.5 (Hardcore not yet diverged at 6.4M steps; lambda_u over-shrunk ||u||_2 to 0.102).",
+      "saturated_guard_cleared": true,
+      "unsaturated_companion_benchmark": "BipedalWalker-Unlimited 10/90 (unseen 200 terrains, 0.0-0.6% Hardcore solved at 6.4M steps)"
+    },
+    {
+      "name": "crosscrit_lagged_full_vs_loo_affine_thide25_td_sign_all",
+      "benchmark": "Analytical Delayed-Reveal Continuous Contextual MDP Crucible (M=inf, t_hide=25, Lagged-Full Pool)",
+      "unit": "fraction",
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "baseline_sr": 0.769121,
+      "method_sr": 0.811895,
+      "n": 1024,
+      "unique_init_states": 512,
+      "json_path": "experiments/remote_20261226_AR101_09_crosscrit/results/part0a_math_and_controls.json",
+      "json_keys": {
+        "baseline": "assertion_2_analytical_crucible.by_t_hide.t_hide_25.veto1b_plus_loo_affine.td_adv_sign_acc_all",
+        "method": "assertion_2_analytical_crucible.by_t_hide.t_hide_25.crosscrit_lagged_full.td_adv_sign_acc_all"
+      },
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Lagged-Full Pool (50% Twin-1 neutral fallback + 50% Twin-2 complete-future sibling) beats 6-line Veto-1b+ LOO-AffineOffset (+4.28 pp overall TD advantage sign accuracy, 81.1% vs 48.4% Twin-2 oracle MSE reduction).",
+      "saturated_guard_cleared": true,
+      "unsaturated_companion_benchmark": "BipedalWalker-Unlimited 10/90"
+    }
+  ]
+}

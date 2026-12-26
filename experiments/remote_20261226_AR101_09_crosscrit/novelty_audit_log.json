@@ -108,12 +108,12 @@
           "arxiv_id": "2605.07579",
           "canonical_id": "arXiv:2605.07579",
           "title": "Your Language Model is Its Own Critic: Reinforcement Learning with Value Estimation from Actor's Internal States",
-          "venue": "arXiv (cs.LG, May 2026)",
+          "venue": "NeurIPS 2026 (arXiv:2605.07579)",
           "primary_category": "cs.LG",
           "published": "2026-05-08",
-          "overlap_level": "medium",
+          "overlap_level": "high",
           "cited": true,
-          "delta_boundary": "POISE uses a cross-rollout linear probe on an LLM actor's internal transformer activations to predict an unbiased prompt-level scalar outcome baseline in single-turn RLVR. CrossCrit targets sequential Markov MDPs with GAE and memoryless actors, pools full sibling transition trajectories with Bayesian precision shrinkage into a state-dependent low-rank bilinear readout (explicitly beating scalar LOO Veto-1b), and proves the causal GAE belief-innovation shock separation.",
+          "delta_boundary": "POISE (NeurIPS 2026) uses a cross-rollout linear probe on an LLM actor's internal transformer activations to predict an unbiased prompt-level scalar outcome baseline in single-turn RLVR. CrossCrit targets sequential Markov MDPs with GAE and memoryless actors, replaces scalar/affine baselines (directly tested as Veto-1b ScalarOffset and Veto-1b+ AffineOffset) with raw-feature live-reencoded precision-gated sibling transition pooling + state-dependent low-rank bilinear hyper-readout, seals paired AdvNorm leakage via lagged EMA scaling, and isolates the causal GAE belief-innovation shock separation.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2605.07579"
         },
@@ -493,9 +493,74 @@
           "delta_boundary": "Prioritized Level Replay (PLR) samples training levels non-uniformly by TD error; orthogonal to CrossCrit's uniform infinite-seed critic architecture.",
           "g36_verified": true,
           "url": "https://arxiv.org/abs/2010.03934"
+        },
+        {
+          "arxiv_id": "2501.19116",
+          "canonical_id": "arXiv:2501.19116",
+          "title": "A Theoretical Justification for Asymmetric Actor-Critic Algorithms",
+          "venue": "ICML 2025 (OpenReview F1yANMCnAn)",
+          "primary_category": "cs.LG",
+          "published": "2025-01-31",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Lambrechts et al. (ICML 2025) formalize theoretical bias/variance properties of asymmetric actor-critic with privileged state access. CrossCrit assumes zero privileged simulator state and infers time-invariant world context purely from matched-seed independent sibling trajectories.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2501.19116"
+        },
+        {
+          "arxiv_id": "",
+          "canonical_id": "openreview:LPLRjy43Kp",
+          "title": "Same Noise, Better Gradients: Policy Optimization with Common Random Numbers",
+          "venue": "OpenReview LPLRjy43Kp",
+          "primary_category": "cs.LG",
+          "published": "2025-10-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Couples transition RNG noise across parallel rollouts as CRN control variates for PPO; does not build a state-dependent asymmetric value critic or infer episode context via cross-rollout sibling transition pooling.",
+          "g36_verified": true,
+          "url": "https://openreview.net/forum?id=LPLRjy43Kp"
+        },
+        {
+          "arxiv_id": "",
+          "canonical_id": "openreview:Mar13jaBrq",
+          "title": "Learning What the Group Cannot Tell: Decomposed Critics for LLM Reinforcement Learning",
+          "venue": "ICLR 2027 (OpenReview Mar13jaBrq)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-01",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "GAVE decomposes sparse-reward LLM RL critics into a group-estimated prompt success prior plus history-dependent critic evidence. CrossCrit addresses dense sequential Markov MDPs with memoryless actors via precision-gated sibling transition pooling into a state-dependent bilinear readout.",
+          "g36_verified": true,
+          "url": "https://openreview.net/forum?id=Mar13jaBrq"
+        },
+        {
+          "arxiv_id": "2310.09971",
+          "canonical_id": "arXiv:2310.09971",
+          "title": "AMAGO: Scalable In-Context Reinforcement Learning for Adaptive Agents",
+          "venue": "ICLR 2024",
+          "primary_category": "cs.LG",
+          "published": "2023-10-16",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "AMAGO trains off-policy long-context sequence Transformers for adaptive actors in POMDPs/meta-RL, incurring test-time sequence memory cost; CrossCrit keeps the actor strictly memoryless Markov with zero test-time context overhead.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2310.09971"
+        },
+        {
+          "arxiv_id": "2501.04538",
+          "canonical_id": "arXiv:2501.04538",
+          "title": "HypeRL: Hypernetwork-Based Reinforcement Learning for Control of Parametrized Dynamical Systems",
+          "venue": "arXiv (cs.LG, Jan 2025)",
+          "primary_category": "cs.LG",
+          "published": "2025-01-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "HypeRL conditions hypernetwork actors/critics on explicit privileged physical PDE parameters; CrossCrit assumes zero privileged parameters and modulates only the training critic via inferred sibling trajectories.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2501.04538"
         }
       ],
-      "summary": "Dual-path zero-shared-context novelty audit (Auditor A: YELLOW, Auditor B: GREEN) combined with g2 P-Accept-4.2 (66,663+ accepted papers incl. 10,876 ICLR 2027 & 6,341 ICML 2026) and exact G36 arXiv verification (31/31 arXiv IDs verified, <= Nov 2026, 0 post-Nov-2026 preprints). 0 RED collisions. Closest neighbors: Liu et al. (arXiv:2608.26481, ICLR 2027 8jkqWXsJ0n, high framing overlap on parallel RL value mismatch, strictly limited to finite pinned discrete env IDs) and Choi et al. POISE (arXiv:2605.07579, May 2026, medium conceptual overlap on unbiased cross-rollout prediction in single-turn LLM RLVR scalar probing). No prior work resolves unindexed M=infinity state-dependent value mismatch in sequential Markov PPO/GAE via lock-free twin-matched rollouts, Bayesian precision-gated sibling transition pooling, and zero-init low-rank bilinear value hyper-readout."
+      "summary": "Dual-path zero-shared-context novelty audit (Auditor A: YELLOW, Auditor B: GREEN) combined with g2 P-Accept-4.2 (66,663+ accepted papers incl. 10,876 ICLR 2027 & 6,341 ICML 2026) and External Audit #87 P0-4 upgrades (36/36 verified references, <= Nov 2026, 0 post-Nov-2026 preprints, 0 RED collisions). Closest high-overlap neighbors: Liu et al. (arXiv:2608.26481, ICLR 2027 8jkqWXsJ0n, high framing overlap on parallel RL value mismatch, strictly limited to finite pinned discrete env IDs) and Choi et al. POISE (arXiv:2605.07579, NeurIPS 2026, high conceptual overlap on unbiased cross-rollout value estimation in single-turn LLM RLVR scalar probing). Additional verified related works added per Audit #87 P0-4: Lambrechts et al. (ICML 2025, 2501.19116), Same Noise Better Gradients (OpenReview LPLRjy43Kp), Decomposed Critics/GAVE (ICLR 2027, OpenReview Mar13jaBrq), AMAGO (ICLR 2024, 2310.09971), and HypeRL (2501.04538)."
     }
   ]
 }
