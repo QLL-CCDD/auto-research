@@ -1,0 +1,57 @@
+{
+  "id": "AR104-12",
+  "slug": "intalign_wm",
+  "lane": "AR104",
+  "track": "wm_rl_planning",
+  "title": "IntAlign-WM: Interventional Rollout Alignment in Latent World Models for Model-Based Reinforcement Learning",
+  "brief": {
+    "loss": "Decoder-free latent world models for model-based reinforcement learning (TD-MPC2, arXiv:2310.16828; MRS.Q, arXiv:2601.21306; R2-Dreamer, arXiv:2603.18202) train dynamics via 0th-order factual latent consistency along logged replay trajectories. Recent planning-time diagnostics (The Intervention Gap, arXiv:2608.29998; Operator-on-F, arXiv:2607.04464; Local Action Geometry, arXiv:2610.31716; LRC, arXiv:2610.37588) establish that despite low 1-step prediction and factual reward error, open-loop latent rollouts at depth k >= 1 suffer progressive task-direction rotation and excess or vanishing action-response gain under counterfactual action interventions, degrading MPC planning and imagined policy optimization as horizon grows. Naive cross-domain transfer of autonomous PDE rollout alignment (ALR, arXiv:2610.21370) fails in RL because PDEs lack an action channel J_a, isotropic R^d probes waste 1 - d_a/d variance off the controllable tangent manifold and break SimNorm simplex conservation, exact JVP backprop incurs prohibitive 2nd-order overhead, and unnormalized Jacobian alignment allows trivial sensitivity-shrinkage collapse.",
+    "prior": "Same Target, Different Origins: Aligning Latent Rollout for Consistent PDE Emulation / ALR (Li et al., arXiv:2610.21370); Learning What Actions Change: Action Effect Matching / AFFECT (Won, Dong & Shin, arXiv:2611.25980); Action-Consequence Alignment / ACA (Wang et al., arXiv:2610.04539); Control-Geometry Straightening / CGS (Fu & Ning, arXiv:2609.35603); The Intervention Gap in Latent World Models (Vakalis, arXiv:2608.29998); Does LeWorldModel Preserve Local Action Geometry? (Vasilev & Nayak, arXiv:2610.31716); Jacobian Regularization Stabilizes Long-Term Integration of Neural Differential Equations (Janvier, Salomon & Meunier, arXiv:2602.04608); Dreaming Smoothly with Gradient Penalized Latent Dynamics / GPLD (Sonigra & Kumar, arXiv:2605.23089); AD-WM (Qiu et al., arXiv:2609.30264); Do-JEPA (Resani & Shi, arXiv:2609.37378); Decision-Metric Alignment / DA-LeWM (Wang et al., arXiv:2608.18746); Temporal Straightening for Latent Planning (Wang, LeCun et al., arXiv:2603.12231); Operator-on-F complements value-equivalence (Vakalis, arXiv:2607.04464); Understanding the Limits of Latent World Models / LRC (Laiz & Schneider, arXiv:2610.37588); Multi-Horizon Consistency as Geometry (Bhand & Joshi, arXiv:2607.21645); Diagnosing JEPA World Models with ACPC (An et al., arXiv:2608.12939); Counterfactual World Models (Balestriero, LeCun & Varaku, arXiv:2611.24778); PhyLatent (Zeng et al., arXiv:2608.05720); TD-MPC2 (Hansen et al., ICLR 2024, arXiv:2310.16828); MRS.Q / The Surprising Difficulty of Search in Model-Based Reinforcement Learning (Chang et al., ICML 2026, arXiv:2601.21306); R2-Dreamer (Morihira et al., ICLR 2026, arXiv:2603.18202); EfficientTDMPC: Improved MPC Objectives for Sample-Efficient Continuous Control (Evers et al., NeurIPS 2026, arXiv:2605.16692).",
+    "gap": "No prior model-based reinforcement learning or latent world-model method closes the multi-step action-intervention gap purely from passive replay trajectories with zero extra parameters, zero second-order backpropagation, and 1.00x inference cost via scale-normalized depth-k-to-depth-0 origin alignment decomposed into action-response and pushed-forward control-tangent terms. IntAlign-WM enforces: (1) scale-normalized Action-Response Origin Alignment matching box-feasible finite-difference displacements Delta_a(z_hat_{0->k}; a_k, delta a_k) to sg(Delta_a(z_k; a_k, delta a_k)); and (2) scale-normalized Control-Tangent Origin Alignment matching Delta_z(z_hat_{0->k}; a_k, u_k) along the on-manifold pushed-forward control tangent u_k = sg(Delta_a(z_{k-1}; a_{k-1}, delta a_{k-1})) in a single parallel forward pass. We prove exact rotation+gain decomposition with strict shrinkage immunity (Theorem 1), a first-order interventional multi-step rollout fidelity bound (Theorem 2), and O(d/d_a) probe variance reduction plus exact SimNorm simplex-tangent preservation over isotropic PDE ALR (Theorem 3).",
+    "baseline": "Veto-1a (Vanilla TD-MPC2 / MRS.Q / R2-Dreamer 0th-order factual latent consistency); Veto-1b (Stronger 3x lambda_dyn + multi-origin 0th-order unrolling); Veto-1c (Naive isotropic PDE ALR arXiv:2610.21370 port using random R^d probes without action-channel alignment, pushed-forward control tangents, or relative scale normalization); Veto-1d (Isotropic Jacobian smoothness GPLD arXiv:2605.23089 + 1-line action/latent Gaussian noise augmentation); Veto-1e (1-step action geometry CGS arXiv:2609.35603 & counterfactual action-consequence margin ACA arXiv:2610.04539); Veto-1f (1-line auxiliary state-reconstruction decoder g(z_hat_{0->k}) -> s_{t+k}); Veto-1g (Internal ablations: Unnormalized No-RelNorm, ActOnly, TanOnly).",
+    "falsifier": "Stage-0a STOP if (1) on Part 0 Ground-Truth MuJoCo Counterfactual Microscope (dog-trot, cheetah-run, peg-insert-side-v3), observation-grounded depth-0 anchor fails to beat rolled-out depth-k against true simulator counterfactuals (Delta cos < 0.05 and gain distortion < 15%), OR IntAlign-WM fails to close >= 40% of the GT depth-k intervention gap, OR fails to reduce controllable-subspace variance over isotropic ALR; (2) on Stage-0a online RL duel (TD-MPC2 on dog-trot, humanoid-walk, peg-insert-side-v3, assembly-v3 x 3 probe seeds [101, 102, 103]), IntAlign-WM fails to beat ALL 6 external steelmen (Veto-1a..1f) by >= +10% normalized return/AUC on high-DoF DMControl OR >= +8 pp success rate on Meta-World-v3 (immediate STOP_FALSIFIED if any 1-line steelman ties within 3% on >= 3/4 tasks); (3) Unnormalized No-RelNorm ties or beats IntAlign-WM without sensitivity shrinkage, OR horizon H=5/8 scaling does not improve over vanilla TD-MPC2; or (4) inference wall-clock > 1.02x vanilla, training wall-clock > 1.20x vanilla, or G27 clean cheetah-run / 1-step MSE regresses > 1.0%.",
+    "covered": false,
+    "crowding": 3,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.198,
+    "peer_sim_source": "run_p_accept_gate.py search-peers --venue ICML --top 10 --track main (ICML 2026 accepted peers, top-10 mean_sim=0.198, position_anchors=0/10)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261226_AR104_12_intalign_wm",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "online_mbrl_sample_efficiency_return_and_horizon_robustness_under_action_interventional_rollout_alignment",
+    "unit": "pct",
+    "target": 18.0,
+    "minimum": 10.0,
+    "cost_cap": 20.0,
+    "guard": "Identical backbone architecture, replay buffer, optimizer, update-to-data ratio, and seed splits across all arms; zero extra parameters at training or inference; zero second-order backpropagation (create_graph=False); exact 1.00x inference/planning wall-clock (<= 1.02x tolerance) and <= 1.20x training wall-clock vs vanilla TD-MPC2/MRS.Q/R2-Dreamer; linear warmup over first 5% of steps and median-scaled denominator floor eps_norm; box-feasible reflected action perturbations in [-1, 1]^{d_a}; mandatory G27 clean zero-regression audit on cheetah-run and 1-step factual MSE (<= 1.0% delta); strictly online RL on Meta-World-v3 (metaworld 3.1.2, zero non-existent offline datasets); strict zero maps/navigation/mazes/dexterous-hands/VLA/BC/action-chunks/flow-diffusion/post-Nov-2026 preprints; strict torch.float32 (allow_tf32=False); zero t=0 leakage (atol=1e-6); exact 5-key arm parity; all arms on same physical GPU.",
+    "stop": "Halt after Stage-0a (<=1.5 GPUh) if (a) Part 0 Ground-Truth MuJoCo Counterfactual Microscope fails to confirm depth-0 anchor superiority (Delta cos < 0.05 and gain distortion < 15%) or IntAlign-WM fails to close >= 40% of GT depth-k intervention gap; OR (b) on Stage-0a TD-MPC2 online RL duel (dog-trot, humanoid-walk, peg-insert-side-v3, assembly-v3 x 3 probe seeds [101, 102, 103]), IntAlign-WM fails to beat ALL 6 external steelmen (Veto-1a Vanilla, Veto-1b 3x/Multi-Origin 0th-Order, Veto-1c Isotropic PDE ALR 2610.21370, Veto-1d GPLD 2605.23089 + Noise, Veto-1e CGS 2609.35603 / ACA 2610.04539, Veto-1f Aux State Decoder) by >= +10% normalized return/AUC on high-DoF DMControl or >= +8 pp success rate on Meta-World-v3 (immediate STOP_FALSIFIED if any 1-line steelman ties within 3% on >= 3/4 tasks); OR (c) Unnormalized No-RelNorm matches IntAlign-WM without shrinkage, or H=5/8 planning scaling fails to improve over vanilla TD-MPC2; OR (d) inference wall-clock > 1.02x, training wall-clock > 1.20x, or G27 cheetah-run / 1-step MSE regresses > 1.0%; halt after Stage-0b (<=4.0 GPUh) if IntAlign-WM fails to transfer >= +8% gains onto MRS.Q (DMControl + Meta-World-v3) and decoder-free R2-Dreamer (DMC-Vision).",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b selection of action perturbation scale eps in {0.05, 0.10} and alignment weights lambda_act, lambda_tan in {0.05, 0.2, 0.5}; locked holdout_seeds=[201, 202, 203, 204, 205] across full high-DoF DMControl, DMC-Vision, and 6-task Meta-World-v3 confirmation verified via SHA-256 initial-state and seed fingerprinting.",
+    "ml_models": [
+      "IntAlign-WM on TD-MPC2, MRS.Q, and R2-Dreamer (Zero-Extra-Param Scale-Normalized Action-Response + Control-Tangent Rollout-Origin Alignment via Single-Pass Finite Differences)",
+      "Internal Mechanism Ablations on Identical Backbone (Veto-1g: Unnormalized No-RelNorm testing Theorem 1 shrinkage immunity; ActOnly and TanOnly testing Theorem 2 coupled bound)",
+      "Rollout-Consistency & PDE-Transfer Steelmen on Identical Backbone (Veto-1a Vanilla 0th-Order; Veto-1b 3x lambda_dyn + Multi-Origin 0th-Order Unroll; Veto-1c Naive Isotropic PDE ALR arXiv:2610.21370 Port)",
+      "Action-Geometry, Jacobian-Smoothness & Representation Steelmen on Identical Backbone (Veto-1d GPLD arXiv:2605.23089 + Input Noise; Veto-1e CGS arXiv:2609.35603 & ACA arXiv:2610.04539; Veto-1f 1-Line Aux State Decoder)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "DMControl High-DoF Continuous Control & Vision Online RL Suite (dog-trot, dog-run, humanoid-walk, humanoid-run, dog-stand, cheetah-run for TD-MPC2/MRS.Q including horizon scaling H in {3, 5, 8}, plus DMC-Vision quadruped-walk, walker-walk, cheetah-run, reacher-hard for decoder-free R2-Dreamer)",
+      "Meta-World-v3 (metaworld 3.1.2) Online Contact-Rich Robotic Manipulation Suite (peg-insert-side-v3, assembly-v3, pick-place-v3, stick-push-v3, box-close-v3, drawer-open-v3 trained strictly online from scratch on TD-MPC2 and MRS.Q, zero mazes/hands/VLA/BC)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_gt_microscope_and_tdmpc2_duel": 1.5,
+      "stage0b_mrsq_and_r2dreamer_transfer": 4.0,
+      "tier1_and_tier2_confirm": 14.5
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
