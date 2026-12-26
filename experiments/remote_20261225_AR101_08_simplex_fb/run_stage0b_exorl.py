@@ -516,6 +516,7 @@ def run_arm(
     batch_size: int,
     seed: int,
     device: torch.device,
+    save_ckpt_dir: Optional[str] = None,
 ) -> Dict[str, dict]:
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -585,6 +586,29 @@ def run_arm(
                 f"tasks={ {k: v['mean'] for k, v in ev_final['per_task'].items()} }",
                 flush=True,
             )
+            if save_ckpt_dir and arm in ("simplex_fb_no_ood", "fb_d128"):
+                ckpt_dir = Path(save_ckpt_dir)
+                ckpt_dir.mkdir(parents=True, exist_ok=True)
+                ckpt_path = ckpt_dir / f"{domain}_{arm}_s{seed}_step{step}.pt"
+                torch.save(
+                    {
+                        "arm": arm,
+                        "domain": domain,
+                        "seed": seed,
+                        "step": step,
+                        "z_dim": z_dim,
+                        "obs_dim": obs_dim,
+                        "act_dim": act_dim,
+                        "domain_iqm": ev_final["domain_iqm"],
+                        "domain_mean": ev_final["domain_mean"],
+                        "fwd": agent.fwd.state_dict(),
+                        "bwd": agent.bwd.state_dict(),
+                        "actor": agent.actor.state_dict(),
+                        "lz_ema": agent.lz_ema.state_dict(),
+                    },
+                    ckpt_path,
+                )
+                results_out[arm]["checkpoint_path"] = str(ckpt_path)
             torch.cuda.synchronize()
             t_seg_start = time.perf_counter()
 
@@ -631,6 +655,7 @@ def main() -> None:
         "simplex_fb_no_ood", "simplex_fb_cql", "simplex_fb_zpess",
     ])
     ap.add_argument("--out_json", required=True)
+    ap.add_argument("--save_ckpt_dir", default="", help="Optional remote dir to save best/final .pt weights (outside git repo).")
     args = ap.parse_args()
 
     enforce_strict_fp32()
@@ -694,6 +719,7 @@ def main() -> None:
             eval_episodes_mid=args.eval_episodes_mid,
             eval_episodes_final=args.eval_episodes_final,
             batch_size=args.batch_size, seed=args.seed, device=device,
+            save_ckpt_dir=(args.save_ckpt_dir or None),
         )
         payload["arms"].update(res_dict)
         # Recompute wallclock ratios vs fb_d128 whenever fb_d128 is present
