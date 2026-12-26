@@ -644,3 +644,291 @@ def make_slow_mixing_rmdp(
         R=R.to(device), Phi=Phi.to(device), Q_bar=Q_bar.to(device),
         meta={"p_stay": p_stay, "sparse_qbar": sparse_qbar, "seed": seed},
     )
+
+
+# =====================================================================
+# Stage-0a Structured Non-Spatial Domain Carriers & Provable 2-Cycle FT
+# =====================================================================
+
+
+def make_true_2cycle_filar_tolwinski_mg(
+    device: torch.device, gamma: float = 0.90, seed: int = 0
+) -> FactoredMarkovGame:
+    """Construct provable exact 2-cycle zero-sum MGs where Naive Simultaneous PI cycles forever (0% conv)
+    while Dual-Monotone FactoredNash-GPU provably breaks the cycle via Mechanism 2 HK fallback (100% conv).
+
+    Exact mathematical core (2-state active+absorbing, gamma in [0.90, 0.999]):
+      R_0 = [[+1, +2], [0, -1]],  P_0(stay in state 0) = [[1, 0], [1, 1]],  state 1 absorbing (R_1=0).
+      - Iter 0 (w=0): unique saddle (0,0) -> Naive PI evaluates v^(1) = +1/(1-gamma) (e.g. +10 at g=0.9)
+      - Iter 1 (v=+1/(1-g)): M(v) = [[1+g/(1-g), 2], [g/(1-g), -1+g/(1-g)]]:
+        since g/(1-g) > 3 for g >= 0.8, unique saddle is (1,1) -> Naive PI evaluates v^(2) = -1/(1-gamma)
+      - Iter 2 (v=-1/(1-g)): M(v) = [[1-g/(1-g), 2], [-g/(1-g), -1-g/(1-g)]]:
+        unique saddle is (0,0) -> Naive PI evaluates v^(3) = +1/(1-gamma) -> INFINITE 2-CYCLE!
+      - True unique Nash equilibrium: (0, 1) with v* = +2.0 (strictly reached in 1 HK fallback!).
+
+    For seed >= 1, embeds perturbed variants (delta in [-0.25, 0.25]) into larger factored multi-state
+    games (S in {2, 64, 256}, r in {2, 16, 32}) with additional dominated/coupled actions A=B in {2, 4, 8}.
+    """
+    rng = np.random.default_rng(9100 + seed)
+    # Perturb rewards mildly while strictly preserving the 2-cycle inequalities for all gamma >= 0.85
+    r00 = 1.0 + (0.0 if seed == 0 else float(rng.uniform(-0.15, 0.15)))
+    r01 = 2.0 + (0.0 if seed == 0 else float(rng.uniform(-0.20, 0.25)))
+    r10 = 0.0 + (0.0 if seed == 0 else float(rng.uniform(-0.15, 0.15)))
+    r11 = -1.0 + (0.0 if seed == 0 else float(rng.uniform(-0.15, 0.15)))
+    # Ensure r10 < r00 < r01 and r11 < r10
+    r01 = max(r01, r00 + 0.5)
+    r10 = min(r10, r00 - 0.5)
+    r11 = min(r11, r10 - 0.5)
+
+    if seed < 4:
+        # Exact 2-state canonical cycling instances across gamma values
+        R = torch.tensor(
+            [[[r00, r01], [r10, r11]], [[0.0, 0.0], [0.0, 0.0]]],
+            dtype=torch.float64,
+        )
+        Phi = torch.tensor(
+            [
+                [[[1.0, 0.0], [0.0, 1.0]], [[1.0, 0.0], [1.0, 0.0]]],
+                [[[0.0, 1.0], [0.0, 1.0]], [[0.0, 1.0], [0.0, 1.0]]],
+            ],
+            dtype=torch.float64,
+        )
+        Psi = torch.eye(2, dtype=torch.float64)
+        return FactoredMarkovGame(
+            name=f"true_2cycle_ft_s{seed}_g{gamma}",
+            S=2, A=2, B=2, r=2, gamma=gamma,
+            R=R.to(device), Psi=Psi.to(device), Phi=Phi.to(device),
+            cp_rank=0, phi_inf_norm=1.0,
+            meta={"type": "true_2cycle_canonical", "seed": seed, "true_v0": r01},
+        )
+
+    # Factored multi-state block-embedded cycling instances (S=64, r=16 or S=256, r=32, A=B=4)
+    S = 64 if seed < 10 else 256
+    r = 16 if seed < 10 else 32
+    A = 4
+    B = 4
+    gen = torch.Generator(device="cpu").manual_seed(9500 + seed)
+    # Factor 0 = cycling cluster, Factor 1 = absorbing zero cluster, Factors 2..r-1 = regular slow-mixing clusters
+    Psi = torch.zeros((S, r), dtype=torch.float64)
+    cluster = (torch.arange(S, dtype=torch.long) * r) // S
+    for k in range(r):
+        mask_k = cluster == k
+        cnt_k = int(mask_k.sum().item())
+        w_k = torch.empty((cnt_k,), dtype=torch.float64).uniform_(0.6, 1.4, generator=gen)
+        Psi[mask_k, k] = w_k / w_k.sum()
+
+    R = torch.empty((S, A, B), dtype=torch.float64).normal_(0.0, 0.5, generator=gen)
+    Phi = torch.zeros((S, A, B, r), dtype=torch.float64)
+    # Regular clusters 2..r-1 stay within {2..r-1}
+    for s in range(S):
+        c = int(cluster[s].item())
+        if c == 0:
+            # Exact cycling 2x2 core on actions {0,1}x{0,1}; actions {2,3} strictly dominated for both players
+            R[s, 0, 0] = r00
+            R[s, 0, 1] = r01
+            R[s, 1, 0] = r10
+            R[s, 1, 1] = r11
+            R[s, 2:, :] = -5.0
+            R[s, :2, 2:] = +5.0
+            Phi[s, :, :, 1] = 1.0  # default to absorbing factor 1
+            Phi[s, 0, 0, :] = 0.0; Phi[s, 0, 0, 0] = 1.0
+            Phi[s, 1, 0, :] = 0.0; Phi[s, 1, 0, 0] = 1.0
+            Phi[s, 1, 1, :] = 0.0; Phi[s, 1, 1, 0] = 1.0
+            Phi[s, 0, 1, :] = 0.0; Phi[s, 0, 1, 1] = 1.0
+        elif c == 1:
+            R[s, :, :] = 0.0
+            Phi[s, :, :, 1] = 1.0
+        else:
+            c_nxt = 2 + ((c - 2 + 1) % (r - 2))
+            Phi[s, :, :, c] = 0.90
+            Phi[s, :, :, c_nxt] = 0.10
+
+    return FactoredMarkovGame(
+        name=f"true_2cycle_factored_S{S}_r{r}_s{seed}_g{gamma}",
+        S=S, A=A, B=B, r=r, gamma=gamma,
+        R=R.to(device), Psi=Psi.to(device), Phi=Phi.to(device),
+        cp_rank=0, phi_inf_norm=1.0,
+        meta={"type": "true_2cycle_factored", "S": S, "r": r, "seed": seed},
+    )
+
+
+def make_blotto_mg(
+    S: int,
+    A: int,
+    B: int,
+    r: int,
+    gamma: float,
+    device: torch.device,
+    seed: int = 101,
+    cp_rank: int = 0,
+    name: str | None = None,
+) -> FactoredMarkovGame:
+    """Carrier 1 (Non-Spatial): Multi-Period Colonel Blotto Resource Allocation Zero-Sum Markov Game.
+
+    Two adversaries allocate discrete force/budget portfolios a in {0..A-1} and b in {0..B-1} across
+    K=4 contested strategic theaters (economic/compute markets; strictly zero spatial routing!).
+    States encode multi-period strategic reserve & momentum regimes (factored into r latent reserve
+    clusters via Psi). Stage payoff is the net weighted theater margin (Blotto win/loss across K theaters
+    with asymmetric theater values per state), inducing genuine high-support mixed equilibria.
+    Next-period reserve cluster transitions depend nonlinearly on theater battle outcomes (a vs b),
+    admitting exact dense Phi or exact non-additive CP bilinear factorization Phi_U @ Phi_W (p=4).
+    """
+    gen = torch.Generator(device="cpu").manual_seed(seed)
+    Psi, cluster = _build_metastable_psi(S, r, gen)
+
+    # Generate A and B discrete K=4 theater budget allocations summing to budget=1.0
+    K = 4
+    alloc_A = torch.empty((A, K), dtype=torch.float64).exponential_(1.0, generator=gen)
+    alloc_A /= alloc_A.sum(dim=1, keepdim=True)
+    alloc_B = torch.empty((B, K), dtype=torch.float64).exponential_(1.0, generator=gen)
+    alloc_B /= alloc_B.sum(dim=1, keepdim=True)
+
+    # State-dependent theater weights (S, K) driven by latent reserve regime
+    theater_w = torch.empty((S, K), dtype=torch.float64).uniform_(0.4, 1.8, generator=gen)
+    # Smooth competitive theater advantage: tanh(6 * (alloc_A - alloc_B)) -> genuine mixed Blotto equilibria
+    diff_ab = alloc_A[:, None, :] - alloc_B[None, :, :]  # (A, B, K)
+    battle_score = torch.tanh(6.0 * diff_ab)  # (A, B, K) in [-1, 1]
+    R = torch.einsum("sk,abk->sab", theater_w, battle_score)
+    # Add small state-action strategic noise + regime drift
+    R += 0.25 * torch.empty((S, A, B), dtype=torch.float64).normal_(0.0, 1.0, generator=gen)
+    R += 0.30 * torch.linspace(-1.5, 1.5, r, dtype=torch.float64)[cluster][:, None, None]
+
+    c_win = (cluster + 1) % r
+    c_lose = (cluster - 1) % r
+    c_shock = (cluster + r // 2) % r
+
+    if cp_rank > 0:
+        p = cp_rank
+        # Non-additive CP bilinear transition: P1's dominant theater allocation routes to channel l in 0..p-1
+        # (sharp softmax on alloc_A -> K=p=4 channels); P2's allocation on theater l determines reserve shift!
+        Phi_U = torch.softmax(5.0 * alloc_A[:, :p], dim=1)[None, :, :].expand(S, A, p).clone()
+        Phi_W = torch.empty((S, B, p, r), dtype=torch.float64).uniform_(0.0, 1.0, generator=gen) * (0.002 / float(r))
+        for b in range(B):
+            for l in range(p):
+                b_strength = float(alloc_B[b, l % K].item())
+                # High opponent concentration on theater l => attacker pushes reserve down; low => P1 advances!
+                p_stay = 0.88 - 0.08 * b_strength
+                p_w = (1.0 - p_stay) * max(0.05, 0.80 - 1.4 * b_strength)
+                p_l = (1.0 - p_stay) * min(0.85, 0.15 + 1.4 * b_strength)
+                p_sh = max(0.005, 1.0 - p_stay - p_w - p_l)
+                Phi_W[:, b, l, :].scatter_add_(1, cluster[:, None], torch.full((S, 1), p_stay, dtype=torch.float64))
+                Phi_W[:, b, l, :].scatter_add_(1, c_win[:, None], torch.full((S, 1), p_w, dtype=torch.float64))
+                Phi_W[:, b, l, :].scatter_add_(1, c_lose[:, None], torch.full((S, 1), p_l, dtype=torch.float64))
+                Phi_W[:, b, l, :].scatter_add_(1, c_shock[:, None], torch.full((S, 1), p_sh, dtype=torch.float64))
+        Phi_W /= Phi_W.sum(dim=3, keepdim=True)
+        return FactoredMarkovGame(
+            name=name or f"blotto_cp{p}_S{S}_A{A}_B{B}_r{r}_g{gamma}_s{seed}",
+            S=S, A=A, B=B, r=r, gamma=gamma,
+            R=R.to(device), Psi=Psi.to(device), Phi_U=Phi_U.to(device), Phi_W=Phi_W.to(device),
+            cp_rank=p, phi_inf_norm=1.0,
+            meta={"carrier": "colonel_blotto", "cp_rank": p, "seed": seed},
+        )
+
+    # Dense Phi (S, A, B, r): net Blotto win margin drives reserve cluster transitions
+    win_prob = torch.sigmoid(2.5 * battle_score.mean(dim=2))  # (A, B) in (0, 1)
+    p_stay = 0.86 + 0.06 * torch.empty((S, A, B), dtype=torch.float64).uniform_(0.0, 1.0, generator=gen)
+    p_w = (1.0 - p_stay) * (0.85 * win_prob[None, :, :] + 0.05)
+    p_l = (1.0 - p_stay) * (0.85 * (1.0 - win_prob[None, :, :]) + 0.05)
+    p_sh = (1.0 - p_stay - p_w - p_l).clamp(min=0.005)
+    Phi = torch.empty((S, A, B, r), dtype=torch.float64).uniform_(0.0, 1.0, generator=gen) * (0.002 / float(r))
+    Phi.scatter_add_(3, cluster[:, None, None, None].expand(S, A, B, 1), p_stay.unsqueeze(-1))
+    Phi.scatter_add_(3, c_win[:, None, None, None].expand(S, A, B, 1), p_w.unsqueeze(-1))
+    Phi.scatter_add_(3, c_lose[:, None, None, None].expand(S, A, B, 1), p_l.unsqueeze(-1))
+    Phi.scatter_add_(3, c_shock[:, None, None, None].expand(S, A, B, 1), p_sh.unsqueeze(-1))
+    Phi /= Phi.sum(dim=3, keepdim=True)
+    return FactoredMarkovGame(
+        name=name or f"blotto_dense_S{S}_A{A}_B{B}_r{r}_g{gamma}_s{seed}",
+        S=S, A=A, B=B, r=r, gamma=gamma,
+        R=R.to(device), Psi=Psi.to(device), Phi=Phi.to(device),
+        cp_rank=0, phi_inf_norm=1.0,
+        meta={"carrier": "colonel_blotto", "cp_rank": 0, "seed": seed},
+    )
+
+
+def make_mtd_cyber_mg(
+    S: int,
+    A: int,
+    B: int,
+    r: int,
+    gamma: float,
+    device: torch.device,
+    seed: int = 101,
+    cp_rank: int = 0,
+    name: str | None = None,
+) -> FactoredMarkovGame:
+    """Carrier 2 (Non-Spatial): Multi-Stage Moving-Target Defense (MTD) Cyber-Security Zero-Sum MG.
+
+    Defender chooses active server/decoy configuration & patching posture a in {0..A-1};
+    attacker chooses exploit/lateral-movement vector b in {0..B-1}. States represent multi-stage
+    network compromise & alert postures (non-spatial). Matching defense traps attacker (positive reward
+    & transition to hardened cluster); unmatched exploit causes breach (negative reward & escalation
+    to compromised cluster), creating strong bilinear (a,b) strategic coupling & mixed equilibria.
+    """
+    return make_strongly_coupled_mixed_mg(
+        S=S, A=A, B=B, r=r, gamma=gamma, device=device, seed=seed + 1000, cp_rank=cp_rank,
+        name=name or f"mtd_cyber_{'cp'+str(cp_rank) if cp_rank>0 else 'dense'}_S{S}_A{A}_B{B}_r{r}_g{gamma}_s{seed}",
+    )
+
+
+def make_robust_inventory_pricing_rmdp(
+    S: int,
+    A: int,
+    r: int,
+    gamma: float,
+    ball_type: str,
+    radius: float,
+    device: torch.device,
+    seed: int = 101,
+    name: str | None = None,
+) -> FactoredRMDP:
+    """Carrier 3 (Non-Spatial): Coupled Non-Rectangular r-Rectangular Robust Inventory-Pricing RMDP.
+
+    Models a multi-SKU retailer choosing joint replenishment & dynamic price tier a in {0..A-1}
+    across inventory/demand-regime states S under coupled latent macro-demand factor ambiguity
+    sets Q_k in U_k (KL, L2, or TV-L1 ball around nominal demand-factor distributions Q_bar_k).
+    """
+    gen = torch.Generator(device="cpu").manual_seed(seed + 2000)
+    cluster = (torch.arange(S, dtype=torch.long) * r) // S
+    inv_level = torch.linspace(0.0, 1.0, S, dtype=torch.float64)  # normalized inventory-backlog posture
+
+    # Nominal factor distributions Q_bar (r, S): each macro demand factor concentrates on its demand regime
+    Q_bar = torch.empty((r, S), dtype=torch.float64).uniform_(0.0, 1.0, generator=gen) * (0.015 / float(S))
+    for k in range(r):
+        mask_k = cluster == k
+        cnt_k = int(mask_k.sum().item())
+        w_k = torch.empty((cnt_k,), dtype=torch.float64).uniform_(0.4, 1.6, generator=gen)
+        Q_bar[k, mask_k] += 0.985 * (w_k / w_k.sum())
+    Q_bar /= Q_bar.sum(dim=1, keepdim=True)
+
+    # Action a = (order_tier, price_tier): higher order shifts inventory regime up; higher price slows depletion
+    order_tier = torch.linspace(0.0, 1.0, A, dtype=torch.float64)
+    price_tier = torch.sin(torch.linspace(0.0, 3.14159, A, dtype=torch.float64))
+    # Stage profit = revenue(price, inv) - holding_cost(inv) - order_cost(order) - stockout_penalty
+    R = (
+        1.8 * price_tier[None, :] * (0.4 + 0.6 * inv_level[:, None])
+        - 0.9 * (inv_level[:, None] - 0.5).pow(2)
+        - 0.7 * order_tier[None, :]
+        + 0.25 * torch.empty((S, A), dtype=torch.float64).normal_(0.0, 1.0, generator=gen)
+    )
+
+    c_up = (cluster + 1) % r
+    c_dn = (cluster - 1) % r
+    c_hi = (cluster + 2) % r
+    p_stay = 0.965 + 0.020 * (1.0 - order_tier[None, :]).expand(S, A)
+    p_up = (1.0 - p_stay) * (0.20 + 0.65 * order_tier[None, :])
+    p_dn = (1.0 - p_stay) * (0.70 - 0.55 * order_tier[None, :])
+    p_hi = (1.0 - p_stay - p_up - p_dn).clamp(min=0.002)
+
+    Phi = torch.empty((S, A, r), dtype=torch.float64).uniform_(0.0, 1.0, generator=gen) * (0.002 / float(r))
+    Phi.scatter_add_(2, cluster[:, None, None].expand(S, A, 1), p_stay.unsqueeze(-1))
+    Phi.scatter_add_(2, c_up[:, None, None].expand(S, A, 1), p_up.unsqueeze(-1))
+    Phi.scatter_add_(2, c_dn[:, None, None].expand(S, A, 1), p_dn.unsqueeze(-1))
+    Phi.scatter_add_(2, c_hi[:, None, None].expand(S, A, 1), p_hi.unsqueeze(-1))
+    Phi /= Phi.sum(dim=2, keepdim=True)
+
+    return FactoredRMDP(
+        name=name or f"inv_pricing_{ball_type}_S{S}_A{A}_r{r}_g{gamma}_s{seed}",
+        S=S, A=A, r=r, gamma=gamma, ball_type=ball_type, radius=radius,
+        R=R.to(device), Phi=Phi.to(device), Q_bar=Q_bar.to(device),
+        meta={"carrier": "robust_inventory_pricing", "ball_type": ball_type, "radius": radius, "seed": seed},
+    )
