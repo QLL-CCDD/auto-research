@@ -214,74 +214,135 @@ class HomSphereOperator:
             torch.ones((self.N,), dtype=torch.float64, device=self.device),
         )
 
-        # Compute exact W = diag(M* M) in 1 forward pass with R_tilde = c_pair^2
-        self.w = torch.empty((self.m,), dtype=torch.float64, device=self.device)
+        # Compute exact W = diag(M* M) in 1 forward pass, then invert IN-PLACE to self.w_inv
+        # (eliminates 2.79 GB dense self.w at n=300!)
+        w_buf = torch.empty((self.m,), dtype=torch.float64, device=self.device)
         r_w = (self.c_pair * self.c_pair).unsqueeze(0).contiguous()  # [1, N]
         self.ext.hom_forward(
             r_w, self.tbl["pair_off"],
             self.tbl["tri_i"], self.tbl["tri_j"], self.tbl["tri_k"],
-            self.w, self.M
+            w_buf, self.M
         )
-        self.w_inv = 1.0 / self.w
-        self.w_mean = float(self.w.mean().item())
+        self.w_mean = float(w_buf.mean().item())
+        self.w_min = float(w_buf.min().item())
+        self.w_max = float(w_buf.max().item())
+        w_buf.reciprocal_()
+        self.w_inv = w_buf
 
-        # Vector d_gamma representing the constant term (1 on sphere, ||x||^4 on hom_sphere)
-        self.d_gamma = self._build_d_gamma()
+        # Sparse representation of d_gamma (eliminates 2.79 GB dense self.d_gamma at n=300!)
+        self.d_gamma_idx, self.d_gamma_val = self._build_d_gamma_sparse()
 
         # Precompute Jacobi preconditioner and u_0 for Sphere Ideal elimination if inhomogeneous
         if not homogeneous:
-            self.h_sph_diag = self._compute_hsph_diag()
-            self.h_sph_diag_unw = self._compute_hsph_diag(unweighted=True)
-            # Precompute u0 = (S W^-1 S^T)^-1 (S W^-1 e_0) and unweighted counterpart
-            rhs_u0 = self.S_sph(self.w_inv * self.d_gamma)
-            self.u0_w, self.u0_cg_iters = self.solve_hsph(rhs_u0, weighted=True, tol=1e-13)
-            rhs_u0_unw = self.S_sph(self.d_gamma)
-            self.u0_unw, _ = self.solve_hsph(rhs_u0_unw, weighted=False, tol=1e-13)
-            # Effective scalar denom for gamma elimination:
-            # e_0^T W^-1 e_0 - (S W^-1 e_0)^T u0
+            self.h_sph_diag = self._compute_hsph_diag(weighted=True)
+            self.h_sph_diag_unw = self._compute_hsph_diag(weighted=False)
+            # For inhomogeneous sphere, d_gamma = e_0, and (S_sph(alpha * e_0))[beta] = -alpha if beta==0 else 0
+            rhs_u0 = torch.zeros((self.N,), dtype=torch.float64, device=self.device)
+            rhs_u0[0] = -float(self.w_inv[0].item())
+            buf_init = torch.empty((self.m,), dtype=torch.float64, device=self.device)
+            self.u0_w, self.u0_cg_iters = self.solve_hsph(rhs_u0, weighted=True, tol=1e-13, buf_m=buf_init)
+            rhs_u0_unw = torch.zeros((self.N,), dtype=torch.float64, device=self.device)
+            rhs_u0_unw[0] = -1.0
+            self.u0_unw, _ = self.solve_hsph(rhs_u0_unw, weighted=False, tol=1e-13, buf_m=buf_init)
+            del buf_init
             self.gamma_denom_w = float(
-                (self.w_inv * self.d_gamma * self.d_gamma).sum().item()
-                - torch.dot(rhs_u0, self.u0_w).item()
+                float(self.w_inv[0].item()) - torch.dot(rhs_u0, self.u0_w).item()
             )
             self.gamma_denom_unw = float(
-                (self.d_gamma * self.d_gamma).sum().item()
-                - torch.dot(rhs_u0_unw, self.u0_unw).item()
+                1.0 - torch.dot(rhs_u0_unw, self.u0_unw).item()
             )
         else:
-            self.gamma_denom_w = float((self.w_inv * self.d_gamma * self.d_gamma).sum().item())
-            self.gamma_denom_unw = float((self.d_gamma * self.d_gamma).sum().item())
+            self.gamma_denom_w = float(
+                (self.w_inv[self.d_gamma_idx] * self.d_gamma_val * self.d_gamma_val).sum().item()
+            )
+            self.gamma_denom_unw = float((self.d_gamma_val * self.d_gamma_val).sum().item())
 
-    def _build_d_gamma(self) -> torch.Tensor:
+    @property
+    def w(self) -> torch.Tensor:
+        """Lazy dense W = 1 / w_inv (only for legacy callers; solver never materializes this)."""
+        return 1.0 / self.w_inv
+
+    @property
+    def d_gamma(self) -> torch.Tensor:
+        """Lazy dense d_gamma (only for legacy callers; solver uses sparse dot_d_gamma/add_d_gamma_)."""
         d = torch.zeros((self.m,), dtype=torch.float64, device=self.device)
-        if not self.homogeneous:
-            # Constant monomial (0,0,0,0) is always index 0
-            d[0] = 1.0
-        else:
-            # ||x||_2^4 = sum_i x_i^4 + 2 sum_{i<j} x_i^2 x_j^2
-            pair_off_np = self.tbl["pair_off"].cpu().numpy()
-            idxs_1 = [idx4_host(i, i, i, i, self.M, pair_off_np) for i in range(self.M)]
-            idxs_2 = [
-                idx4_host(i, i, j, j, self.M, pair_off_np)
-                for i in range(self.M) for j in range(i + 1, self.M)
-            ]
-            d[torch.tensor(idxs_1, dtype=torch.long, device=self.device)] = 1.0
-            if idxs_2:
-                d[torch.tensor(idxs_2, dtype=torch.long, device=self.device)] = 2.0
+        d[self.d_gamma_idx] = self.d_gamma_val
         return d
+
+    def _build_d_gamma_sparse(self) -> Tuple[torch.Tensor, torch.Tensor]:
+        if not self.homogeneous:
+            return (
+                torch.tensor([0], dtype=torch.long, device=self.device),
+                torch.tensor([1.0], dtype=torch.float64, device=self.device),
+            )
+        pair_off_np = self.tbl["pair_off"].cpu().numpy()
+        idxs_1 = [idx4_host(i, i, i, i, self.M, pair_off_np) for i in range(self.M)]
+        idxs_2 = [
+            idx4_host(i, i, j, j, self.M, pair_off_np)
+            for i in range(self.M) for j in range(i + 1, self.M)
+        ]
+        idx_all = idxs_1 + idxs_2
+        val_all = [1.0] * len(idxs_1) + [2.0] * len(idxs_2)
+        return (
+            torch.tensor(idx_all, dtype=torch.long, device=self.device),
+            torch.tensor(val_all, dtype=torch.float64, device=self.device),
+        )
+
+    def dot_d_gamma(self, vec: torch.Tensor) -> float:
+        if not self.homogeneous:
+            return float(vec[0].item())
+        return float(torch.dot(vec[self.d_gamma_idx], self.d_gamma_val).item())
+
+    def add_d_gamma_(self, vec: torch.Tensor, alpha: float) -> torch.Tensor:
+        if alpha == 0.0:
+            return vec
+        if not self.homogeneous:
+            vec[0].add_(alpha)
+        else:
+            vec.index_add_(0, self.d_gamma_idx, self.d_gamma_val, alpha=alpha)
+        return vec
+
+    def mul_w_inv(self, src: torch.Tensor, out: Optional[torch.Tensor] = None) -> torch.Tensor:
+        if out is None:
+            return src * self.w_inv
+        torch.mul(src, self.w_inv, out=out)
+        return out
+
+    def mul_sqrt_w_(self, vec: torch.Tensor, chunk: int = 16_000_000) -> torch.Tensor:
+        """In-place multiply vec by sqrt(W) = 1 / sqrt(w_inv) in chunks (<= 128 MB scratch)."""
+        for s in range(0, self.m, chunk):
+            e = min(self.m, s + chunk)
+            vec[s:e].div_(torch.sqrt(self.w_inv[s:e]))
+        return vec
+
+    def w_inv_dot(self, a: torch.Tensor, b: torch.Tensor, chunk: int = 16_000_000) -> float:
+        """Compute <a, W^-1 b> in chunks with <= 128 MB peak scratch (zero O(m) temp allocation!)."""
+        total = 0.0
+        for s in range(0, self.m, chunk):
+            e = min(self.m, s + chunk)
+            total += float((a[s:e] * b[s:e] * self.w_inv[s:e]).sum().item())
+        return total
+
+    def kernel_res_fro(self, m_LL: torch.Tensor, w_bar: torch.Tensor, chunk: int = 16_000_000) -> float:
+        """Compute ||W^-1/2 (m_LL - W w_bar)||_2 in chunks with zero O(m) temporary allocation."""
+        total = 0.0
+        for s in range(0, self.m, chunk):
+            e = min(self.m, s + chunk)
+            wi = self.w_inv[s:e]
+            diff = m_LL[s:e] - w_bar[s:e] / wi
+            total += float((wi * diff * diff).sum().item())
+        return math.sqrt(max(0.0, total))
 
     def _compute_hsph_diag(self, weighted: bool = True, unweighted: bool = False) -> torch.Tensor:
         if unweighted:
             weighted = False
+        if not weighted:
+            return torch.full((self.N,), float(self.n + 1), dtype=torch.float64, device=self.device)
         # Exact diagonal of S_sph W^-1 S_sph^T:
         # (H)_{beta, beta} = w_inv[0,0,i,j] + sum_{t=1}^n w_inv[sort(t,t,i,j)]
-        # Computing via S_sph on w_inv except sign of (0,0,i,j) is + instead of -:
-        # Since S_sph(z)_beta = sum_{t=1}^n z[sort(t,t,i,j)] - z[0,0,i,j],
-        # add back 2 * z[0,0,i,j]!
-        z = self.w_inv if weighted else torch.ones((self.m,), dtype=torch.float64, device=self.device)
-        diag = self.S_sph(z)
-        # Indices of (0,0,i,j) are the first N indices of z!
-        # Verify: pair (0,0) has L=M, so all (0,0,i,j) with 0<=i<=j<M are indices 0..N-1!
-        diag = diag + 2.0 * z[: self.N]
+        # Since S_sph(z)_beta = sum_{t=1}^n z[sort(t,t,i,j)] - z[0,0,i,j], add back 2 * z[0,0,i,j]!
+        diag = self.S_sph(self.w_inv)
+        diag = diag + 2.0 * self.w_inv[: self.N]
         return diag
 
     def M_star(self, R: torch.Tensor, out: Optional[torch.Tensor] = None) -> torch.Tensor:
@@ -514,22 +575,102 @@ class BQPOperator:
         w4 = (s4**2) * (6.0 * (self.c2**4))
 
         self.w_blocks = (w0, w1, w2, w3, w4)
-        self.w = torch.empty((self.m,), dtype=torch.float64, device=self.device)
-        self.w[self.off0 : self.off1] = w0
-        self.w[self.off1 : self.off2] = w1
-        self.w[self.off2 : self.off3] = w2
-        self.w[self.off3 : self.off4] = w3
-        self.w[self.off4 :] = w4
-        self.w_inv = 1.0 / self.w
-        self.w_mean = float(self.w.mean().item())
-
-        self.d_gamma = torch.zeros((self.m,), dtype=torch.float64, device=self.device)
-        self.d_gamma[0] = 1.0
-        self.gamma_denom_w = float(self.w_inv[0].item())
+        self.w_inv_blocks = (1.0 / w0, 1.0 / w1, 1.0 / w2, 1.0 / w3, 1.0 / w4)
+        self.w_mean = float(
+            (self.m0 * w0 + self.m1 * w1 + self.m2 * w2 + self.m3 * w3 + self.m4 * w4) / max(1, self.m)
+        )
+        self.w_min = float(min(self.w_blocks))
+        self.w_max = float(max(self.w_blocks))
+        self.gamma_denom_w = float(1.0 / w0)
         self.gamma_denom_unw = 1.0
 
         self.sp_i_long = self.tbl["spair_i"].long()
         self.sp_j_long = self.tbl["spair_j"].long()
+
+    @property
+    def w(self) -> torch.Tensor:
+        w0, w1, w2, w3, w4 = self.w_blocks
+        out = torch.empty((self.m,), dtype=torch.float64, device=self.device)
+        out[self.off0 : self.off1] = w0
+        out[self.off1 : self.off2] = w1
+        out[self.off2 : self.off3] = w2
+        out[self.off3 : self.off4] = w3
+        out[self.off4 :] = w4
+        return out
+
+    @property
+    def w_inv(self) -> torch.Tensor:
+        i0, i1, i2, i3, i4 = self.w_inv_blocks
+        out = torch.empty((self.m,), dtype=torch.float64, device=self.device)
+        out[self.off0 : self.off1] = i0
+        out[self.off1 : self.off2] = i1
+        out[self.off2 : self.off3] = i2
+        out[self.off3 : self.off4] = i3
+        out[self.off4 :] = i4
+        return out
+
+    @property
+    def d_gamma(self) -> torch.Tensor:
+        d = torch.zeros((self.m,), dtype=torch.float64, device=self.device)
+        d[0] = 1.0
+        return d
+
+    def dot_d_gamma(self, vec: torch.Tensor) -> float:
+        return float(vec[0].item())
+
+    def add_d_gamma_(self, vec: torch.Tensor, alpha: float) -> torch.Tensor:
+        if alpha != 0.0:
+            vec[0].add_(alpha)
+        return vec
+
+    def mul_w_inv(self, src: torch.Tensor, out: Optional[torch.Tensor] = None) -> torch.Tensor:
+        """Apply diagonal W^-1 per degree block (zero O(m) w_inv storage!)."""
+        if out is None:
+            out = torch.empty_like(src)
+        i0, i1, i2, i3, i4 = self.w_inv_blocks
+        torch.mul(src[self.off0 : self.off1], i0, out=out[self.off0 : self.off1])
+        torch.mul(src[self.off1 : self.off2], i1, out=out[self.off1 : self.off2])
+        torch.mul(src[self.off2 : self.off3], i2, out=out[self.off2 : self.off3])
+        if self.m3 > 0:
+            torch.mul(src[self.off3 : self.off4], i3, out=out[self.off3 : self.off4])
+        if self.m4 > 0:
+            torch.mul(src[self.off4 :], i4, out=out[self.off4 :])
+        return out
+
+    def w_inv_dot(self, a: torch.Tensor, b: torch.Tensor) -> float:
+        """Compute <a, W^-1 b> using block-constant w_inv with ZERO O(m) temporary allocation."""
+        i0, i1, i2, i3, i4 = self.w_inv_blocks
+        tot = (
+            i0 * float(torch.dot(a[self.off0 : self.off1], b[self.off0 : self.off1]).item())
+            + i1 * float(torch.dot(a[self.off1 : self.off2], b[self.off1 : self.off2]).item())
+            + i2 * float(torch.dot(a[self.off2 : self.off3], b[self.off2 : self.off3]).item())
+        )
+        if self.m3 > 0:
+            tot += i3 * float(torch.dot(a[self.off3 : self.off4], b[self.off3 : self.off4]).item())
+        if self.m4 > 0:
+            tot += i4 * float(torch.dot(a[self.off4 :], b[self.off4 :]).item())
+        return tot
+
+    def kernel_res_fro(self, m_LL: torch.Tensor, w_bar: torch.Tensor, chunk: int = 16_000_000) -> float:
+        """Compute ||W^-1/2 (m_LL - W w_bar)||_2 per degree block with <= 128 MB scratch."""
+        w0, w1, w2, w3, w4 = self.w_blocks
+        i0, i1, i2, i3, i4 = self.w_inv_blocks
+        slices = [
+            (self.off0, self.off1, w0, i0),
+            (self.off1, self.off2, w1, i1),
+            (self.off2, self.off3, w2, i2),
+            (self.off3, self.off4, w3, i3),
+            (self.off4, self.m, w4, i4),
+        ]
+        tot = 0.0
+        for a0, a1, wk, ik in slices:
+            for s in range(a0, a1, chunk):
+                e = min(a1, s + chunk)
+                if e <= s:
+                    continue
+                diff = m_LL[s:e] - wk * w_bar[s:e]
+                tot += ik * float(torch.dot(diff, diff).item())
+        return math.sqrt(max(0.0, tot))
 
     def raw_poly_to_coords(self, p_raw: torch.Tensor) -> torch.Tensor:
         """Convert polynomial coefficients from raw x^alpha to operator's internal coordinates."""
@@ -710,7 +851,7 @@ class BQPOperator:
 
     def eval_poly(self, p: torch.Tensor, X: torch.Tensor) -> torch.Tensor:
         V = self.eval_basis(X)
-        MV = self.M_adj(self.w_inv * p, V)
+        MV = self.M_adj(self.mul_w_inv(p), V)
         return (V * MV).sum(dim=1)
 
 
@@ -1220,7 +1361,8 @@ class TriSOSSolver:
 # =============================================================================
 
 def unfolding_spectral_bound(
-    op, p: torch.Tensor, lanczos_steps: int = 35, lanczos_block: int = 4
+    op, p: torch.Tensor, lanczos_steps: int = 35, lanczos_block: int = 4,
+    buf_z: Optional[torch.Tensor] = None,
 ) -> Dict[str, float]:
     """Compute the canonical symmetric-unfolding spectral lower bound on min_{x in K} p(x):
       Q_0 = M(W^-1 p)  =>  v(x)^T Q_0 v(x) = p(x) identically,
@@ -1228,7 +1370,7 @@ def unfolding_spectral_bound(
     For symmetric 4-tensors (p = -T, tau = 1), -gamma_unfold = lambda_max(Mat_sym(T)).
     """
     t0 = time.perf_counter()
-    z0 = op.w_inv * p
+    z0 = op.mul_w_inv(p, out=buf_z)
     lanc = block_lanczos_min_eig(
         lambda V: op.M_adj(z0, V),
         N=op.N,
@@ -1263,6 +1405,8 @@ def certify_dual_moment(
     lanczos_steps: int = 45,
     lanczos_block: int = 4,
     check_kernel_residual: bool = True,
+    buf_z: Optional[torch.Tensor] = None,
+    buf_u: Optional[torch.Tensor] = None,
 ) -> Dict[str, object]:
     """Certify global lower bound via the full-rank implicit SOS Gram operator:
         Q_cert = M(W^-1 (p - gamma d_gamma - S^T lam) - w_bar) + L^T L.
@@ -1270,29 +1414,33 @@ def certify_dual_moment(
         v(x)^T Q_cert v(x) = p(x) - gamma  for all x in K (zero polynomial residual!),
     and for every x in K (||v(x)||_2^2 == tau):
         p(x) >= gamma + tau * (lambda_min(Q_cert) - explicit_res) - delta_fp64.
+    Reuses buf_z / buf_u in-place when supplied (zero extra O(m) VRAM!).
     """
     t0 = time.perf_counter()
     u_mach = float(np.finfo(np.float64).eps) * 0.5
 
     # Optional exact empirical verification of ||W^-1/2 M*(L^T L - M(w_bar))||_2
-    # Compute BEFORE allocating z_cert so peak VRAM stays minimal at n=300!
     ker_res_fro = 0.0
     if check_kernel_residual and L_mat is not None and L_mat.shape[0] > 0:
-        m_LL = op.M_star(L_mat)
-        m_LL.addcmul_(op.w, w_bar, value=-1.0)
-        ker_res_fro = float(torch.sqrt((op.w_inv * m_LL * m_LL).sum().clamp_min(0.0)).item())
-        del m_LL
+        m_LL = op.M_star(L_mat, out=buf_u)
+        ker_res_fro = op.kernel_res_fro(m_LL, w_bar)
+        if buf_u is None:
+            del m_LL
 
-    # Build z_cert = W^-1 (p - gamma d_gamma - S^T lam) - w_bar IN-PLACE (1 buffer only!)
-    z_cert = p.clone()
-    z_cert.add_(op.d_gamma, alpha=-gamma)
+    # Build z_cert = W^-1 (p - gamma d_gamma - S^T lam) - w_bar IN-PLACE!
+    if buf_z is not None:
+        z_cert = buf_z
+        z_cert.copy_(p)
+    else:
+        z_cert = p.clone()
+    op.add_d_gamma_(z_cert, -gamma)
     if lam is not None:
         op.S_sph_T(-lam, out=z_cert, add=True)
-    z_cert.mul_(op.w_inv)
+    op.mul_w_inv(z_cert, out=z_cert)
     z_cert.sub_(w_bar)
 
-    # Conservative Higham FP64 backward error bound
-    p_wnorm = float(torch.sqrt((op.w_inv * p * p).sum().clamp_min(0.0)).item())
+    # Conservative Higham FP64 backward error bound (chunked, zero O(m) temp!)
+    p_wnorm = math.sqrt(max(0.0, op.w_inv_dot(p, p)))
     L_fnorm = float((L_mat @ L_mat.t()).pow(2).sum().sqrt().item()) if (L_mat is not None and L_mat.shape[0] > 0) else 0.0
     r_hist = int(L_mat.shape[0]) if L_mat is not None else 0
     delta_fp64 = op.tau * (ker_res_fro + u_mach * (16.0 * p_wnorm + (r_hist + 8) * 4.0 * L_fnorm))
@@ -1300,7 +1448,6 @@ def certify_dual_moment(
     def matvec_Q(V: torch.Tensor) -> torch.Tensor:
         out = op.M_adj(z_cert, V)
         if L_mat is not None and L_mat.shape[0] > 0:
-            # (V @ L_mat^T) @ L_mat  (SoA: V is [b, N], L_mat is [c, N])
             out.add_(torch.mm(torch.mm(V, L_mat.t()), L_mat))
         return out
 
@@ -1314,8 +1461,6 @@ def certify_dual_moment(
     )
     lam_min = lanc["min_eig"]
     exp_res = lanc["explicit_residual"]
-    # Note: on S^{n-1} and {-1,1}^n, ||v(x)||_2^2 == tau identically,
-    # so gamma + tau * (lam_min - exp_res) - delta_fp64 is ALWAYS a valid lower bound!
     gamma_cert = gamma + op.tau * (lam_min - exp_res) - delta_fp64
     elapsed = time.perf_counter() - t0
 
@@ -1329,7 +1474,6 @@ def certify_dual_moment(
         "delta_fp64": float(delta_fp64),
         "time_cert_s": float(elapsed),
         "min_vec": lanc["min_vec"],
-        "z_cert": z_cert,
     }
 
 
@@ -1408,7 +1552,7 @@ class TriSOSDualSolver:
         op.M_star(U, out=buf_u)
 
         # 2. buf_z = y = W^-1 * u (in-place!)
-        torch.mul(buf_u, op.w_inv, out=buf_z)
+        op.mul_w_inv(buf_u, out=buf_z)
 
         # ||U^T U||_F^2 = ||U U^T||_F^2
         GU = torch.mm(U, U.t())
@@ -1427,8 +1571,8 @@ class TriSOSDualSolver:
             LU = None
             zperp_term = 0.0
 
-        # Scalar constraint h_0 = 1 - <d_gamma, y>
-        dg_y = float(torch.dot(op.d_gamma, buf_z).item())
+        # Scalar constraint h_0 = 1 - <d_gamma, y> (sparse!)
+        dg_y = op.dot_d_gamma(buf_z)
         h0 = 1.0 - dg_y
         gamma_eff = gamma + rho_0 * h0
 
@@ -1464,10 +1608,10 @@ class TriSOSDualSolver:
         # Build z_tot IN-PLACE into buf_u (while buf_z still holds y!):
         # z_tot = W^-1 (p - gamma_eff d_gamma - S^T lam_eff) - w_bar - rho_perp y
         buf_u.copy_(p)
-        buf_u.add_(op.d_gamma, alpha=-gamma_eff)
+        op.add_d_gamma_(buf_u, -gamma_eff)
         if is_inhom_sph:
             op.S_sph_T(-lam_eff, out=buf_u, add=True)
-        buf_u.mul_(op.w_inv)
+        op.mul_w_inv(buf_u, out=buf_u)
         if L_mat is not None and L_mat.shape[0] > 0:
             buf_u.sub_(w_bar)
         buf_u.add_(buf_z, alpha=-rho_perp)
@@ -1503,16 +1647,21 @@ class TriSOSDualSolver:
         gen = torch.Generator(device=op.device)
         gen.manual_seed(self.seed)
 
-        # Natural scale of cost matrix C = M(W^-1 p): ||C||_F = ||W^-1/2 p||_2
-        c_fro = max(1e-6, float(torch.sqrt((op.w_inv * p * p).sum().clamp_min(0.0)).item()))
+        # Natural scale of cost matrix C = M(W^-1 p): ||C||_F = ||W^-1/2 p||_2 (chunked, zero O(m) temp!)
+        c_fro = max(1e-6, math.sqrt(max(0.0, op.w_inv_dot(p, p))))
+
+        # Allocate ONLY two m-length scratch buffers (buf_u, buf_z) reused everywhere (incl. init & cert!)
+        buf_u = torch.empty((op.m,), dtype=torch.float64, device=op.device)
+        buf_z = torch.empty((op.m,), dtype=torch.float64, device=op.device)
+
         # Initialize U on Frobenius sphere ||U||_F^2 = tau
         r = min(self.rank_init, op.N)
         U = torch.randn((r, op.N), dtype=torch.float64, device=op.device, generator=gen)
         if self.spectral_init:
-            # 10ms Block-Lanczos warm start on C = M(W^-1 p)
-            z0 = op.w_inv * p
+            # 10ms Block-Lanczos warm start on C = M(W^-1 p) reusing buf_z!
+            op.mul_w_inv(p, out=buf_z)
             lanc0 = block_lanczos_min_eig(
-                lambda V: op.M_adj(z0, V),
+                lambda V: op.M_adj(buf_z, V),
                 N=op.N, device=op.device, block_size=min(r, 4), max_steps=12, tol=1e-4, seed=self.seed
             )
             U[0].copy_(lanc0["min_vec"] * math.sqrt(op.tau * 0.9))
@@ -1528,16 +1677,14 @@ class TriSOSDualSolver:
         lam = torch.zeros((op.N,), dtype=torch.float64, device=op.device) if is_inhom_sph else None
 
         base_rho = (c_fro / op.tau) * 1.0 if self.rho_init is None else float(self.rho_init)
-        rho_cap = min(self.rho_max, max(500.0, base_rho * 400.0))
+        rho_cap = min(self.rho_max, max(80.0, base_rho * 80.0))
         rho_perp = base_rho
         rho_0 = base_rho * 2.0
         rho_s = base_rho * 2.0
-        buf_u = torch.empty((op.m,), dtype=torch.float64, device=op.device)
-        buf_z = torch.empty((op.m,), dtype=torch.float64, device=op.device)
 
         # Initialize gamma from initial primal objective
         op.M_star(U, out=buf_u)
-        torch.mul(buf_u, op.w_inv, out=buf_z)
+        op.mul_w_inv(buf_u, out=buf_z)
         gamma = float(torch.dot(p, buf_z).item())
 
         history = []
@@ -1545,18 +1692,17 @@ class TriSOSDualSolver:
         total_escapes = 0
         prev_viol = float("inf")
         best_cert_val = -float("inf")
-        best_cert_dict = None
 
         def eval_obj_only(U_cand: torch.Tensor) -> float:
             op.M_star(U_cand, out=buf_u)
-            torch.mul(buf_u, op.w_inv, out=buf_z)
+            op.mul_w_inv(buf_u, out=buf_z)
             GU_c = torch.mm(U_cand, U_cand.t())
             perp_sq_c = max(0.0, float((GU_c * GU_c).sum().item()) - float(torch.dot(buf_u, buf_z).item()))
             val_c = float(torch.dot(p, buf_z).item()) + 0.5 * rho_perp * perp_sq_c
             if L_mat is not None and L_mat.shape[0] > 0:
                 LU_c = torch.mm(L_mat, U_cand.t())
                 val_c += float((LU_c * LU_c).sum().item()) - float(torch.dot(w_bar, buf_u).item())
-            h0_c = 1.0 - float(torch.dot(op.d_gamma, buf_z).item())
+            h0_c = 1.0 - op.dot_d_gamma(buf_z)
             val_c += gamma * h0_c + 0.5 * rho_0 * (h0_c * h0_c)
             if is_inhom_sph:
                 hs_c = -op.S_sph(buf_z)
@@ -1664,24 +1810,28 @@ class TriSOSDualSolver:
             gnorm_end = float(torch.linalg.norm(grad).item())
             viol = max(info["perp_norm"], abs(info["h0"]), info["sph_res_norm"])
 
-            # Inner convergence guard: ONLY perform full dual update if subproblem made progress or converged!
+            # Inner convergence guard (Bertsekas ALM): dampen dual step & avoid aggressive rho
+            # growth if inner L-BFGS hit max_inner without reducing gradient!
             sub_ok = (gnorm_end <= 1e-2 * c_fro) or (steps_taken >= 2)
+            inner_conv = (steps_taken < max_inner) or (gnorm_end <= 5e-3 * c_fro)
             if sub_ok:
-                gamma = float(info["gamma_eff"])
+                alpha_d = 1.0 if inner_conv else 0.5
+                gamma = gamma + alpha_d * (float(info["gamma_eff"]) - gamma)
                 if is_inhom_sph:
-                    lam = info["lam_eff"].clone()
-                L_list.append(U.clone() * math.sqrt(rho_perp))
+                    lam = lam + alpha_d * (info["lam_eff"] - lam)
+                L_list.append(U.clone() * math.sqrt(alpha_d * rho_perp))
                 L_mat = torch.cat(L_list, dim=0).contiguous()
                 # Recompute y(U) in-place into buf_z for w_bar update (zero extra VRAM!)
                 op.M_star(U, out=buf_u)
-                torch.mul(buf_u, op.w_inv, out=buf_z)
-                w_bar.add_(buf_z, alpha=rho_perp)
+                op.mul_w_inv(buf_u, out=buf_z)
+                w_bar.add_(buf_z, alpha=alpha_d * rho_perp)
 
-                # Gentle adaptive penalty growth
+                # Gentle adaptive penalty growth (only escalate 1.6x when inner subproblem converged!)
                 if viol > 0.65 * prev_viol:
-                    rho_perp = min(rho_cap, rho_perp * 1.6)
-                    rho_0 = min(rho_cap * 2.0, rho_0 * 1.6)
-                    rho_s = min(rho_cap * 2.0, rho_s * 1.6)
+                    grow = 1.6 if inner_conv else 1.15
+                    rho_perp = min(rho_cap, rho_perp * grow)
+                    rho_0 = min(rho_cap * 2.0, rho_0 * grow)
+                    rho_s = min(rho_cap * 2.0, rho_s * grow)
                 elif viol < 0.2 * prev_viol:
                     rho_perp = min(rho_cap, rho_perp * 1.05)
                 prev_viol = min(prev_viol, viol) if outer == 1 else viol
@@ -1701,12 +1851,12 @@ class TriSOSDualSolver:
                 cdict = certify_dual_moment(
                     op, p, gamma, lam, L_mat, w_bar,
                     lanczos_steps=40, lanczos_block=4, check_kernel_residual=False,
+                    buf_z=buf_z, buf_u=buf_u,
                 )
                 cert_val = cdict["gamma_cert_spec"]
                 lmin_Q = cdict["lam_min_Qcert"]
                 if cert_val > best_cert_val:
                     best_cert_val = cert_val
-                    best_cert_dict = cdict
 
                 # 1D Frank-Wolfe line search along v_min of Q_cert (NO viol lockout!)
                 if self.rank_adaptive and lmin_Q < -tol_gap * max(1.0, c_fro) / op.tau:
@@ -1761,13 +1911,13 @@ class TriSOSDualSolver:
                 if viol <= tol_perp and duality_gap <= tol_gap:
                     break
 
-        # Free scratch buffers before final certification so n=300 stays < 25 GB VRAM!
-        del buf_u, buf_z
-        # Final full-precision certification (including exact empirical kernel residual check!)
+        # Final full-precision certification reusing buf_z & buf_u IN-PLACE (zero extra O(m) VRAM!)
         final_cert = certify_dual_moment(
             op, p, gamma, lam, L_mat, w_bar,
             lanczos_steps=50, lanczos_block=4, check_kernel_residual=True,
+            buf_z=buf_z, buf_u=buf_u,
         )
+        del buf_u, buf_z
         # Keep the tighter of final vs best intermediate (both are 100% sound lower bounds!)
         best_sound_lb = max(final_cert["gamma_cert_spec"], best_cert_val)
         final_cert["best_sound_lb"] = float(best_sound_lb)

@@ -1,17 +1,17 @@
 {
   "idea_id": "AR107-09",
   "track": "ICML 2027 Main Track (pure_solver)",
-  "updated_date": "2026-12-25",
+  "updated_date": "2026-12-26",
   "uses_robodojo": false,
   "kl_reduction_mode": "not_applicable_pure_solver",
   "deterministic_seed_invariance_verified": true,
   "explosive_gain_cleared": true,
   "saturated_benchmark_cleared": true,
   "cold_water_four_questions": {
-    "q1_delta_vs_prior_work": "Explicitly credits CDCS-sos (Zheng et al., IEEE TAC 2019 arXiv:1708.04174) for partial orthogonality M*M=W, HALLaR/cuHALLaR/CARDAL/ALORA/SpecBM/ManiSDP/ManiDSDP for low-rank BM-ALM & saddle escape, Wu et al. (ICML 2026) for matrix-free GPU SDP certification, and Nie & Wang (SIMAX 2014) for 4-tensor benchmarks. Post-Review #54 P0-1 surgical flip to TriSOS-Dual solves the Dual-Moment SDP (X=U^T U, r_X=1..8 <=2.9 MB L2-resident) with an Exact Implicit Kernel Multiplier Z_perp^(k) = L_k^T L_k - M(w_bar_k) in ker(M*) (kernel residual 1.6e-15..2.0e-13, zero polynomial residual) and a balanced 4-warp zero-atomic 3-split FP64 CUDA kernel: achieves 1.8x-6.3x wall-clock speedup over same-kernel NoZperp across all 10 Fam1/Fam2 n=60..120 instances, 489x kernel speedup over dense torch.linalg.eigh at n=150 (5.93ms vs 2900ms), and solves+certifies dense n=300 (N=45,150, m=344.3M) to 1.8e-7..6.3e-7 duality gap in 25.8-38.0s on a single 80GB A100.",
-    "q2_strongest_counter_evidence": "Primary certified zone (Fam1 MultiSpike/NieWang/Spiked-SNR1 up to n=300; Fam2 QuadNet-2L/CubicNet-Lipschitz on S^{n-1} up to n=200) closes 100.0% of the 12.1%-98.4% 10ms Unfolding gap to 1.5e-7..4.9e-5 duality gap with 100% sound certificates. Guardrail / Honest Failure Zone explicitly disclosed: (1) on multi-cycle frustrated BQP (coupled_c5_field_bqp / mobius_frust_bqp at n=60..300), TriSOS-Dual's moment objective strictly beats Goemans-Williamson Lasserre-1 (closing 76%-95% of GW gap), but dual certification lags GW-L1 because weakly-coupled frustrated cycles induce high pseudo-moment rank r_X > 16 and inner L-BFGS hits max_inner=60; (2) on extreme sub-threshold noise (SNR=0.625) and i.i.d. SK spin glasses, Lasserre-2 pseudo-moments have O(n)-growing rank (consistent with Bhattiprolu-Guruswami-Lee 2017 & Kunisky-Bandeira 2019); (3) peak solver VRAM at n=300 is 33.4-36.0 GB (slightly above 32 GB target; kernel alone is 13.1 GB, further in-place optimization of w/d_gamma can cut to <22 GB); (4) on easy rank-1 sphere problems, H_sph^-1 PCG speedup over UnwSph is modest (1.35x-1.64x at n=120) and grows with n.",
-    "q3_reproducibility_and_data_hygiene": "Strict native FP64 (torch.float64, allow_tf32=False) throughout on NVIDIA A100-SXM4-80GB; all same-kernel Veto-1a/1b/1c arms run on the exact same physical GPU and balanced CUDA kernel; exact Clarabel IPM ground-truth agreement verified at n=12, 15 (2.14e-11..1.12e-8 on multi_spike, spiked_low_snr, BQP); Block-Lanczos vs exact dense eigvalsh(Q_cert) verified to 6.7e-16..1.8e-10; Higham IEEE-754 FP64 backward error delta_fp64 + empirical kernel residual ||W^-1/2 M*(Z_perp)||_2 included in every certificate; all generating .py/.cu scripts retained (G35); probe_seed=42 isolated from Confirm seeds=[101, 202, 303].",
-    "q4_failure_boundaries_and_cost": "Stage-0a total compute ~0.75 GPUh on A100-80GB (well within 2.0 GPUh Stage-0a cap and 14.0 GPUh total cap). Explicit scope boundaries: O(m)=O(n^4) single-GPU memory caps dense degree-4 SOS at n<=350..400; high pseudo-moment rank r_X > 16 on frustrated multi-cycle BQP/SK spin glasses degrades dual certification tightness unless inner L-BFGS / rank budget is increased or specialized BQP dual polishing is added (flagged as open engineering/scientific question for Stage-0b decision)."
+    "q1_delta_vs_prior_work": "Explicitly credits CDCS-sos (Zheng et al., IEEE TAC 2019 arXiv:1708.04174) for partial orthogonality M*M=W, HALLaR/cuHALLaR/CARDAL/cuLoRADS/ALORA/SpecBM/ManiSDP/ManiDSDP for low-rank BM-ALM & spectral bundle methods, Wu et al. (ICML 2026) for matrix-free GPU SDP certification, and Nie & Wang (SIMAX 2014) for 4-tensor benchmarks. Post-Review #54 P0-1 surgical flip to TriSOS-Dual solves the Dual-Moment SDP (X=U^T U, r_X=1..8 <=2.9 MB L2-resident) with an Exact Implicit Kernel Multiplier Z_perp^(k) = L_k^T L_k - M(w_bar_k) in ker(M*) (kernel residual 1.6e-15..2.0e-12, zero polynomial residual) and a balanced 4-warp zero-atomic 3-split FP64 CUDA kernel. On 3-seed holdout [101, 202, 303] (single A100-80GB FP64): solves & certifies dense n=300 Fam1 NieWang-Trig (N=45,150, m=344.3M) in 25.63+-2.87s at 13.28 GB (<24 GB, gap=3.56e-7, 100.00% closed), dense n=300 Fam2 QuadNet-2L & CubicNet-Lipschitz (N=45,451, m=348.9M) in 68.84+-5.71s & 100.36+-22.91s at 13.45-13.48 GB (gap=2.21e-6..6.98e-6, 100.00% closed, 1.90x-1.93x tighter than Unfolding), and structured frustrated QPLIB BQP blown_c5_qplib_bqp up to n=250 (N=31,376, m=161.5M) beating GW-L1 on 12/12 runs (24.38%-38.99% GW gap closed at 7.39 GB). Beats explicit-COO GPU BM-ALM by 4.7x time & 20.4x VRAM at n=100 (explicit COO+CSR needs 45.6-68.4 GB and dense CDCS+eigh OOMs at 91.1 GB > 80 GB at n=300), beats same-kernel SpecBM by 2.0x-5.2x with orders-of-magnitude tighter duality gap, and beats same-kernel NoZperp by 1.19x-5.11x & UnwSph by 1.41x-1.47x across 3 holdout seeds at n=120.",
+    "q2_strongest_counter_evidence": "Honest Where It Fails & Phase-Transition Spectrum explicitly documented from Stage-0b measurements: (1) on Family 3 BQP, while low-rank frustrated blown_c5_qplib_bqp beats GW-L1 on 12/12 holdout runs through n=250 (24.4%-39.0% closed), higher-rank 10-block blown_petersen_qplib_bqp sits right at the GW-L1 boundary (-4.6% to +2.5% across n=120..250), and extensive multi-cycle coupled_c5_field_bqp (r_X=21, ||C||_F/|opt|=4.6) & Gaussian SK spin glasses (r_X=16) clearly fail to certify above GW-L1 (consistent with Bhattiprolu-Guruswami-Lee 2017 & Kunisky-Bandeira 2019 high pseudo-moment rank theory); (2) on sub-threshold dense Gaussian noise (Fam1 spiked_snr1 at n=250, 300), closing the final 10-12% of the Unfolding gap requires more outer iterations (87.8%-89.7% closed in 18 outer iters vs 100.00% on MultiSpike/NieWang/QuadNet/CubicNet); (3) single-GPU O(m)=O(n^4) storage caps dense degree-4 SOS at n~420-450 on 80 GB A100 without multi-GPU sharding.",
+    "q3_reproducibility_and_data_hygiene": "Strict native FP64 (torch.float64, allow_tf32=False) throughout on NVIDIA A100-SXM4-80GB; all external & same-kernel baselines run on the exact same physical GPU; exact Clarabel IPM & SCS ground-truth agreement verified at n=12, 15, 20 (Clarabel IPM hits 193.1s user_limit timeout at n=20); Block-Lanczos vs exact dense eigvalsh(Q_cert) verified to 6.7e-16..1.8e-10; Higham IEEE-754 FP64 backward error delta_fp64 + empirical kernel residual ||W^-1/2 M*(Z_perp)||_2 included in every certificate (100% sound=True across all runs); probe_seed=42 strictly disjoint from Stage-0b holdout_seeds=[101, 202, 303]; all 5 raw JSON files immutable and all generating .py/.cu scripts retained (G35); STAGE0_REPORT.md auto-rendered directly from raw JSONs.",
+    "q4_failure_boundaries_and_cost": "Total Stage-0 compute ~2.89 GPUh on A100-80GB (Phase 0 + Stage-0a ~0.75 GPUh; Stage-0b 2.14 GPUh <= 3.0 GPUh cap; B1 BQP <= 0.25 GPUh << 0.80 GPUh cap; well under 14.0 GPUh total cap). Explicit scope boundaries documented: extensive multi-cycle / SK spin glass BQP phase boundary (r_X = Omega(n)), sub-threshold Gaussian tensor noise, and O(n^4) single-GPU memory scaling beyond n~420-450."
   },
   "headlines": [
     {
@@ -54,81 +54,120 @@
       }
     },
     {
-      "name": "fam1_multi_spike_n300_time_s",
-      "benchmark": "Fam1_4Tensor_MultiSpike_n300_Frontier",
+      "name": "fam1_niewang_n300_3seed_time_s",
+      "benchmark": "Fam1_3Seed_NieWangTrig_n300_Frontier",
       "unit": "scalar",
-      "method_sr": 37.97196791693568,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0a_trisos_dual_showdown.json",
+      "method_sr": 25.626069528982043,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0b_baselines_and_3seed.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "part3_frontier_scaling.fam1_multi_spike_n300.time_s"
+        "method": "part2_3seed_main_table.fam1.nie_wang_trig_n300.summary.time_s_mean"
       }
     },
     {
-      "name": "fam1_multi_spike_n300_duality_gap",
-      "benchmark": "Fam1_4Tensor_MultiSpike_n300_Frontier",
+      "name": "fam1_niewang_n300_3seed_peak_vram_gb",
+      "benchmark": "Fam1_3Seed_NieWangTrig_n300_B2_VRAM",
       "unit": "scalar",
-      "method_sr": 1.817490865064025e-07,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0a_trisos_dual_showdown.json",
+      "method_sr": 13.28202756245931,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0b_baselines_and_3seed.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "part3_frontier_scaling.fam1_multi_spike_n300.duality_gap"
+        "method": "part2_3seed_main_table.fam1.nie_wang_trig_n300.summary.peak_vram_gb_mean"
       }
     },
     {
-      "name": "fam1_nie_wang_trig_n300_time_s",
-      "benchmark": "Fam1_4Tensor_NieWangTrig_n300_Frontier",
+      "name": "fam2_quadnet_n300_3seed_time_s",
+      "benchmark": "Fam2_3Seed_QuadNet2L_n300_Frontier",
       "unit": "scalar",
-      "method_sr": 25.803899926133454,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0a_trisos_dual_showdown.json",
+      "method_sr": 68.84238858738293,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0b_baselines_and_3seed.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "part3_frontier_scaling.fam1_nie_wang_trig_n300.time_s"
+        "method": "part2_3seed_main_table.fam2.quadnet_2l_n300.summary.time_s_mean"
       }
     },
     {
-      "name": "fam2_cubicnet_lip_n200_duality_gap",
-      "benchmark": "Fam2_MLQuartic_CubicNetLip_n200_Frontier",
+      "name": "fam2_quadnet_n300_3seed_peak_vram_gb",
+      "benchmark": "Fam2_3Seed_QuadNet2L_n300_B2_VRAM",
       "unit": "scalar",
-      "method_sr": 4.9010308754940316e-05,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0a_trisos_dual_showdown.json",
+      "method_sr": 13.449109077453613,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0b_baselines_and_3seed.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "part3_frontier_scaling.fam2_cubicnet_lip_n200.duality_gap"
+        "method": "part2_3seed_main_table.fam2.quadnet_2l_n300.summary.peak_vram_gb_mean"
       }
     },
     {
-      "name": "fam1_nie_wang_n120_trisos_dual_time_s",
-      "benchmark": "Fam1_Veto1a_SameKernel_NieWang_n120",
+      "name": "fam2_quadnet_n300_3seed_duality_gap",
+      "benchmark": "Fam2_3Seed_QuadNet2L_n300_Frontier",
       "unit": "scalar",
-      "method_sr": 2.4591529676690698,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0a_trisos_dual_showdown.json",
+      "method_sr": 2.206846393372864e-06,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0b_baselines_and_3seed.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "part2_veto1_head_to_head.fam1_4tensor.nie_wang_trig_n120.trisos_dual.time_s"
+        "method": "part2_3seed_main_table.fam2.quadnet_2l_n300.summary.duality_gap_mean"
       }
     },
     {
-      "name": "fam1_nie_wang_n120_nozperp_time_s",
-      "benchmark": "Fam1_Veto1a_SameKernel_NieWang_n120",
+      "name": "fam2_cubicnet_n300_3seed_peak_vram_gb",
+      "benchmark": "Fam2_3Seed_CubicNetLip_n300_B2_VRAM",
       "unit": "scalar",
-      "method_sr": 15.597154381684959,
-      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0a_trisos_dual_showdown.json",
+      "method_sr": 13.479837417602539,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0b_baselines_and_3seed.json",
       "json_units": {
         "method": "scalar"
       },
       "json_keys": {
-        "method": "part2_veto1_head_to_head.fam1_4tensor.nie_wang_trig_n120.veto1a_no_zperp.time_s"
+        "method": "part2_3seed_main_table.fam2.cubicnet_lip_n300.summary.peak_vram_gb_mean"
+      }
+    },
+    {
+      "name": "fam3_blownc5_n250_3seed_gw_closed_pct",
+      "benchmark": "Fam3_3Seed_BlownC5_BQP_n250_vs_GWL1",
+      "unit": "scalar",
+      "method_sr": 24.377925609690706,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0b_baselines_and_3seed.json",
+      "json_units": {
+        "method": "scalar"
+      },
+      "json_keys": {
+        "method": "part2_3seed_main_table.fam3.blown_c5_qplib_bqp_n250.summary.gw_gap_closed_pct_mean"
+      }
+    },
+    {
+      "name": "e1_explicit_coo_n100_total_speedup_x",
+      "benchmark": "External_ExplicitCOO_GPU_BM_n100",
+      "unit": "scalar",
+      "method_sr": 4.731664887324211,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0b_baselines_and_3seed.json",
+      "json_units": {
+        "method": "scalar"
+      },
+      "json_keys": {
+        "method": "part1_external_baselines.e1_explicit_sparse_gpu_bm.head_to_head_run.n=100.total_speedup_x"
+      }
+    },
+    {
+      "name": "veto1a_niewang_n120_3seed_speedup_vs_nozperp",
+      "benchmark": "Veto1a_3Seed_NieWang_n120_vs_NoZperp",
+      "unit": "scalar",
+      "method_sr": 5.10753563124438,
+      "json_path": "experiments/remote_20261225_AR107_09_trisos/results/stage0b_baselines_and_3seed.json",
+      "json_units": {
+        "method": "scalar"
+      },
+      "json_keys": {
+        "method": "part3_3seed_veto1a_ablation_n120.fam1_nie_wang_trig_n120.summary.speedup_vs_nozperp_x_mean"
       }
     }
   ]
