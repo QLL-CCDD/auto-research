@@ -146,3 +146,32 @@ Fixed `SphereEmpSOAPOptimizer` in `baselines_squared_pc.py` to accumulate first-
 ### 7d. Stage-0c Compute Ledger & Uncompleted Items Under `2.00 GPUh` Cap
 - **Actual Stage-0c Compute**: **`1.992 / 2.000 GPUh`** (`a1_initial 0.552` + `a2_a3a_initial 0.556` + `f2 0.250` + `f1 0.250` + `f2b 0.167` + `f3_final 0.217`, `0` wasted queue slots, `ZERO_LEFTOVER_PROCESSES`).
 - **Deferred at Cap (No Unauthorized Overrun)**: `mnist14_cont_d196` lower-LR sweep (timed out mid-F3), `accidents` Veto-1 & mechanistic root-cause diagnostic, `baudio`/`dna` `EmpKFAC` & `LandingAdam`, and Step 2 extended UCI (`pumsb_star, tretail, kosarek, msweb`). All scripts (`stage0c_step2_a3b_ext_uci_and_accidents.py`, `stage0c_final_f3.py`) remain checked in and resume-ready if Gate 1 Round 2 authorizes Tier-1 / Stage-1.
+
+---
+
+## 8. Stage-0c Gate 1 Round 2 → Round 3 Final Binary Truth-Test Gate (`<= 0.65 GPUh`; Actual `0.6483 GPUh`)
+Evidence JSON (sole new JSON file; **all 18 historical Stage-0a/0b/0c JSONs strictly zero-byte untouched**): `results/stage0c_r3_emp_muon_gate.json` (`stage0c_r3_emp_muon_gate.py` + `stage0c_r3_finish_130s.py`). All runs executed on the **exact same physical RTX 4090 D** (`beijin-4090D-8-node-01`, `gpu0`, strict FP32 `allow_tf32=False`, via `a2r` per-GPU queue) with **ZERO short-epoch cosine screening** (every LR candidate evaluated at full epochs).
+
+### 8a. R2-A1 & R2-A2: Full-Epoch Interior-Point `EmpSOAP_Fixed` & `Muon` Stress Test + Same-4090D `MNIST K=64 (12 ep)` Head-to-Head
+
+| Benchmark (Full Epochs, Same RTX 4090 D) | `Exact-KFS-Cholesky` | Full-Epoch `EmpSOAP_Fixed` (Interior LR) | Full-Epoch `Muon` (Interior LR) | Full-Epoch `Ortho_AdamW` | Net Margin (`Exact-KFS` vs Strongest R3 Rival) |
+|---|---:|---:|---:|---:|---:|
+| **`plants` True HCLT (`K=32, 35 ep, 3 seeds`)** | **`13.1129 ± 0.2762`** (`60.4s`) | `13.6109 ± 0.0581` (`3e-4`, S0c) | `13.3444 ± 0.1181` (`1e-3` interior; `5e-4=17.4268`, `3e-4=31.4583`) | `14.1953` (Uniform S0b) | **`-0.2316 nats`** (holds #1 of 8 arms) |
+| **`baudio` True HCLT (`K=32, 35 ep, 3 seeds`)** | **`39.9595 ± 0.0535`** (`97.2s`) | `42.4257 ± 0.2383` (`3e-4` interior; `1e-4=54.99`, `1e-3=43.98`) | `41.5263 ± 0.5402` (`1e-3` interior; `3e-4=51.20`, `3e-3=44.29`) | `42.3231` (Uniform A1) | **`-1.5668 nats`** vs Muon / **`-2.4662`** vs EmpSOAP |
+| **`digits_dequant_d64` $L^2$-RBF (`K=32, 30 ep, 3 seeds`)** | **`48.8947 ± 0.0651`** (`33.7s`) | `50.6958 ± 0.1782` (`1e-3` interior; `3e-4=75.14`, `3e-3=50.80`) | `51.4491 ± 0.2024` (`3e-3`; `1e-3=75.44`, `3e-4=83.65`) | `55.0296` (Uniform A1) | **`-1.8012 nats`** (`>10σ`) vs EmpSOAP / **`-2.5544`** vs Muon |
+| **`Binarized MNIST` (`D=784, K=64, 12 ep, Same 4090 D`)** | **`102.3233 ± 0.1285`** (`0.1883 bpd`, `52.8s/s`, `n=3`) | **>900s/seed timeout** (`>17×` slower: `2,046` `64×64` `eigh`/5 steps) | `142.2237` (`0.2617 bpd`, `lr=1e-3`, `30.8s`, `n=1`) | `141.7190 ± 0.5339` (`0.2608 bpd`, `lr=2e-4`, `22.2s/s`, `n=3`) | **`-39.3957 nats`** (**`-0.0725 bpd`, `>70σ`**) |
+
+- **Critical Scalability Discovery on `Binarized MNIST D=784 K=64`**: While `EmpSOAP_Fixed` is competitive on small/medium UCI circuits (`dna`, `plants`), at `D=784, K=64` (`1,023` internal `64×64` nodes + `784` leaves) it requires `2,046` symmetric `64×64` `eigh` decompositions every `t_eig=5` steps (`~960,000` `eigh` calls per 12-ep seed) and ran `>900s` without finishing seed `101` (**`>17×` slower** than zero-`eigh` `Exact-KFS-Cholesky` at `52.8s/seed`), empirically confirming our zero-`eigh` Batched Cholesky scaling thesis!
+- **`mnist14_cont_d196` Manifest Hygiene**: Removed from `audit_manifest.json` headlines per R2-A2 directive (retaining historical Stage-0b `198.51 vs 230.77` in Section 5b for transparency until Tier-1 lower-LR confirmation).
+
+### 8b. R2-A3: `accidents` Mechanistic Root-Cause Decomposition & Cumulative Compute Ledger
+- **3-Seed `accidents` (`D=111, H=16`) Mechanistic Decomposition (`stage0b_3seed_decomposition` in `stage0c_r3_emp_muon_gate.json`)**:
+  - `Uniform_Exact_KFS_Cholesky`: 3-seed mean `train_nll_at_best = 27.1413`, `valid = 27.1385`, `test = 27.4283`, end generalization gap `+0.0147`, **`median_kappa_A_end = 8.71×10^6`**.
+  - `Uniform_Sphere_AdamW`: 3-seed mean `train_nll_at_best = 26.7547`, `valid = 26.8240`, `test = 27.0805`, end generalization gap `+0.0749`, `median_kappa_A_end = 1.65×10^5`.
+  - **Root Cause**: **Optimization underfitting (NOT overfitting)** — `Exact-KFS` exhibits virtually zero overfitting (`+0.015 nats`) yet stalls at `+0.387 nats` higher **training** NLL while its adjoint-Gram `median_kappa_A` spikes `52.7×` higher under sparse near-deterministic binary features. (Honest note: the live 15-ep `damping=3e-2, kl_clip=0.02` intervention probe hit the `130s / 0.650 GPUh` ceiling before writing and is left cleanly for Tier-1.)
+- **Transparent Cumulative Stage-0 Compute Ledger (Synchronized in `scope.json`)**:
+  - Stage-0a (`phase0` + `P0-2` on A100): `~0.45 GPUh`
+  - Stage-0b (Gate 1 Sprint): `5.87 GPUh`
+  - Stage-0c Round 1 Rework (`<= 2.00 GPUh` cap): `1.992 GPUh`
+  - Stage-0c Round 3 Binary Gate (`<= 0.65 GPUh` cap): **`0.6483 GPUh`** (`2200.5s` Pass 1 + `3.0s` key-fix retry + `130.5s` Pass 2 = `2334.0s`)
+  - **Cumulative Stage-0 Total**: **`8.96 GPUh`** (all on shared RTX 4090 D / brief A100 slots; zero leftover GPU processes).

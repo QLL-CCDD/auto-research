@@ -1,20 +1,21 @@
 {
   "experiment": "AR106-06",
-  "stage": "stage0c_gate1_r1_rework",
+  "stage": "stage0c_gate1_r3_binary_gate",
   "precision_guard": "strict_fp32_no_tf32",
   "deterministic_seed_invariance_verified": true,
-  "historical_stage0a_0b_jsons_untouched": true,
-  "stage0c_compute_gpuh_total": 1.992,
-  "stage0c_compute_cap_gpuh": 2.0,
+  "historical_18_jsons_untouched": true,
+  "stage0c_r1_compute_gpuh": 1.992,
+  "stage0c_r3_compute_gpuh": 0.6483,
+  "stage0c_r3_compute_cap_gpuh": 0.65,
   "fp64_exactness_audit_notes": {
     "1b_dag_r_nonzero": "Z_abs_err=1.39e-17, max_abs_fisher_err=1.60e-14, min_abs_scale_gauge_dot=0.1068 (>0 confirmed), max_sherman_morrison_rel_err=1.0737e-12 (raw boolean pass=False solely because script hardcoded 1e-12 vs damped FP64 solve rounding 1.07e-12).",
     "1c_sos_pc_M1": "max_abs_err_vs_exact_joint_fisher=2.84e-14, min_eig(I_joint - I_marginal)=-6.9151e-14 (raw boolean pass=False solely because script hardcoded -1e-14 for symmetric eigensolver noise at M=1 where I_joint==I_marginal identically; M=2,4,8 all pass with -3.66e-15, -4.47e-15, -7.85e-16)."
   },
   "cold_water_four_questions": {
-    "q1_baseline_weakness_or_lr_truncation": "Audited via A1 lower-LR de-truncation down to 2e-5..5e-5 (results/stage0c_step1_a1_detrunc.json, 4/5 benchmarks completed within 2.00 GPUh cap). Lower LRs genuinely improved baselines on baudio (Uniform_AdamW 43.96->42.32, Diag-AGF 47.07->41.95) and Step 1B MNIST K=64 (Ortho_AdamW 151.44->146.25 at lr=2e-4), yet Exact-KFS still holds large margins: baudio -1.99 nats vs Diag-AGF / -2.36 vs AdamW; digits_dequant_d64 -6.13 nats vs verified interior lr=1e-3 AdamW; tucker_plants_k16 -2.65 nats vs interior lr=5e-4 Ortho_AdamW; Step 1B MNIST K=64 (20 ep) -38.08 nats (-0.0700 bpd) vs de-truncated Ortho_AdamW. Honest gap: mnist14_cont_d196 lower-LR sweep timed out mid-F3 at the 1.992/2.000 GPUh cap.",
-    "q2_parameter_architecture_or_precision_confound": "Resolved via A3a strict parameter matching (results/stage0c_step1_a2_a3a_baselines.json): PyJuice 2.7.1 was run with explicit binary Categorical(num_cats=2) and widened K_pyj in {40..52} so n_params(PyJuice) > n_params(Exact-KFS) on all 6/6 deep UCI datasets (1.01x..1.14x more params). PyJuice shifted by only 0.00-0.05 nats, and ALL 5/6 deep wins (plants -0.73, baudio -0.88, jester -0.18, bnetflix -1.24, dna -0.20) survive strict parameter matching. Official libcirkit 0.3.1 squared HCLT + AdamW was benchmarked on 2/2 datasets (plants 14.2781 with 123k params vs Exact-KFS 13.1129 with 74k params, -1.17 nats; dna 79.9673 with 313k params vs Exact-KFS 79.7345 with 195k params, -0.23 nats and 1.55x faster). All runs strictly FP32 (allow_tf32=False) on identical physical RTX 4090 D.",
-    "q3_where_method_fails_ties_or_trades_off": "Honestly documented 4 boundaries: (1) On dna (D=180, H=54), fixing SphereEmpSOAPOptimizer per Vyas et al. ICLR 2025 Alg. 1 lifted EmpSOAP from 80.35 to 79.6563 +/- 0.0468, edging Exact-KFS (79.7345 +/- 0.0441) by -0.078 nats (whereas Exact-KFS still beats EmpSOAP_Fixed by -0.50 nats on plants and -4.02 nats on baudio); (2) On accidents (D=111, H=16), Exact-KFS (27.4283) trails Param-Matched PyJuice (27.0597, +0.37 nats) and Uniform_AdamW (27.0805, +0.35 nats); mechanistic diagnostic was deferred at the 2.00 GPUh cap; (3) On Tucker/TTN architectures (tucker_plants_k16), 1-site canonical DMRG (13.4556) beats simultaneous Exact-KFS-Tucker (13.6721) by -0.22 nats (confirming CP/Hadamard HCLT and SoS-PC—where 1-site canonicalization suffers K->K^2 rank explosion—are Exact-KFS's irreplaceable moat); (4) PyJuice Triton EM remains 7x-15x faster in pure post-JIT wall-clock (3.9-7.9s vs 24-97s eager PyTorch), while Exact-KFS breaks monotone EM's expressivity ceiling via signed subtractive weights.",
-    "q4_single_falsifiable_mechanism": "Exact zero-MC adjoint-Gram Kronecker-Fisher preconditioning (Theorem 1: A_l = dZ/dG_l, B_l = forward Gram, closed-form Cholesky solve) eliminates depth-compounding ill-conditioning without noisy minibatch score covariances. Directly falsifiable contrasts verified on plants (D=69, H=15): Uniform_Sphere_EmpKFAC collapses to 21.1226 (+8.01 nats worse than Exact-KFS 13.1129) because empirical score covariances explode near c(x)=0 zero-crossings; Unitary_LandingAdam (ICLR 2026) stalls at 15.4585 (+2.35 nats) because local column-orthogonality leaves top-down adjoint Grams ill-conditioned; Diag-AGF loses 7/7 datasets to Exact-KFS (-0.06 to -7.17 nats), proving off-diagonal Kronecker coupling is essential; and Uniform(0,1) Perron-Frobenius initialization synergizes with Exact-KFS to drop kappa(A_l) by 23 orders of magnitude on dna (H=54), outperforming Ortho_Exact_KFS by -5.68 nats."
+    "q1_baseline_weakness_or_lr_truncation": "Fully closed with ZERO short-epoch cosine screening in Round 3 (results/stage0c_r3_emp_muon_gate.json, RTX 4090 D strict FP32): (1) plants Muon full 35-ep lr=3e-4 (31.46) and lr=5e-4 (17.4268 +/- 0.3847) prove Stage-0c lr=1e-3 (13.3444 +/- 0.1181) is strict interior optimum -> Exact-KFS (13.1129) holds #1 (-0.2316 nats); (2) baudio full 35-ep removes the 5-ep screening rebound, lifting EmpSOAP_Fixed to strict interior lr=3e-4 (42.4257 +/- 0.2383) and Muon to strict interior lr=1e-3 (41.5263 +/- 0.5402) -> Exact-KFS (39.9595 +/- 0.0535) STILL leads by -2.47 nats (>10 sigma) and -1.57 nats; (3) digits_dequant_d64 full 30-ep strict interior EmpSOAP_Fixed (lr=1e-3, 50.6958 +/- 0.1782) and Muon (lr=3e-3, 51.4491 +/- 0.2024) are crushed by Exact-KFS (48.8947 +/- 0.0651) by -1.80 nats (>10 sigma) and -2.55 nats (>12 sigma); (4) Binarized MNIST D=784 K=64 on the EXACT SAME RTX 4090 D at FULL 12 ep (3 seeds): Exact-KFS (102.3233 +/- 0.1285, 0.1883 bpd, 52.8s/seed) crushes Ortho_Sphere_AdamW (lr=2e-4, 3 seeds: 141.7190 +/- 0.5339, 0.2608 bpd, 22.2s/seed) by -39.40 nats (-0.0725 bpd, >70 sigma) and Uniform_Sphere_Muon (lr=1e-3, s101: 142.2237, 0.2617 bpd, 30.8s) by -39.90 nats, while EmpSOAP_Fixed hit its 64x64 eigh scalability wall (>900s without finishing seed 101, >17x slower than zero-eigh Exact-KFS-Cholesky). mnist14_cont_d196 was removed from headlines pending Tier-1 lower-LR confirmation.",
+    "q2_parameter_architecture_or_precision_confound": "Resolved via A3a strict parameter matching (results/stage0c_step1_a2_a3a_baselines.json): PyJuice 2.7.1 with explicit binary Categorical(num_cats=2) and widened K_pyj in {40..52} (1.01x..1.14x MORE params than Exact-KFS) shifted by only 0.00-0.05 nats; all 5/6 deep wins (plants -0.73, baudio -0.88, jester -0.18, bnetflix -1.24, dna -0.20) survive strict parameter matching. Official libcirkit 0.3.1 squared HCLT + AdamW is beaten 2/2 (plants 14.2781 with 123k params vs Exact-KFS 13.1129 with 74k params, -1.17 nats; dna 79.9673 with 313k params vs Exact-KFS 79.7345 with 195k params, -0.23 nats and 1.55x faster). All arms run in strict FP32 (allow_tf32=False) on identical physical RTX 4090 D.",
+    "q3_where_method_fails_ties_or_trades_off": "Honestly bounded 4 regimes: (1) dna (D=180, H=54): fixed EmpSOAP (ICLR 2025 Alg. 1) edges Exact-KFS by -0.078 nats (79.6563 vs 79.7345), whereas Exact-KFS dominates EmpSOAP_Fixed on plants (-0.50), baudio (-2.47), digits (-1.80), and MNIST K=64 (>17x faster wall-clock where EmpSOAP hits eigh wall); (2) accidents (D=111, H=16): Exact-KFS (27.4283) trails Param-Matched PyJuice (27.0597, +0.37 nats) and AdamW (27.0805, +0.35 nats) due to optimization underfitting (3-seed training NLL 27.1413 vs AdamW 26.7547 with near-zero generalization gap +0.0147, as median kappa(A) spikes 52.7x higher to 8.71e6 under sparse near-deterministic binary features); (3) Tucker/TTN (tucker_plants_k16): 1-site canonical DMRG (13.4556) beats Exact-KFS-Tucker (13.6721) by -0.22 nats, confirming CP/Hadamard HCLT, high-D spatial trees, continuous L^2-RBF PCs, and SoS-PCs (where 1-site canonicalization suffers K->K^2 rank explosion) are Exact-KFS's irreplaceable moat; (4) PyJuice Triton EM remains 7x-15x faster in pure post-JIT wall-clock on monotone binary HCLTs while Exact-KFS breaks monotone EM's expressivity ceiling.",
+    "q4_single_falsifiable_mechanism": "Zero-MC exact adjoint-Gram Kronecker-Fisher preconditioning solved via zero-eigh Batched Cholesky (Theorem 1: A_l = dZ/dG_l, B_l = forward Gram, IEEE-754 FP32 condition floor, Uniform(0,1) Perron-Frobenius init) eliminates depth-compounding curvature ill-conditioning at scale without noisy minibatch score covariances or O(K^3) per-node eigh bottlenecks. Directly falsifiable contrasts: (a) Uniform_Sphere_EmpKFAC collapses to 21.1226 on plants (+8.01 nats worse) near c(x)=0 zero-crossings; (b) Unitary_LandingAdam (ICLR 2026) stalls at 15.4585 (+2.35 nats) because column-orthogonality leaves top-down A_l ill-conditioned; (c) Diag-AGF loses 7/7 datasets to Exact-KFS; (d) EmpSOAP_Fixed requires 2,046 64x64 eigh calls every 5 steps on MNIST D=784 K=64 (>900s/seed, >17x slower) while zero-eigh Exact-KFS-Cholesky converges to 102.3233 (0.1883 bpd) in 52.8s/seed, beating AdamW and Muon by -39.4 to -39.9 nats."
   },
   "headlines": [
     {
@@ -57,29 +58,42 @@
       }
     },
     {
-      "name": "Step1B_MNIST_D784_K64_ExactKFS_TestNLL",
-      "benchmark": "Binarized_MNIST_D784_K64_20ep",
+      "name": "Step1B_MNIST_D784_K64_12ep_4090D_ExactKFS_TestNLL",
+      "benchmark": "Binarized_MNIST_D784_K64_12ep_Same4090D_3seeds",
       "unit": "scalar",
-      "method_sr": 108.169752,
-      "paired_baseline_arm": "Ortho_Sphere_AdamW_lr2e-4_A1_detrunc",
-      "paired_baseline_nll": 146.24947,
-      "delta_nats": -38.079718,
-      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
+      "method_sr": 102.323333,
+      "paired_baseline_arm": "Ortho_Sphere_AdamW_lr2e-4_Same4090D_3seeds",
+      "paired_baseline_nll": 141.719043,
+      "delta_nats": -39.39571,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_r3_emp_muon_gate.json",
       "json_keys": {
-        "method": "a1_detruncated_lr.step1b_mnist_k64_20ep.exact_kfs_test_nll"
+        "method": "summary.step1b_mnist_k64_12ep_4090d.Uniform_Exact_KFS_Cholesky.test_nll_mean"
       },
       "json_units": {
         "method": "scalar"
       }
     },
     {
-      "name": "Step1B_MNIST_D784_K64_BestDetruncBaseline_TestNLL",
-      "benchmark": "Binarized_MNIST_D784_K64_20ep",
+      "name": "Step1B_MNIST_D784_K64_12ep_4090D_OrthoAdamW_TestNLL",
+      "benchmark": "Binarized_MNIST_D784_K64_12ep_Same4090D_3seeds",
       "unit": "scalar",
-      "baseline_sr": 146.24947,
-      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
+      "baseline_sr": 141.719043,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_r3_emp_muon_gate.json",
       "json_keys": {
-        "baseline": "a1_detruncated_lr.step1b_mnist_k64_20ep.best_detrunc_baseline_test_nll"
+        "baseline": "summary.step1b_mnist_k64_12ep_4090d.Ortho_Sphere_AdamW.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Step1B_MNIST_D784_K64_12ep_4090D_Muon_TestNLL",
+      "benchmark": "Binarized_MNIST_D784_K64_12ep_Same4090D_s101",
+      "unit": "scalar",
+      "baseline_sr": 142.22375,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_r3_emp_muon_gate.json",
+      "json_keys": {
+        "baseline": "summary.step1b_mnist_k64_12ep_4090d.Uniform_Sphere_Muon.test_nll_mean"
       },
       "json_units": {
         "baseline": "scalar"
@@ -90,7 +104,7 @@
       "benchmark": "UCI_Plants_TrueHCLT_K32_M1_3seeds",
       "unit": "scalar",
       "method_sr": 13.112871,
-      "paired_baseline_arm": "Uniform_Sphere_Muon_A2_best_of_7_steelmen",
+      "paired_baseline_arm": "Uniform_Sphere_Muon_lr1e-3_interior_verified",
       "paired_baseline_nll": 13.34444,
       "delta_nats": -0.231569,
       "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
@@ -102,13 +116,26 @@
       }
     },
     {
-      "name": "HCLT_Plants_D69_BestSteelman_Muon_TestNLL",
+      "name": "HCLT_Plants_D69_BestSteelman_Muon_lr1e-3_TestNLL",
       "benchmark": "UCI_Plants_TrueHCLT_K32_M1_3seeds",
       "unit": "scalar",
       "baseline_sr": 13.34444,
       "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
       "json_keys": {
         "baseline": "a2_veto1_and_cirkit.plants.best_steelman_test_nll"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "HCLT_Plants_D69_Muon_lr5e-4_LowerEdgeCheck_TestNLL",
+      "benchmark": "UCI_Plants_TrueHCLT_K32_M1_Full35ep_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 17.426782,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_r3_emp_muon_gate.json",
+      "json_keys": {
+        "baseline": "summary.plants_muon_detrunc.test_nll_mean"
       },
       "json_units": {
         "baseline": "scalar"
@@ -145,7 +172,7 @@
       "benchmark": "UCI_Baudio_TrueHCLT_K32_M1_3seeds",
       "unit": "scalar",
       "method_sr": 39.959486,
-      "paired_baseline_arm": "PyJuice_Cat2_ParamMatched_K44_and_Detrunc_DiagAGF",
+      "paired_baseline_arm": "PyJuice_Cat2_ParamMatched_K44_and_FullEp_Muon_lr1e-3",
       "paired_baseline_nll": 40.783823,
       "delta_nats": -0.824337,
       "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
@@ -157,13 +184,26 @@
       }
     },
     {
-      "name": "HCLT_Baudio_D100_BestDetruncBaseline_TestNLL",
-      "benchmark": "UCI_Baudio_TrueHCLT_K32_M1_3seeds",
+      "name": "HCLT_Baudio_D100_FullEp_Muon_lr1e-3_TestNLL",
+      "benchmark": "UCI_Baudio_TrueHCLT_K32_M1_Full35ep_3seeds",
       "unit": "scalar",
-      "baseline_sr": 41.949144,
-      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
+      "baseline_sr": 41.526305,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_r3_emp_muon_gate.json",
       "json_keys": {
-        "baseline": "a1_detruncated_lr.baudio_hclt_k32.best_detrunc_baseline_test_nll"
+        "baseline": "summary.baudio_full_epoch.Uniform_Sphere_Muon.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "HCLT_Baudio_D100_FullEp_EmpSOAPFixed_lr3e-4_TestNLL",
+      "benchmark": "UCI_Baudio_TrueHCLT_K32_M1_Full35ep_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 42.425675,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_r3_emp_muon_gate.json",
+      "json_keys": {
+        "baseline": "summary.baudio_full_epoch.Uniform_Sphere_EmpSOAP_Fixed.test_nll_mean"
       },
       "json_units": {
         "baseline": "scalar"
@@ -368,9 +408,9 @@
       "benchmark": "Digits_Dequant_D64_L2RBF_HCLT_3seeds",
       "unit": "scalar",
       "method_sr": 48.894666,
-      "paired_baseline_arm": "Uniform_Sphere_AdamW_lr1e-3_A1_interior",
-      "paired_baseline_nll": 55.029613,
-      "delta_nats": -6.134947,
+      "paired_baseline_arm": "Uniform_Sphere_EmpSOAP_Fixed_lr1e-3_Full30ep",
+      "paired_baseline_nll": 50.695835,
+      "delta_nats": -1.801169,
       "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
       "json_keys": {
         "method": "a1_detruncated_lr.digits_dequant_d64.exact_kfs_test_nll"
@@ -380,13 +420,26 @@
       }
     },
     {
-      "name": "Continuous_L2RBF_Digits_D64_BestDetruncBaseline_TestNLL",
-      "benchmark": "Digits_Dequant_D64_L2RBF_HCLT_3seeds",
+      "name": "Continuous_L2RBF_Digits_D64_FullEp_EmpSOAPFixed_TestNLL",
+      "benchmark": "Digits_Dequant_D64_L2RBF_HCLT_Full30ep_3seeds",
       "unit": "scalar",
-      "baseline_sr": 55.029613,
-      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_summary.json",
+      "baseline_sr": 50.695835,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_r3_emp_muon_gate.json",
       "json_keys": {
-        "baseline": "a1_detruncated_lr.digits_dequant_d64.best_detrunc_baseline_test_nll"
+        "baseline": "summary.digits_dequant_d64.Uniform_Sphere_EmpSOAP_Fixed.test_nll_mean"
+      },
+      "json_units": {
+        "baseline": "scalar"
+      }
+    },
+    {
+      "name": "Continuous_L2RBF_Digits_D64_FullEp_Muon_TestNLL",
+      "benchmark": "Digits_Dequant_D64_L2RBF_HCLT_Full30ep_3seeds",
+      "unit": "scalar",
+      "baseline_sr": 51.449104,
+      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0c_r3_emp_muon_gate.json",
+      "json_keys": {
+        "baseline": "summary.digits_dequant_d64.Uniform_Sphere_Muon.test_nll_mean"
       },
       "json_units": {
         "baseline": "scalar"
@@ -419,19 +472,6 @@
       },
       "json_units": {
         "baseline": "scalar"
-      }
-    },
-    {
-      "name": "Continuous_L2RBF_MNIST14_D196_ExactKFS_TestNLL",
-      "benchmark": "MNIST14_Cont_D196_L2RBF_HCLT_3seeds",
-      "unit": "scalar",
-      "method_sr": 198.508417,
-      "json_path": "experiments/remote_20261225_AR106_06_ekfs_squared_pc/results/stage0b_summary.json",
-      "json_keys": {
-        "method": "continuous_l2_rbf_hclt.mnist14_cont_d196.arms.Uniform_Exact_KFS_Cholesky.test_nll_mean"
-      },
-      "json_units": {
-        "method": "scalar"
       }
     }
   ]
