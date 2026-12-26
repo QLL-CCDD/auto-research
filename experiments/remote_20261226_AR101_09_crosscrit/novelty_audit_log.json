@@ -1,0 +1,501 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-26",
+      "idea_id": "AR101-09",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "independent_retriever_a",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"Shared Actors Need Not Share Critics\" \"value mismatch\" \"env\" OR \"index\" OR \"Procgen\" OR \"MuJoCo\" \"2608.26481\""
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"Counterfactual Credit Assignment\" Mesnard OR \"Hindsight Credit Assignment\" Harutyunyan OR \"IDAAC\" Raileanu 2021 OR \"PopArt\" Hessel 2019 arxiv"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"cross-rollout\" OR \"cross-trajectory\" OR \"sibling\" OR \"matched seed\" critic OR \"value function\" \"reinforcement learning\" OR \"PPO\""
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"common random numbers\" OR \"paired seeds\" OR \"matched seeds\" \"actor-critic\" OR \"PPO\" \"value function\" OR \"baseline\" \"contextual MDP\""
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"Baisero\" \"Amato\" \"Unbiased Asymmetric\" 2022 \"DCRL\" \"Lambrechts\" \"AACC\" asymmetric actor-critic"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"Pinto\" 2018 \"Asymmetric Actor Critic\" \"Baisero\" 2022 \"DCRL\" Li 2024 \"AACC\" Yue 2024 \"Lambrechts\" 2025 arxiv"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"Informed Asymmetric Actor-Critic: Leveraging Privileged Signals\" OR \"Value Improved Actor Critic Algorithms\" OR \"Relative Value Learning\" ICLR NeurIPS ICML"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "\"2509.26000\" OR \"2610.03830\" OR \"2608.26481\" OR \"Shared Actors Need Not Share Critics\""
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "\"POISE\" \"Internal State Value Estimation\" OR \"Cross-Rollout Bellman Closure\" OR \"Shared Actors Need Not Share Critics\" arxiv abstract"
+            }
+          ]
+        },
+        {
+          "name": "independent_retriever_b",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "RLOO Ahmadian 2024 Kool 2019 \"Buy 4 Reinforce Samples\" GRPO Shao VinePPO reinforcement learning baseline"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"Sibling Rivalry\" Trott \"CTRL\" Mazoure 2106.02193 \"Cross-Trajectory\" OR \"Rollout Aggregation\" reinforcement learning critic"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"cross-rollout\" OR \"cross-trajectory\" OR \"matched-seed\" OR \"twin\" critic value function reinforcement learning PPO"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"value mismatch\" OR \"belief\" asymmetric actor-critic POMDP domain randomization PPO \"Baisero\" OR \"Pinto\""
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"Hindsight Credit Assignment\" Harutyunyan 1912.02503 \"Counterfactual Credit Assignment\" Mesnard 2011.09464 future-conditioned value Guez Venuto"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"Beyond Variance Reduction\" Chung 2021 Mei \"Tucker\" 2018 \"Mirage of Action-Dependent Baselines\" Schulman GAE 1506.02438"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "\"Informed Asymmetric Actor-Critic\" \"7G43VVT4SI\" OR \"Shared Actors Need Not Share Critics\" OR \"Value Improved Actor Critic Algorithms\" openreview"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "PEARL Rakelly 1903.08254 VariBAD Zintgraf 1910.08348 Humplik 1905.06424 task inference privileged critic meta-RL"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "\"hypernetwork\" critic reinforcement learning contextual MDP OR \"Bellman Consistency\" \"Hybrid Critics\" OR \"bilinear\" value function"
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2608.26481",
+          "canonical_id": "arXiv:2608.26481",
+          "title": "Shared Actors Need Not Share Critics: Effects of Value Mismatch in Parallel Reinforcement Learning",
+          "venue": "ICLR 2027 (OpenReview 8jkqWXsJ0n)",
+          "primary_category": "cs.LG",
+          "published": "2026-08-27",
+          "overlap_level": "high",
+          "cited": true,
+          "delta_boundary": "Diagnoses parallel RL value mismatch and solves it via MultiHead[z]/FiLM[z] lookup tables keyed on finite discrete logged environment indices (pinned L=100-200 pools); strictly undefined when M=infinity unseen seeds are drawn every episode. CrossCrit eliminates all env IDs via zero-index sibling transition pooling and low-rank bilinear readout, directly bridging to MultiHead[z] on pinned pools while unlocking M=infinity diversity.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2608.26481"
+        },
+        {
+          "arxiv_id": "2605.07579",
+          "canonical_id": "arXiv:2605.07579",
+          "title": "Your Language Model is Its Own Critic: Reinforcement Learning with Value Estimation from Actor's Internal States",
+          "venue": "arXiv (cs.LG, May 2026)",
+          "primary_category": "cs.LG",
+          "published": "2026-05-08",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "POISE uses a cross-rollout linear probe on an LLM actor's internal transformer activations to predict an unbiased prompt-level scalar outcome baseline in single-turn RLVR. CrossCrit targets sequential Markov MDPs with GAE and memoryless actors, pools full sibling transition trajectories with Bayesian precision shrinkage into a state-dependent low-rank bilinear readout (explicitly beating scalar LOO Veto-1b), and proves the causal GAE belief-innovation shock separation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.07579"
+        },
+        {
+          "arxiv_id": "2509.26000",
+          "canonical_id": "arXiv:2509.26000",
+          "title": "Informed Asymmetric Actor-Critic: Leveraging Privileged Signals Beyond Full-State Access",
+          "venue": "ICML 2026 (poster, OpenReview 7G43VVT4SI)",
+          "primary_category": "cs.LG",
+          "published": "2025-09-30",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "IAAC proves unbiased asymmetric actor-critic policy gradients for arbitrary state-dependent privileged simulator signals in POMDPs with history-conditioned actors. CrossCrit assumes zero privileged simulator signals, keeps the actor strictly memoryless Markov, and infers time-invariant episode context from an independent matched-seed sibling rollout.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2509.26000"
+        },
+        {
+          "arxiv_id": "2610.03830",
+          "canonical_id": "arXiv:2610.03830",
+          "title": "Memory-State Critic for Asymmetric Actor-Critic with Application to Vision-Based Pursuit-Evasion",
+          "venue": "arXiv (cs.LG, Oct 2026)",
+          "primary_category": "cs.LG",
+          "published": "2026-10-02",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Memory-State Critic conditions an asymmetric critic on privileged state plus the actor's recurrent memory state. CrossCrit requires neither privileged state nor a recurrent actor and eliminates causal belief-innovation shocks in GAE via retrospective sibling context.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.03830"
+        },
+        {
+          "arxiv_id": "2105.11674",
+          "canonical_id": "arXiv:2105.11674",
+          "title": "Unbiased Asymmetric Reinforcement Learning under Partial Observability",
+          "venue": "AAMAS 2022",
+          "primary_category": "cs.LG",
+          "published": "2021-05-25",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Establishes unbiased asymmetric actor-critic V(h_t, s_t) for history-conditioned POMDP actors with privileged simulator state s_t. CrossCrit uses zero privileged state and replaces causal history h_t (tested as Veto-1c) with episode-constant sibling context u^(-i).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2105.11674"
+        },
+        {
+          "arxiv_id": "2011.09464",
+          "canonical_id": "arXiv:2011.09464",
+          "title": "Counterfactual Credit Assignment in Model-Free Reinforcement Learning",
+          "venue": "ICML 2021",
+          "primary_category": "cs.LG",
+          "published": "2020-11-18",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Counterfactual Credit Assignment (CCA) conditions V(s_t, Phi) on same-episode future features requiring approximate KL/adversarial action-independence constraints to avoid PG bias. CrossCrit achieves exact structural zero bias with zero invariance penalty via independent sibling tau^(-i).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2011.09464"
+        },
+        {
+          "arxiv_id": "2108.02096",
+          "canonical_id": "arXiv:2108.02096",
+          "title": "Policy Gradients Incorporating the Future",
+          "venue": "ICLR 2022",
+          "primary_category": "cs.LG",
+          "published": "2021-08-04",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Policy Gradients Incorporating the Future conditions baselines on same-episode future embeddings via information bottlenecks; suffers same-trajectory action-leakage risk unless heavily regularized, unlike CrossCrit's independent sibling trajectory.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2108.02096"
+        },
+        {
+          "arxiv_id": "2208.02376",
+          "canonical_id": "arXiv:2208.02376",
+          "title": "AACC: Asymmetric Actor-Critic in Contextual Reinforcement Learning",
+          "venue": "arXiv (cs.LG, Aug 2022)",
+          "primary_category": "cs.LG",
+          "published": "2022-08-03",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "AACC conditions the critic on explicit continuous simulator context factors in Contextual MDPs. CrossCrit requires zero privileged simulator factor vectors and infers latent world representations solely from matched-seed sibling trajectories.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2208.02376"
+        },
+        {
+          "arxiv_id": "2102.10330",
+          "canonical_id": "arXiv:2102.10330",
+          "title": "Decoupling Value and Policy for Generalization in Reinforcement Learning",
+          "venue": "ICML 2021",
+          "primary_category": "cs.LG",
+          "published": "2021-02-20",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "IDAAC decouples policy and value networks with an auxiliary invariance loss on Procgen, but both networks remain single-rollout Markov over o_t without cross-rollout sibling context or value-mismatch separation.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2102.10330"
+        },
+        {
+          "arxiv_id": "2402.14740",
+          "canonical_id": "arXiv:2402.14740",
+          "title": "Back to Basics: Revisiting REINFORCE Style Optimization for Learning from Human Feedback in LLMs",
+          "venue": "ACL 2024",
+          "primary_category": "cs.LG",
+          "published": "2024-02-22",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "RLOO applies leave-one-out multi-rollout scalar return baselines in LLM RLHF, discarding the state-value critic entirely. CrossCrit learns a state-dependent bilinear GAE critic modulated by precision-gated sibling transition pooling (directly contrasting RLOO as Veto-1d).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2402.14740"
+        },
+        {
+          "arxiv_id": "2402.03300",
+          "canonical_id": "arXiv:2402.03300",
+          "title": "DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models",
+          "venue": "arXiv (cs.CL, Feb 2024)",
+          "primary_category": "cs.CL",
+          "published": "2024-02-05",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "GRPO normalizes scalar outcome rewards across G rollouts per prompt without a learned state-value critic; fails in dense/multi-step MDPs with state-dependent value mismatch (tested via Veto-1a/1d).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2402.03300"
+        },
+        {
+          "arxiv_id": "1903.08254",
+          "canonical_id": "arXiv:1903.08254",
+          "title": "Efficient Off-Policy Meta-Reinforcement Learning via Probabilistic Context Variables",
+          "venue": "ICML 2019",
+          "primary_category": "cs.LG",
+          "published": "2019-03-19",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "PEARL uses permutation-invariant transition pooling to infer latent task variables z in off-policy meta-RL, conditioning both actor and critic (requiring test-time adaptation). CrossCrit is on-policy PPO with a strictly memoryless Markov actor and cross-rollout sibling-only critic.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1903.08254"
+        },
+        {
+          "arxiv_id": "1910.08348",
+          "canonical_id": "arXiv:1910.08348",
+          "title": "VariBAD: A Very Good Method for Bayes-Adaptive Deep RL via Meta-Learning",
+          "venue": "ICLR 2020",
+          "primary_category": "cs.LG",
+          "published": "2019-10-18",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "VariBAD infers causal variational beliefs from same-episode history and feeds beliefs to both actor and critic; incurs test-time belief overhead and causal belief-innovation shocks.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1910.08348"
+        },
+        {
+          "arxiv_id": "1905.06424",
+          "canonical_id": "arXiv:1905.06424",
+          "title": "Meta reinforcement learning as task inference",
+          "venue": "arXiv (cs.LG, May 2019)",
+          "primary_category": "cs.LG",
+          "published": "2019-05-15",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Supervises task-belief inference during meta-training with privileged task parameters and conditions the policy; CrossCrit uses zero privileged parameters and keeps the actor unconditioned.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1905.06424"
+        },
+        {
+          "arxiv_id": "1912.02503",
+          "canonical_id": "arXiv:1912.02503",
+          "title": "Hindsight Credit Assignment",
+          "venue": "NeurIPS 2019",
+          "primary_category": "cs.LG",
+          "published": "2019-12-05",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Hindsight Credit Assignment reweights same-trajectory credit via hindsight action likelihoods rather than learning a cross-rollout sibling-conditioned state-value critic.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1912.02503"
+        },
+        {
+          "arxiv_id": "1809.04474",
+          "canonical_id": "arXiv:1809.04474",
+          "title": "Multi-task Deep Reinforcement Learning with PopArt",
+          "venue": "AAAI 2019",
+          "primary_category": "cs.LG",
+          "published": "2018-09-12",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Multitask PopArt normalizes heterogeneous value targets per known discrete task ID; inapplicable when M=infinity unseen environments lack discrete IDs.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1809.04474"
+        },
+        {
+          "arxiv_id": "1602.07714",
+          "canonical_id": "arXiv:1602.07714",
+          "title": "Learning values across many orders of magnitude",
+          "venue": "NeurIPS 2016",
+          "primary_category": "cs.LG",
+          "published": "2016-02-24",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Original PopArt adaptive output normalization for single-head value scales; does not separate conflicting per-environment state-value targets.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1602.07714"
+        },
+        {
+          "arxiv_id": "1710.06542",
+          "canonical_id": "arXiv:1710.06542",
+          "title": "Asymmetric Actor Critic for Image-Based Robot Learning",
+          "venue": "RSS 2018",
+          "primary_category": "cs.RO",
+          "published": "2017-10-18",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Pinto et al. introduced asymmetric actor-critic using privileged full simulator state; CrossCrit assumes zero privileged simulator state.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1710.06542"
+        },
+        {
+          "arxiv_id": "2511.21011",
+          "canonical_id": "arXiv:2511.21011",
+          "title": "Staggered Environment Resets Improve Massively Parallel On-Policy Reinforcement Learning",
+          "venue": "NeurIPS 2025 (poster)",
+          "primary_category": "cs.LG",
+          "published": "2025-11-26",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Staggered Environment Resets decorrelates rollout temporal phase in massively parallel PPO; orthogonal to cross-context value mismatch and natively compatible with CrossCrit's lock-free global twin-matching seed pool.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2511.21011"
+        },
+        {
+          "arxiv_id": "2507.07348",
+          "canonical_id": "arXiv:2507.07348",
+          "title": "Zero-Shot Context Generalization in Reinforcement Learning from Few Training Contexts",
+          "venue": "arXiv (cs.LG, Jul 2025)",
+          "primary_category": "cs.LG",
+          "published": "2025-07-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Context-enhanced Bellman equations for off-policy Q-learning from few known training contexts; orthogonal to unindexed M=infinity on-policy PPO cross-rollout critics.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2507.07348"
+        },
+        {
+          "arxiv_id": "2611.08273",
+          "canonical_id": "arXiv:2611.08273",
+          "title": "Accelerating Safe Reinforcement Learning with Massive Parallelism",
+          "venue": "arXiv (cs.LG, Nov 2026)",
+          "primary_category": "cs.LG",
+          "published": "2026-11-05",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Reconstructs episode safety costs under short-horizon massively parallel staggered rollouts in CMDPs; orthogonal to value mismatch and sibling critic inference.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.08273"
+        },
+        {
+          "arxiv_id": "2605.31228",
+          "canonical_id": "arXiv:2605.31228",
+          "title": "EchoRL: Reinforcement Learning via Rollout Echoing",
+          "venue": "arXiv (cs.LG, May 2026)",
+          "primary_category": "cs.LG",
+          "published": "2026-05-29",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "EchoRL addresses GRPO advantage degeneration in LLM RLVR by replaying verified-success reasoning clips; unrelated to Markov MDP cross-rollout state-value critics.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.31228"
+        },
+        {
+          "arxiv_id": "2106.02193",
+          "canonical_id": "arXiv:2106.02193",
+          "title": "Cross-Trajectory Representation Learning for Zero-Shot Generalization in RL",
+          "venue": "ICLR 2022",
+          "primary_category": "cs.LG",
+          "published": "2021-06-04",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "CTRL adds cross-trajectory bisimulation representation regularization to the observation encoder on Procgen; does not pair matched-seed twins or condition the critic on sibling trajectories.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2106.02193"
+        },
+        {
+          "arxiv_id": "1911.01417",
+          "canonical_id": "arXiv:1911.01417",
+          "title": "Keeping Your Distance: Solving Sparse Reward Tasks Using Self-Balancing Shaped Rewards",
+          "venue": "NeurIPS 2019",
+          "primary_category": "cs.AI",
+          "published": "2019-11-04",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Sibling Rivalry compares sibling rollouts to construct self-balancing goal-distance reward shaping rather than an unbiased asymmetric value critic.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1911.01417"
+        },
+        {
+          "arxiv_id": "2008.13773",
+          "canonical_id": "arXiv:2008.13773",
+          "title": "Beyond variance reduction: Understanding the true impact of baselines on policy optimization",
+          "venue": "ICML 2021",
+          "primary_category": "cs.LG",
+          "published": "2020-08-31",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Shows baseline placement governs committal learning dynamics beyond scalar variance; foundational theory motivating state-dependent value-mismatch removal.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2008.13773"
+        },
+        {
+          "arxiv_id": "1802.10031",
+          "canonical_id": "arXiv:1802.10031",
+          "title": "The Mirage of Action-Dependent Baselines in Reinforcement Learning",
+          "venue": "ICML 2018",
+          "primary_category": "cs.LG",
+          "published": "2018-02-27",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Analyzes bias pitfalls in action-dependent baselines; motivates CrossCrit's strict structural independence tau^(-i) perp a_t^(i) | (z, s_t^(i)).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1802.10031"
+        },
+        {
+          "arxiv_id": "2410.01679",
+          "canonical_id": "arXiv:2410.01679",
+          "title": "VinePPO: Refining Credit Assignment in RL Training of LLMs",
+          "venue": "arXiv (cs.LG, Oct 2024)",
+          "primary_category": "cs.LG",
+          "published": "2024-10-02",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "VinePPO forks Monte Carlo rollouts from intermediate LLM states to replace learned critics; requires mid-episode state resets rather than parallel sibling critic conditioning.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2410.01679"
+        },
+        {
+          "arxiv_id": "1506.02438",
+          "canonical_id": "arXiv:1506.02438",
+          "title": "High-Dimensional Continuous Control Using Generalized Advantage Estimation",
+          "venue": "ICLR 2016",
+          "primary_category": "cs.LG",
+          "published": "2015-06-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Foundational GAE formulation in which CrossCrit eliminates both early-horizon mismatch and mid-episode belief-innovation shocks.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1506.02438"
+        },
+        {
+          "arxiv_id": "1707.06347",
+          "canonical_id": "arXiv:1707.06347",
+          "title": "Proximal Policy Optimization Algorithms",
+          "venue": "arXiv (cs.LG, Jul 2017)",
+          "primary_category": "cs.LG",
+          "published": "2017-07-20",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Foundational PPO algorithm serving as the shared base pipeline across all symmetric arms.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1707.06347"
+        },
+        {
+          "arxiv_id": "1912.01588",
+          "canonical_id": "arXiv:1912.01588",
+          "title": "Leveraging Procedural Generation to Benchmark Reinforcement Learning",
+          "venue": "ICML 2020",
+          "primary_category": "cs.LG",
+          "published": "2019-12-03",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Procgen procedural benchmark suite; we evaluate on its strictly non-navigation arcade/control subset under infinite-seed hybrid sampling.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1912.01588"
+        },
+        {
+          "arxiv_id": "2010.03934",
+          "canonical_id": "arXiv:2010.03934",
+          "title": "Prioritized Level Replay",
+          "venue": "ICML 2021",
+          "primary_category": "cs.LG",
+          "published": "2020-10-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Prioritized Level Replay (PLR) samples training levels non-uniformly by TD error; orthogonal to CrossCrit's uniform infinite-seed critic architecture.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2010.03934"
+        }
+      ],
+      "summary": "Dual-path zero-shared-context novelty audit (Auditor A: YELLOW, Auditor B: GREEN) combined with g2 P-Accept-4.2 (66,663+ accepted papers incl. 10,876 ICLR 2027 & 6,341 ICML 2026) and exact G36 arXiv verification (31/31 arXiv IDs verified, <= Nov 2026, 0 post-Nov-2026 preprints). 0 RED collisions. Closest neighbors: Liu et al. (arXiv:2608.26481, ICLR 2027 8jkqWXsJ0n, high framing overlap on parallel RL value mismatch, strictly limited to finite pinned discrete env IDs) and Choi et al. POISE (arXiv:2605.07579, May 2026, medium conceptual overlap on unbiased cross-rollout prediction in single-turn LLM RLVR scalar probing). No prior work resolves unindexed M=infinity state-dependent value mismatch in sequential Markov PPO/GAE via lock-free twin-matched rollouts, Bayesian precision-gated sibling transition pooling, and zero-init low-rank bilinear value hyper-readout."
+    }
+  ]
+}
