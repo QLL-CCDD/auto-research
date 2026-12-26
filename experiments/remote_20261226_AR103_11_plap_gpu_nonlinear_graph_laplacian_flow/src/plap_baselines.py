@@ -20,7 +20,7 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 import torch
 
-from plap_solver import PLapGPUContext, PLapLibs, certify_plap_mwst
+from plap_solver import PLapGPUContext, PLapLibs, certify_plap_mwst, get_gpu_vram_gb
 
 torch.backends.cuda.matmul.allow_tf32 = False
 torch.backends.cudnn.allow_tf32 = False
@@ -482,6 +482,7 @@ def solve_plap_admm_gpu(
     const_c = np.full(m, rho, dtype=np.float64)
     with PLapGPUContext(libs, graph["u"], graph["v"], const_c, is_free) as ctx:
         ctx.build_hierarchy()
+        peak_vram_gb = get_gpu_vram_gb(libs)[0]
         u_t = torch.from_numpy(graph["u"].astype(np.int64)).to(device)
         v_t = torch.from_numpy(graph["v"].astype(np.int64)).to(device)
         w_t = torch.from_numpy(graph["w"].astype(np.float64)).to(device)
@@ -535,6 +536,8 @@ def solve_plap_admm_gpu(
             # 3. Dual update
             dual_u_t = dual_u_t + (Bx - z_t)
 
+            if it == 1:
+                peak_vram_gb = max(peak_vram_gb, get_gpu_vram_gb(libs)[0])
             if it % 50 == 0 or it == max_iters:
                 x_np = x_t.cpu().numpy()
                 d_e = x_np[graph["u"]] - x_np[graph["v"]]
@@ -557,5 +560,6 @@ def solve_plap_admm_gpu(
         "wall_ms": wall_ms,
         "iters": iters_done,
         "rho": rho,
+        "peak_vram_gb": peak_vram_gb,
         "cert": best_cert,
     }

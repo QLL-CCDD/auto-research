@@ -246,7 +246,7 @@ void mwst_certify_plap(void* h_ptr, const int* eu, const int* ev, const double* 
     }
     double dual = -dual_flux_term + bnd_term;
     double gap = primal - dual;
-    double denom = std::max({std::fabs(primal), std::fabs(dual), 1e-15});
+    double denom = std::max({std::fabs(primal), std::fabs(dual), 1e-300});
 
     *out_primal = primal;
     *out_dual = dual;
@@ -289,7 +289,7 @@ void mwst_certify_lq_flow(void* h_ptr, const int* eu, const int* ev,
     for (int i = 0; i < n; ++i) d_phi += d_node[i] * phi[i];
     double dual = d_phi - dual_pot_term;
     double gap = primal - dual;
-    double denom = std::max({std::fabs(primal), std::fabs(dual), 1e-15});
+    double denom = std::max({std::fabs(primal), std::fabs(dual), 1e-300});
 
     *out_primal = primal;
     *out_dual = dual;

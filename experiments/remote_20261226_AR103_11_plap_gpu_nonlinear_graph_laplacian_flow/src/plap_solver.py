@@ -82,6 +82,12 @@ class PLapLibs:
         c.plap_gpu_argsort_desc_f64.argtypes = [
             ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
         ]
+        c.plap_get_last_escalated.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int),
+        ]
+        c.plap_get_gpu_vram_mb.argtypes = [
+            ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double),
+        ]
         c.plap_solve_fpcg.argtypes = [
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_double, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
@@ -119,6 +125,12 @@ class PLapLibs:
             ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double),
             ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double),
         ]
+
+
+def get_gpu_vram_gb(libs: PLapLibs) -> Tuple[float, float]:
+    used_mb, total_mb = ctypes.c_double(), ctypes.c_double()
+    libs.cuda.plap_get_gpu_vram_mb(ctypes.byref(used_mb), ctypes.byref(total_mb))
+    return float(used_mb.value) / 1024.0, float(total_mb.value) / 1024.0
 
 
 def get_device_info(libs: PLapLibs) -> Dict:
@@ -301,6 +313,8 @@ class PLapGPUContext:
         self.libs.cuda.plap_spmv_f64(self.handle, x_t.data_ptr(), ax_t.data_ptr())
         b_norm = float(torch.linalg.norm(rhs_t).item())
         true_res = float(torch.linalg.norm(rhs_t - ax_t).item()) / max(b_norm, 1e-300)
+        esc, sw = ctypes.c_int(), ctypes.c_int()
+        self.libs.cuda.plap_get_last_escalated(self.handle, ctypes.byref(esc), ctypes.byref(sw))
         tot = float(tot_ms.value)
         fp64_tax_ms = float(spmv_ms.value) + float(ortho_ms.value)
         return {
@@ -312,6 +326,8 @@ class PLapGPUContext:
             "spmv_f64_ms": float(spmv_ms.value),
             "ortho_f64_ms": float(ortho_ms.value),
             "fp64_outer_tax_pct": 100.0 * fp64_tax_ms / max(tot, 1e-9),
+            "escalated": bool(esc.value != 0),
+            "switch_iter": int(sw.value),
         }
 
     def bench_spmv(self, use_f32: int = 0, iters: int = 200, flush_l2: int = 0) -> Dict:
@@ -414,10 +430,13 @@ def certify_plap_mwst(
     if own:
         libs.mwst.mwst_destroy(mwst_handle)
 
+    pr_v, du_v = float(primal.value), float(dual.value)
+    wd_tol = 1e-10 * max(abs(pr_v), abs(du_v), 1e-300)
     return {
-        "primal": float(primal.value),
-        "dual": float(dual.value),
+        "primal": pr_v,
+        "dual": du_v,
         "rel_gap": float(rel_gap.value),
+        "weak_duality_ok": bool(pr_v >= du_v - wd_tol),
         "max_cons_err": float(max_cons.value),
         "mwst_build_ms": t_build,
         "mwst_sort_ms": sort_ms,
@@ -492,6 +511,8 @@ def solve_plap_primal_gpu(
         n_full_setups = 0
         n_refreshes = 0
         n_mwst_builds = 0
+        escalated_steps = 0
+        peak_vram_gb = get_gpu_vram_gb(libs)[0]
         last_hstats = None
 
         energy_out = ctypes.c_double()
@@ -580,6 +601,7 @@ def solve_plap_primal_gpu(
                         n_full_setups += 1
                         hierarchy_built = True
                         base_iters = None
+                        peak_vram_gb = max(peak_vram_gb, get_gpu_vram_gb(libs)[0])
 
                 # Eisenstat-Walker forcing term
                 if p_cur == 2.0:
@@ -596,6 +618,7 @@ def solve_plap_primal_gpu(
                     total_setup_ms += lres["setup_ms"]
                     total_linear_iters += lres["iters"]
                     total_newton_steps += 1
+                    peak_vram_gb = max(peak_vram_gb, get_gpu_vram_gb(libs)[0])
                 else:
                     lin_max = max_linear_iters if cycle_type >= 0 else max(max_linear_iters, 2000)
                     lres = ctx.solve_linear(
@@ -608,6 +631,9 @@ def solve_plap_primal_gpu(
                     total_spmv_f64_ms += lres["spmv_f64_ms"]
                     total_ortho_f64_ms += lres["ortho_f64_ms"]
                     total_newton_steps += 1
+                    if lres.get("escalated"):
+                        escalated_steps += 1
+                    peak_vram_gb = max(peak_vram_gb, get_gpu_vram_gb(libs)[0])
 
                 # Adaptive refresh trigger: rebuild hierarchy next step if frozen topology drifted
                 if cycle_type >= 0 and use_frozen_refresh:
@@ -687,6 +713,8 @@ def solve_plap_primal_gpu(
         "kcycle_ms": total_kcycle_ms,
         "spmv_f64_ms": total_spmv_f64_ms,
         "ortho_f64_ms": total_ortho_f64_ms,
+        "escalated_steps": escalated_steps,
+        "peak_vram_gb": peak_vram_gb,
         "hierarchy_stats": last_hstats,
         "cert": final_cert,
         "x": x_final,
@@ -708,6 +736,8 @@ def solve_regime2_dual_flux_irls_gpu(
     cycle_type: int = 1,
     inner_fp64: int = 0,
     smoother_steps: int = 2,
+    use_dominated_star: int = 1,
+    use_frozen_refresh: bool = True,
     use_gpu_mwst_sort: bool = True,
     max_newton_per_stage: int = 40,
     max_linear_iters: int = 200,
@@ -780,15 +810,18 @@ def solve_regime2_dual_flux_irls_gpu(
     total_ortho_f64_ms = 0.0
     n_full_setups = 0
     n_refreshes = 0
+    escalated_steps = 0
+    peak_vram_gb = get_gpu_vram_gb(libs)[0]
     last_hstats = None
     timed_out = False
 
     def run_arm_linear(ctx: PLapGPUContext, rhs_lin: torch.Tensor, dphi_t: torch.Tensor, rtol: float) -> Dict:
-        nonlocal total_setup_ms, total_lin_iters, total_kcycle_ms, total_spmv_f64_ms, total_ortho_f64_ms
+        nonlocal total_setup_ms, total_lin_iters, total_kcycle_ms, total_spmv_f64_ms, total_ortho_f64_ms, escalated_steps, peak_vram_gb
         if cycle_type == -2:
             lres = ctx.solve_cusparse_ic0(rhs_lin, dphi_t, rtol=rtol, max_iters=max(max_linear_iters, 1000))
             total_setup_ms += lres["setup_ms"]
             total_lin_iters += lres["iters"]
+            peak_vram_gb = max(peak_vram_gb, get_gpu_vram_gb(libs)[0])
             return lres
         lin_max = max_linear_iters if cycle_type >= 0 else max(max_linear_iters, 2000)
         lres = ctx.solve_linear(
@@ -800,17 +833,22 @@ def solve_regime2_dual_flux_irls_gpu(
         total_kcycle_ms += lres["kcycle_ms"]
         total_spmv_f64_ms += lres["spmv_f64_ms"]
         total_ortho_f64_ms += lres["ortho_f64_ms"]
+        if lres.get("escalated"):
+            escalated_steps += 1
+        peak_vram_gb = max(peak_vram_gb, get_gpu_vram_gb(libs)[0])
         return lres
 
     with PLapGPUContext(libs, u_np, v_np, w_np if mode == "plap_low_p" else (1.0 / np.maximum(r_np, 1e-30)), free_np) as ctx:
+        peak_vram_gb = max(peak_vram_gb, get_gpu_vram_gb(libs)[0])
         # 1. Exact q=2 electrical flow initialization using THIS ARM's linear solver!
         C_init = torch.from_numpy(w_np).to(device) if mode == "plap_low_p" else (1.0 / r_t)
         ctx.update_conductance(C_init)
         if cycle_type >= 0:
-            hs0 = ctx.build_hierarchy()
+            hs0 = ctx.build_hierarchy(use_dominated_star=use_dominated_star)
             total_setup_ms += hs0["setup_ms"]
             n_full_setups += 1
             last_hstats = hs0
+            peak_vram_gb = max(peak_vram_gb, get_gpu_vram_gb(libs)[0])
 
         phi_t = g_t.clone()
         Bg_minus_c = (g_t[u_t] - g_t[v_t]) - c_t
@@ -861,10 +899,13 @@ def solve_regime2_dual_flux_irls_gpu(
                     float(q_val), f_loc.ctypes.data,
                     ctypes.byref(pr), ctypes.byref(du), ctypes.byref(rg), ctypes.byref(mc),
                 )
+                pr_v, du_v = float(pr.value), float(du.value)
+                wd_tol = 1e-10 * max(abs(pr_v), abs(du_v), 1e-300)
                 return {
-                    "primal": float(pr.value),
-                    "dual": float(du.value),
+                    "primal": pr_v,
+                    "dual": du_v,
                     "rel_gap": float(rg.value),
+                    "weak_duality_ok": bool(pr_v >= du_v - wd_tol),
                     "max_cons_err": float(mc.value),
                 }, f_loc
             else:
@@ -882,10 +923,12 @@ def solve_regime2_dual_flux_irls_gpu(
                 np.add.at(div_all, v_np, -f_loc)
                 bnd = float(np.sum(phi_loc[free_np == 0] * (div_all[free_np == 0] - d_np[free_np == 0])))
                 dual_p = -dual_flux + bnd
+                denom = max(abs(primal_p), abs(dual_p), 1e-300)
                 return {
                     "primal": primal_p,
                     "dual": dual_p,
-                    "rel_gap": (primal_p - dual_p) / max(abs(primal_p), abs(dual_p), 1e-15),
+                    "rel_gap": (primal_p - dual_p) / denom,
+                    "weak_duality_ok": bool(primal_p >= dual_p - 1e-10 * denom),
                     "max_cons_err": float(mc_c.value),
                 }, f_loc
 
@@ -932,13 +975,15 @@ def solve_regime2_dual_flux_irls_gpu(
 
                 ctx.update_conductance(C_e)
                 if cycle_type >= 0:
-                    if not hierarchy_built:
-                        hs = ctx.build_hierarchy()
+                    need_rebuild = (not hierarchy_built) or (not use_frozen_refresh)
+                    if need_rebuild:
+                        hs = ctx.build_hierarchy(use_dominated_star=use_dominated_star)
                         last_hstats = hs
                         total_setup_ms += hs["setup_ms"]
                         n_full_setups += 1
                         hierarchy_built = True
                         base_iters = None
+                        peak_vram_gb = max(peak_vram_gb, get_gpu_vram_gb(libs)[0])
                     else:
                         total_refresh_ms += ctx.refresh_hierarchy()
                         n_refreshes += 1
@@ -1043,6 +1088,8 @@ def solve_regime2_dual_flux_irls_gpu(
         "kcycle_ms": total_kcycle_ms,
         "spmv_f64_ms": total_spmv_f64_ms,
         "ortho_f64_ms": total_ortho_f64_ms,
+        "escalated_steps": escalated_steps,
+        "peak_vram_gb": peak_vram_gb,
         "hierarchy_stats": last_hstats,
         "cert": final_cert,
         "phi": phi_np,

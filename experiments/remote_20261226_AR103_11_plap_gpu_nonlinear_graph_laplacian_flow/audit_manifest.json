@@ -1,0 +1,173 @@
+{
+  "experiment_id": "AR103-11",
+  "title": "pLap-GPU: Matrix-Free GPU Solvers for Exact Large-Scale Nonlinear Graph p-Laplacian Optimization and lq-Network Flow",
+  "stage": "stage0a_tier1",
+  "date_utc": "2026-12-26",
+  "kl_reduction_mode": "not_applicable",
+  "deterministic_seed_invariance_verified": true,
+  "allow_tf32": false,
+  "zero_roadnet_verified": true,
+  "mwst_rel_gap_denom_floor": 1e-300,
+  "frozen_prior_artifacts": [
+    "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/phase0_plap_checks.json",
+    "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/phase05_k4_gate.json"
+  ],
+  "headlines": [
+    {
+      "name": "main_method_convergence_rate_pct",
+      "benchmark": "8_real_nonroad_graphs_25_cases_3seeds",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 95.65,
+      "unit": "pct",
+      "json_keys": {
+        "method": "headline_summary.main_method_conv_rate_pct"
+      },
+      "json_units": {
+        "method": "pct"
+      }
+    },
+    {
+      "name": "wins_ge_2x_vs_jacobi_count",
+      "benchmark": "25_real_nonroad_graph_regime_cases",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 12,
+      "unit": "count",
+      "json_keys": {
+        "method": "headline_summary.wins_ge_2x_vs_jacobi_count"
+      },
+      "json_units": {
+        "method": "count"
+      }
+    },
+    {
+      "name": "large_graph_wins_ge_2x_vs_jacobi_count",
+      "benchmark": "large_real_nonroad_graphs_ge_500k_edges",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 9,
+      "unit": "count",
+      "json_keys": {
+        "method": "headline_summary.large_graph_wins_ge_2x_vs_jacobi_count"
+      },
+      "json_units": {
+        "method": "count"
+      }
+    },
+    {
+      "name": "high_diameter_physics_mesh_geomean_speedup_vs_jacobi",
+      "benchmark": "5_suitesparse_physics_fem_circuit_ecology_mesh_graphs",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 2.709,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "headline_summary.high_diameter_geomean_speedup_vs_jacobi"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "small_world_manifold_geomean_speedup_vs_jacobi",
+      "benchmark": "3_small_world_manifold_graphs_honest_boundary",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 1.266,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "headline_summary.small_world_geomean_speedup_vs_jacobi"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "large_graph_fp32_vs_fp64_inner_gpu_geomean_speedup",
+      "benchmark": "ge_1M_edge_real_graphs_allow_tf32_false",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 1.313,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "headline_summary.large_graph_fp32_vs_fp64_geomean"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "com_livejournal_34m_peak_hbm_vram_gb",
+      "benchmark": "com_LiveJournal_34p68M_edges_single_gpu_24gb_class",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 12.362,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "headline_summary.com_livejournal_34m_peak_vram_gb"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "delaunay_n22_12p6M_R1_p10_adaptive_vs_vcycle_e2e_speedup",
+      "benchmark": "SuiteSparse_DIMACS10_delaunay_n22_R1_p10_3seeds",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 1.689,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "massive_scale_suite.delaunay_n22_R1_p10.speedups.adaptive_vs_vcycle_e2e"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "delaunay_n22_12p6M_R2_q11_adaptive_vs_vcycle_e2e_speedup",
+      "benchmark": "SuiteSparse_DIMACS10_delaunay_n22_R2_q11_3seeds",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 1.459,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "massive_scale_suite.delaunay_n22_R2_q11_flow.speedups.adaptive_vs_vcycle_e2e"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "ecology2_2M_R2_p1p1_adaptive_vs_jacobi_e2e_speedup",
+      "benchmark": "SuiteSparse_McRae_ecology2_R2_p1p1_3seeds",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 4.954,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "core_3seed_suite.ecology2_R2_p1p1_cut.speedups.adaptive_vs_jacobi_e2e"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "com_youtube_3M_R2_p1p1_dominated_star_vs_pairwise_speedup",
+      "benchmark": "SNAP_com_Youtube_R2_p1p1_causal_ablation",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 16.97,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "core_3seed_suite.com-Youtube_R2_p1p1_cut.speedups.adaptive_vs_pairwise_e2e"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "stage0a_total_gpuh_within_1p80_budget",
+      "benchmark": "RTX_4090_allow_tf32_false_full_stage0a_suite",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 1.25508,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "meta.total_gpuh"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    }
+  ]
+}

@@ -1149,6 +1149,8 @@ struct PLapGraph {
 
     // FPCG workspace (allocated lazily up to m_trunc)
     int fpcg_cap = 0;
+    int last_escalated = 0;
+    int last_switch_iter = -1;
     double *d_r = nullptr, *d_z = nullptr, *d_p = nullptr, *d_q = nullptr;
     double *d_P_hist = nullptr, *d_Q_hist = nullptr;
     std::vector<double> delta_hist;
@@ -2091,7 +2093,7 @@ void plap_build_hierarchy(void* h_ptr, double theta_dom, double theta_pair,
         size_t nd = (size_t)L.n * sizeof(double);
         CUDA_CHECK(cudaMalloc(&L.f_x, nf)); CUDA_CHECK(cudaMalloc(&L.f_r, nf)); CUDA_CHECK(cudaMalloc(&L.f_Ax, nf));
         CUDA_CHECK(cudaMalloc(&L.d_x, nd)); CUDA_CHECK(cudaMalloc(&L.d_r, nd)); CUDA_CHECK(cudaMalloc(&L.d_Ax, nd));
-        if (l > 0) {
+        if (l > 0 || G->levels.size() == 1) {
             CUDA_CHECK(cudaMalloc(&L.f_rc, nf)); CUDA_CHECK(cudaMalloc(&L.f_c1, nf)); CUDA_CHECK(cudaMalloc(&L.f_v1, nf));
             CUDA_CHECK(cudaMalloc(&L.f_t1, nf)); CUDA_CHECK(cudaMalloc(&L.f_d2, nf)); CUDA_CHECK(cudaMalloc(&L.f_w2, nf));
             CUDA_CHECK(cudaMalloc(&L.d_rc, nd)); CUDA_CHECK(cudaMalloc(&L.d_c1, nd)); CUDA_CHECK(cudaMalloc(&L.d_v1, nd));
@@ -2295,10 +2297,16 @@ void plap_solve_fpcg(void* h_ptr, const double* d_rhs, double* d_x,
         return;
     }
 
-    // Flexible PCG (FPCG(m_trunc)) for K-Cycle / V-Cycle
+    // Flexible PCG (FPCG(m_trunc)) for K-Cycle / V-Cycle / Adaptive V->K (cycle_type == 3)
     int iter = 0;
     int hist_len = 0;
     int hist_pos = 0;
+    G->last_escalated = 0;
+    G->last_switch_iter = -1;
+    int active_cycle = (cycle_type == 3) ? 0 : cycle_type;
+    std::vector<double> r_hist;
+    r_hist.reserve((size_t)max_iters + 2);
+    r_hist.push_back(r_norm);
 
     for (iter = 1; iter <= max_iters; ++iter) {
         // 1. Preconditioner: z = M(r)
@@ -2306,11 +2314,11 @@ void plap_solve_fpcg(void* h_ptr, const double* d_rhs, double* d_x,
         int smoother_steps = (m_trunc < 0) ? 1 : 2;
         cudaEventRecord(ev_a);
         if (inner_fp64) {
-            mg_cycle_rec<double>(G, 0, G->d_r, G->d_z, cycle_type, smoother_steps);
+            mg_cycle_rec<double>(G, 0, G->d_r, G->d_z, active_cycle, smoother_steps);
         } else {
             double r_scale = (r_norm > 1e-300) ? r_norm : 1.0;
             cast_f64_to_f32_scale_kernel<<<blk, 256>>>(n, 1.0 / r_scale, G->d_r, G->d_r_f32);
-            mg_cycle_rec<float>(G, 0, G->d_r_f32, G->d_z_f32, cycle_type, smoother_steps);
+            mg_cycle_rec<float>(G, 0, G->d_r_f32, G->d_z_f32, active_cycle, smoother_steps);
             cast_f32_to_f64_scale_kernel<<<blk, 256>>>(n, r_scale / G->c_scale_0, G->d_z_f32, G->d_z);
         }
         if (L0.is_free) mask_zero_pinned_d<<<blk, 256>>>(n, L0.is_free, G->d_z);
@@ -2350,6 +2358,20 @@ void plap_solve_fpcg(void* h_ptr, const double* d_rhs, double* d_x,
         hist_pos = (hist_pos + 1) % trunc_len;
         if (hist_len < trunc_len) hist_len++;
         record_dt(t_ortho);
+
+        r_hist.push_back(r_norm);
+        // Adaptive V->K Escalation (Stage-0a Proposal A):
+        // Default to low-overhead V-Cycle (active_cycle=0); escalate seamlessly inside FPCG to
+        // Notay-Guarded K-Cycle (active_cycle=1) if 8-step geometric rate > 0.78 (after iter>=12) or iter>=30.
+        if (cycle_type == 3 && active_cycle == 0 && iter >= 12) {
+            double r_prev = r_hist[(size_t)(iter - 8)];
+            double rate8 = (r_prev > 1e-300) ? pow(r_norm / r_prev, 1.0 / 8.0) : 1.0;
+            if (rate8 > 0.78 || iter >= 30) {
+                active_cycle = 1;
+                G->last_escalated = 1;
+                G->last_switch_iter = iter;
+            }
+        }
 
         if (r_norm <= rtol * b_norm) {
             // Verify true FP64 residual to prevent recursive drift under kappa=1e12
@@ -2668,6 +2690,19 @@ void plap_gpu_argsort_desc_f64(int m, const double* keys_ptr, int is_device_ptr,
     cudaFree(d_keys_out);
     cudaFree(d_idx_in);
     cudaFree(d_idx_out);
+}
+
+void plap_get_last_escalated(void* h_ptr, int* out_escalated, int* out_switch_iter) {
+    PLapGraph* G = (PLapGraph*)h_ptr;
+    *out_escalated = G ? G->last_escalated : 0;
+    *out_switch_iter = G ? G->last_switch_iter : -1;
+}
+
+void plap_get_gpu_vram_mb(double* out_used_mb, double* out_total_mb) {
+    size_t free_b = 0, total_b = 0;
+    cudaMemGetInfo(&free_b, &total_b);
+    *out_used_mb = (double)(total_b - free_b) / (1024.0 * 1024.0);
+    *out_total_mb = (double)total_b / (1024.0 * 1024.0);
 }
 
 } // extern "C"

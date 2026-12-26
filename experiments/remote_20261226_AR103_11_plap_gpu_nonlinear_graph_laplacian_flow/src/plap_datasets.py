@@ -291,6 +291,127 @@ def load_roadnet_ca(data_dir: Path) -> Dict:
     }
 
 
+def load_suitesparse_graph(data_dir: Path, name: str, use_physical_weights: bool = True) -> Dict:
+    """Load a real SuiteSparse MatrixMarket graph (e.g. ecology2, thermal2, G3_circuit, delaunay_n22)."""
+    cache_path = data_dir / f"{name.lower()}_lcc.npz"
+    if cache_path.exists():
+        d = np.load(cache_path)
+        return {
+            "name": name,
+            "n": int(d["n"]),
+            "m": int(len(d["u"])),
+            "u": d["u"].astype(np.int32),
+            "v": d["v"].astype(np.int32),
+            "w": d["w"].astype(np.float64),
+            "labels": None,
+        }
+
+    mtx_path = data_dir / name / f"{name}.mtx"
+    if not mtx_path.exists():
+        raise FileNotFoundError(f"{name}.mtx not found at {mtx_path}")
+
+    t0 = time.perf_counter()
+    M = scipy.io.mmread(str(mtx_path)).tocoo()
+    n = int(M.shape[0])
+    u_raw = M.row.astype(np.int32)
+    v_raw = M.col.astype(np.int32)
+    off = u_raw != v_raw
+    u_raw = u_raw[off]
+    v_raw = v_raw[off]
+
+    if use_physical_weights and M.data is not None and len(M.data) == len(M.row):
+        vals = np.abs(M.data[off].astype(np.float64))
+        pos = vals > 0.0
+        u_raw, v_raw, vals = u_raw[pos], v_raw[pos], vals[pos]
+        med = float(np.median(vals)) if len(vals) > 0 else 1.0
+        if med > 0.0:
+            vals = vals / med
+        # Clip extreme numerical noise < 1e-8 * median while preserving genuine physical contrast
+        w_raw = np.clip(vals, 1e-8, 1e8)
+    else:
+        w_raw = np.ones(len(u_raw), dtype=np.float64)
+
+    n_lcc, eu, ev, ew, _ = _extract_lcc_undirected(n, u_raw, v_raw, w_raw)
+    if not use_physical_weights:
+        ew = np.ones_like(ew)
+    else:
+        # _extract_lcc_undirected sums A + A.T for undirected symmetry; re-normalize median to 1.0
+        med2 = float(np.median(ew)) if len(ew) > 0 else 1.0
+        if med2 > 0.0:
+            ew = ew / med2
+    np.savez(cache_path, n=n_lcc, u=eu, v=ev, w=ew)
+    print(f"[{name}] Parsed & cached LCC n={n_lcc:,}, m={len(eu):,}, "
+          f"w_range=[{ew.min():.2e}, {ew.max():.2e}] in {time.perf_counter()-t0:.2f}s", flush=True)
+    return {
+        "name": name,
+        "n": n_lcc,
+        "m": int(len(eu)),
+        "u": eu,
+        "v": ev,
+        "w": ew,
+        "labels": None,
+    }
+
+
+def load_com_livejournal(data_dir: Path) -> Dict:
+    """Load real SNAP com-LiveJournal LCC (n~4.0M, m~34.7M, irregular power-law social graph)."""
+    cache_path = data_dir / "com_livejournal_lcc.npz"
+    if cache_path.exists():
+        d = np.load(cache_path)
+        return {
+            "name": "com-LiveJournal",
+            "n": int(d["n"]),
+            "m": int(len(d["u"])),
+            "u": d["u"].astype(np.int32),
+            "v": d["v"].astype(np.int32),
+            "w": d["w"].astype(np.float64),
+            "labels": None,
+        }
+
+    gz_path = data_dir / "com-lj.ungraph.txt.gz"
+    if not gz_path.exists():
+        raise FileNotFoundError(f"com-lj.ungraph.txt.gz not found at {gz_path}")
+
+    t0 = time.perf_counter()
+    chunks_u, chunks_v = [], []
+    with gzip.open(gz_path, "rt", encoding="utf-8", errors="ignore") as f:
+        buf = []
+        for line in f:
+            if not line or line[0] == "#":
+                continue
+            buf.append(line)
+            if len(buf) >= 500_000:
+                arr = np.fromstring("".join(buf), dtype=np.int64, sep=" ")
+                chunks_u.append(arr[0::2])
+                chunks_v.append(arr[1::2])
+                buf.clear()
+        if buf:
+            arr = np.fromstring("".join(buf), dtype=np.int64, sep=" ")
+            chunks_u.append(arr[0::2])
+            chunks_v.append(arr[1::2])
+
+    u_raw = np.concatenate(chunks_u)
+    v_raw = np.concatenate(chunks_v)
+    uniq = np.unique(np.concatenate([u_raw, v_raw]))
+    u_idx = np.searchsorted(uniq, u_raw).astype(np.int32)
+    v_idx = np.searchsorted(uniq, v_raw).astype(np.int32)
+    n = int(len(uniq))
+    w = np.ones(len(u_idx), dtype=np.float64)
+    n_lcc, eu, ev, ew, _ = _extract_lcc_undirected(n, u_idx, v_idx, w)
+    ew = np.ones_like(ew)
+    np.savez(cache_path, n=n_lcc, u=eu, v=ev, w=ew)
+    print(f"[com-LiveJournal] Parsed & cached LCC n={n_lcc:,}, m={len(eu):,} in {time.perf_counter()-t0:.2f}s", flush=True)
+    return {
+        "name": "com-LiveJournal",
+        "n": n_lcc,
+        "m": int(len(eu)),
+        "u": eu,
+        "v": ev,
+        "w": ew,
+        "labels": None,
+    }
+
+
 def make_ssl_boundary(graph: Dict, n_per_side: int = 5, seed: int = 42) -> Tuple[np.ndarray, np.ndarray]:
     """Create deterministic binary Dirichlet boundary pins g in {+1, -1}."""
     n = graph["n"]
