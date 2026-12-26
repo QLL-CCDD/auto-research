@@ -1123,9 +1123,15 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                         return False
                     if cur_slot == res_slot:
                         continue
-                    if res_slot.get("status") != "started" or cur_slot.get("status") != "not_run":
+                    upgraded_in_place = (
+                        res_slot.get("status") == "not_run"
+                        and res_slot.get("harvest_reconciled") is True
+                        and bool(hr_meta.get("legacy_alias_upgrades"))
+                        and hr_meta.get("legacy_alias_upgrades") == host_rh.get("legacy_alias_upgrades")
+                    )
+                    if not upgraded_in_place and (res_slot.get("status") != "started" or cur_slot.get("status") != "not_run"):
                         return False
-                    if res_slot.get("request") != rk_id:
+                    if cur_slot.get("status") != "not_run" or res_slot.get("request") != rk_id:
                         return False
                     settled_outcome = hstat if hstat in {"completed", "not_run", "infrastructure"} else "infrastructure"
                     expected = dict(res_slot)
@@ -1181,9 +1187,15 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                         return False
                     if cur_slot == res_slot:
                         continue
-                    if res_slot.get("status") != "started" or cur_slot.get("status") != "reported":
+                    upgraded_sci_in_place = (
+                        res_slot.get("status") == "reported"
+                        and res_slot.get("science_harvest_collected") is True
+                        and bool(sh_meta.get("legacy_alias_upgrades"))
+                        and sh_meta.get("legacy_alias_upgrades") == host_rsh.get("legacy_alias_upgrades")
+                    )
+                    if not upgraded_sci_in_place and (res_slot.get("status") != "started" or cur_slot.get("status") != "reported"):
                         return False
-                    if res_slot.get("request") != rk_id:
+                    if cur_slot.get("status") != "reported" or res_slot.get("request") != rk_id:
                         return False
                     expected = dict(res_slot)
                     expected.update(
@@ -1531,6 +1543,42 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
         ]
         if running_rks:
             raise ValueError(f"cannot ops-recover while Bridge requests are still running: {running_rks}")
+
+        # P0-1/P1-4 universal guard: ANY batch carrying partial crash artifacts (top-level or task-level, on slot or Bridge)
+        # MUST escalate to scientific review across ALL ops-recover modes (accept_only, in_place_batch, science_harvest_accept, replan).
+        def _proof_has_partial_artifacts(proof_obj) -> bool:
+            if not isinstance(proof_obj, dict):
+                return False
+            if proof_obj.get("contains_partial_artifacts") is True or bool(proof_obj.get("partial_artifact_keys")):
+                return True
+            return any(
+                isinstance(tp, dict)
+                and (tp.get("contains_partial_artifacts") is True or bool(tp.get("partial_artifact_keys")))
+                for tp in (proof_obj.get("tasks") or [])
+            )
+
+        if batch is not None:
+            for _sname, _sl in (batch.get("items") or {}).items():
+                _s_rk = _sl.get("request")
+                _br_row = by_rk.get(_s_rk) if _s_rk else None
+                _br_mid = _br_row.get("primary_mail") if isinstance(_br_row, dict) else None
+                _br_job = jobs_map.get(_br_mid) if isinstance(_br_mid, str) else None
+                _pa_objs = (
+                    _sl,
+                    _sl.get("reconciled_harvest"),
+                    _sl.get("reconciled_science_harvest"),
+                    _br_row,
+                    (_br_row.get("reconciled_harvest") if isinstance(_br_row, dict) else None),
+                    (_br_row.get("reconciled_science_harvest") if isinstance(_br_row, dict) else None),
+                    _br_job,
+                    (_br_job.get("reconciled_harvest") if isinstance(_br_job, dict) else None),
+                    (_br_job.get("reconciled_science_harvest") if isinstance(_br_job, dict) else None),
+                )
+                if any(_proof_has_partial_artifacts(_pa_o) for _pa_o in _pa_objs):
+                    raise ValueError(
+                        f"ops-recover cannot auto-recover batch item {_sname} with partial crash artifacts; "
+                        "escalate to scientific review"
+                    )
 
         # Case A: readonly pending_acceptance failed on an already-reported batch (may hold completed scientific data!).
         # Preserve the batch intact and re-arm acceptance directly instead of discarding reported work.
