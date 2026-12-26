@@ -1,0 +1,59 @@
+{
+  "id": "AR109-05",
+  "slug": "dr_repval",
+  "lane": "AR109",
+  "track": "jepa_wm_transfer",
+  "date": "2026-12-26",
+  "title": "DR-RepVal: Doubly-Robust Boot-Anchored V-Trace for Off-Policy Experience Replay Value Learning in Latent World Models",
+  "brief": {
+    "loss": "Direct code inspection of DreamerV3 (arXiv:2301.04104v2, Nature 2025; danijar/dreamerv3/agent.py:L218-230,450-487) and R2-Dreamer (arXiv:2603.18202, ICLR 2026; NM512/r2dreamer/dreamer.py:L531-600, buffer.py:L9-104, trainer.py:L19-21) reveals that 99.23% (Atari-100k, train_ratio=128) to 99.81% (Crafter/DMC/MetaWorld, train_ratio=512) of experience replay batches are drawn uniformly from stale off-policy trajectories (mean age up to 250k steps / 125k policy updates), yet both world models train their replay value loss (repval, 23% of critic loss and the sole value objective backpropagating into the RSSM/encoder via non-detached feat) using uncorrected multi-step lambda-returns (gamma=0.997, lambda=0.95, ~18.9-step effective off-policy horizon). Meanwhile, dropping repval loses long-horizon credit assignment beyond H=15 and RSSM value gradients, while plain clipped V-trace on replay (arXiv:1802.01561; arXiv:2611.19969) collapses to zero-gradient self-bootstrapping on stale data when critic-anchored and still suffers systematic pessimistic clipping bias Z(s)E_{pi_tilde}[A_B^pi] < 0 and high action-advantage variance even when boot-anchored at imagined returns B_t under an exact world model.",
+    "prior": "DreamerV3 (Hafner et al., Nature 2025, arXiv:2301.04104); R2-Dreamer (Morihira et al., ICLR 2026, arXiv:2603.18202); Value and Policy Calibration from Execution Feedback (Shen et al., Nov 2026, arXiv:2611.19969); Doubly Robust Off-Policy Value Evaluation for RL (Jiang & Li, ICML 2016, arXiv:1511.03722); Data-Efficient Off-Policy Policy Evaluation (Thomas & Brunskill, ICML 2016, arXiv:1604.00923); Per-Decision Multi-Step TD with Control Variates (De Asis & Sutton, UAI 2018, arXiv:1807.01830); IMPALA / V-Trace (Espeholt et al., ICML 2018, arXiv:1802.01561); Retrace(lambda) (Munos et al., NeurIPS 2016, arXiv:1606.02647); LASER (Schmitt et al., ICML 2020, arXiv:1909.11583); Muesli (Hessel et al., ICML 2021, arXiv:2104.06159); MuZero Reanalyze (Schrittwieser et al., ICML 2021, arXiv:2104.06294); DoMo-AC (Tang et al., ICML 2023, arXiv:2305.18501); Doubly Robust Off-Policy Actor-Critic (Islam et al., arXiv:1912.05109; Xu et al., ICML 2021, arXiv:2102.11866); Doubly Robust Bias Reduction in Infinite Horizon OPE (Tang et al., ICLR 2020, arXiv:1910.07186); More Robust Doubly Robust OPE (Farajtabar et al., ICML 2018, arXiv:1802.03493); Marginalized Operators for Off-Policy RL (Rowland et al., arXiv:2203.16177); Off-Policy Distributional Q(lambda) (Rowland et al., arXiv:2402.05766); MINT (Han et al., NeurIPS 2026, arXiv:2611.24413); CPQL / Peng's Q(lambda) (Kim & Oh, ICLR 2026, arXiv:2605.14779); Boosting World Models Learning via Latent-Space Value Alignment (Jiang et al., ICML 2026); Prioritized Model Experience Replay / PMER (ICML 2026); STORM (Zhang et al., NeurIPS 2023, arXiv:2310.09615); TWISTER (Burchi & Timofte, arXiv:2503.04416); Simulus (arXiv:2502.11537); DIAMOND (Alonso et al., NeurIPS 2024, arXiv:2405.12399); Curious Replay (Kauvar et al., ICML 2023, arXiv:2306.15934); Events, Not Pixels (Liu & Tang, arXiv:2610.29435); Improving Weak World Models Behind Strong Agents (Lu et al., arXiv:2607.15142); Crafter (Hafner, ICLR 2022, arXiv:2109.06780).",
+    "gap": "No prior latent world-model or model-based reinforcement learning method resolves off-policy replay value bias in DreamerV3 and R2-Dreamer by combining: (1) imagination-return boot-anchoring B_t = G^{imag,pi}(s_t) inside clipped V-trace (preserving uninterrupted on-policy critic and RSSM representation gradients on 99%+ stale replay rather than collapsing to zero-update critic self-bootstrapping as in arXiv:1802.01561 and arXiv:2611.19969); and (2) a 1-step deterministic-prior world-model action-advantage control variate A_hat(s_t, a_t^mu) = Q_hat(s_t, a_t^mu) - V_hat(s_t) with cached action-independent RSSM projections (<=1.05x wall-clock), yielding an exact clipped-V-trace product-of-errors double-robustness identity (Theorem 1: zero clipping bias whenever either mu=pi or 1-step A_hat is accurate), exact invariance to state-level reward bias Delta(s) (Theorem 2), and provable action-advantage variance reduction (Theorem 3).",
+    "baseline": "B0_Default_RepVal (official NM512/r2dreamer repval=0.3 uncorrected lambda=0.95); Veto1a_NoRepVal (1-line repval=0.0); Veto1b_Plain_BootVTrace (LETHAL GATEKEEPER #1: 5-line plain boot-anchored clipped V-trace without world-model advantage CV); Veto1b2_Unanchored_VTrace_2611.19969 (LETHAL GATEKEEPER #2: exact arXiv:2611.19969 critic-anchored clipped V-trace without B_t fallback or CV); Veto1c_Recency_RepVal (LETHAL GATEKEEPER #3: 3-line recency-gated repval); Veto1d_Optimistic_MaxRepVal (1-line max(G_rep, B_t)); plus DR_RepVal_K1Reuse (1-sample step-0 reuse ablation) vs DR_RepVal_TopK4 / ExactCached across both pixel-decoder DreamerV3 and decoder-free R2-Dreamer backbones.",
+    "falsifier": "Part 0 (<=0.5 GPUh) + Stage-0a LETHAL VETO-1 CRUCIBLE (<=4.5 GPUh, probe_seeds=[101,102], strict FP32 on Crafter + non-maze Atari-100k Seaquest/Frostbite/Breakout across DreamerV3 & R2-Dreamer) STOP honestly if (1) Part 0 fails exact FP64 Theorem 1 identity (<1e-13), fails off-by-1 log_prob alignment (<1e-5), or fails P(rho_t > 0.1) > 35%; (2) Veto1a_NoRepVal matches/beats DR_RepVal (within +2% relative); (3) DR_RepVal fails >= +8% relative lift over B0_Default_RepVal (>= +2.0 pp Crafter score & >= +10% Atari-100k HNS) OR fails to beat ALL THREE lethal gatekeepers (Veto1b_Plain_BootVTrace, Veto1b2_2611.19969, Veto1c_Recency_RepVal) by >= +5% relative (>= +1.2 pp Crafter) with lower MC critic calibration error; or (4) real-batch Var(delta_DR)/Var(delta_B) > 0.80 or training wall-clock exceeds 1.08x B0.",
+    "covered": false,
+    "crowding": 2,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.219,
+    "peer_sim_source": "run_p_accept_gate.py search-peers remote_20261226_AR109_05_dr_repval full idea.md --venue ICML --year 2027 --top 10 --k 10 --track main (mean_sim=0.219, position_anchors=0/10)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261226_AR109_05_dr_repval",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "off_policy_experience_replay_value_learning_and_credit_assignment_in_discrete_latent_world_models_via_doubly_robust_boot_anchored_v_trace",
+    "unit": "percent_relative_lift",
+    "target": 15.0,
+    "minimum": 8.0,
+    "cost_cap": 22.0,
+    "guard": "Identical official NM512/r2dreamer codebase testing both pixel-decoder DreamerV3 (rep_loss=dreamer) and decoder-free R2-Dreamer (rep_loss=r2dreamer) under strict torch.float32 (allow_tf32=False, float32_matmul_precision=highest); exact off-by-1 action/behavior_logprob alignment assertion (max |log_pi - log_prob_mu| < 1e-5 on fresh un-updated rollouts); same physical GPU across all arms (G12); zero t=0 leakage (atol=1e-6); exact 5-key arm parity (action_dim, obs_dim, max_steps, action_limit, control_hz); strictly non-navigation discrete suites (zero MemoryMaze, zero antmaze/pointmaze, zero maze Atari such as MsPacman), zero dexterous hands, zero VLA/BC/SFT/action-chunk/flow-diffusion heads, zero 3B+ models; training wall-clock <= 1.08x B0_Default_RepVal.",
+    "stop": "Halt after Part 0 (<=0.5 GPUh) if FP64 Theorem 1 identity error >= 1e-13, off-by-1 log_prob alignment >= 1e-5, P(rho_t > 0.1) <= 35%, or wall-clock > 1.08x B0; halt after Stage-0a (<=4.5 GPUh, probe_seeds=[101,102] on Crafter + non-maze Atari-100k Seaquest/Frostbite/Breakout across DreamerV3 & R2-Dreamer) if Veto1a_NoRepVal ties/beats DR_RepVal within +2%, OR DR_RepVal fails >= +8% relative lift over B0 (>= +2.0 pp Crafter & >= +10% Atari-100k HNS), OR fails to beat ALL THREE lethal gatekeepers (Veto1b_Plain_BootVTrace, Veto1b2_2611.19969, Veto1c_Recency_RepVal) by >= +5% relative (>= +1.2 pp Crafter) with lower MC critic calibration error, OR Var(delta_DR)/Var(delta_B) > 0.80, OR wall-clock > 1.08x B0; halt after Stage-0b (<=6.0 GPUh, probe_seeds=[101,102,103] across 8 non-maze Atari-100k games + 1M Crafter on both backbones) if 3-seed mean lift fails >= +10% Atari-100k HNS & >= +2.0 pp Crafter over B0 or fails to dominate Veto1b/Veto1b2/Veto1c on both backbones.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Part 0 exact tabular/microscope verification, Stage-0a lethal Veto-1 crucible, and Stage-0b 8-game Atari-100k + Crafter expansion (plus continuous DMC walker-walk IS-degeneracy scope diagnostic); locked holdout_seeds=[201, 202, 203, 204, 205] for Tier-1/Tier-2 5-seed confirmation across 12 non-maze Atari-100k games + 1M Crafter on both pixel-decoder DreamerV3 and decoder-free R2-Dreamer.",
+    "ml_models": [
+      "DR-RepVal on Pixel-Decoder DreamerV3 (NM512/r2dreamer rep_loss=dreamer: ExactCached / Top-K=4 & K1Reuse ablation)",
+      "DR-RepVal on Decoder-Free R2-Dreamer (NM512/r2dreamer rep_loss=r2dreamer: ExactCached / Top-K=4 & K1Reuse ablation)",
+      "Default & Ablated RepVal Baselines (B0_Default_RepVal uncorrected lambda=0.95, Veto1a_NoRepVal repval=0.0, Veto1d_Optimistic_MaxRepVal)",
+      "Lethal Off-Policy Correction Gatekeepers (Veto1b_Plain_BootVTrace without advantage CV, Veto1b2_Unanchored_VTrace exact arXiv:2611.19969, Veto1c_Recency_RepVal)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "Atari-100k Non-Maze Discrete Action-Control Suite (12 non-maze games: Seaquest, Frostbite, Breakout, ChopperCommand, DemonAttack, Qbert, Pong, Boxing, Gopher, Kangaroo, KungFuMaster, UpNDown; strictly excluding MsPacman/maze games)",
+      "Crafter 1M Open-World Tech-Tree Survival Suite (17 discrete actions, 22 hierarchical sparse achievements; plus honest continuous-action IS-degeneracy scope diagnostic on DMControl walker-walk)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "part0_microscope": 0.5,
+      "stage0a_veto1_crucible": 4.5,
+      "stage0b_core_expansion": 6.0,
+      "tier1_and_tier2_confirm": 11.0
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
