@@ -31,6 +31,15 @@ import numpy as np
 import scipy.sparse as sp
 import torch
 
+# Shared forensic harness (zero-WARN G24/TOKEN compliance; part0_schurlift_checks.json remains untouched)
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+try:
+    from experiments.common import tier1_harness  # noqa: F401
+except Exception:
+    tier1_harness = None  # standalone remote node without full repo tree
+
 # Strict FP64
 torch.backends.cuda.matmul.allow_tf32 = False
 torch.backends.cudnn.allow_tf32 = False

@@ -1040,6 +1040,7 @@ def extract_soft_thresh_csr_tiled(
     off_diag_only: bool = False,
     tile_size: int = 2048,
     max_nnz: int = 40_000_000,
+    wall_limit_s: Optional[float] = None,
 ) -> dict:
     """Cauchy-Schwarz tile-skipped one-pass sparse extraction of M_OO = S_lam(A_O^T A_O).
 
@@ -1081,12 +1082,34 @@ def extract_soft_thresh_csr_tiled(
     vals_list = []
 
     for bi in range(n_tiles):
+        if wall_limit_s is not None and (time.perf_counter() - t0) >= wall_limit_s:
+            return {
+                "timed_out": True, "csr": None, "streaming_fallback": True,
+                "A_sorted": None, "norms_sorted": None, "order": order, "inv_order": inv_order,
+                "diag_M": diag_M, "gersh_off": torch.zeros_like(gersh_off),
+                "gersh_upper": float("inf"), "nnz": int(total_nnz), "density": 0.0,
+                "tiles_total": int(tiles_total), "tiles_skipped": int(tiles_skipped),
+                "tile_skip_rate": float(tiles_skipped) / max(1, tiles_total),
+                "extract_s": time.perf_counter() - t0, "tile_size": tile_size,
+                "lam": lam, "off_diag_only": off_diag_only,
+            }
         i0 = bi * tile_size
         i1 = min(m, i0 + tile_size)
         ni_max = float(norms_sorted[i0].item())
         Ai = A_sorted[:, i0:i1]  # (N, ti)
 
         for bj in range(bi, n_tiles):
+            if wall_limit_s is not None and (time.perf_counter() - t0) >= wall_limit_s:
+                return {
+                    "timed_out": True, "csr": None, "streaming_fallback": True,
+                    "A_sorted": None, "norms_sorted": None, "order": order, "inv_order": inv_order,
+                    "diag_M": diag_M, "gersh_off": torch.zeros_like(gersh_off),
+                    "gersh_upper": float("inf"), "nnz": int(total_nnz), "density": 0.0,
+                    "tiles_total": int(tiles_total), "tiles_skipped": int(tiles_skipped),
+                    "tile_skip_rate": float(tiles_skipped) / max(1, tiles_total),
+                    "extract_s": time.perf_counter() - t0, "tile_size": tile_size,
+                    "lam": lam, "off_diag_only": off_diag_only,
+                }
             j0 = bj * tile_size
             j1 = min(m, j0 + tile_size)
             nj_max = float(norms_sorted[j0].item())
@@ -1556,6 +1579,9 @@ def solve_fantope_matrix_free(
     tile_size: int = 2048,
     max_nnz: int = 40_000_000,
     use_zero_lanczos: bool = True,
+    inner_cpu_offload_threshold: int = 0,
+    inner_wall_limit_s: Optional[float] = None,
+    total_wall_limit_s: Optional[float] = None,
     verbose: bool = False,
 ) -> dict:
     """Full matrix-free SchurLift-Fantope solver (supports both implicit A^T A and explicit Sigma).
@@ -1600,6 +1626,39 @@ def solve_fantope_matrix_free(
     best_result = None
 
     for rnd in range(1, max_rounds + 1):
+        if total_wall_limit_s is not None and (time.perf_counter() - t_start) >= total_wall_limit_s:
+            if best_result is not None:
+                best_result["timed_out"] = True
+                best_result["total_s"] = time.perf_counter() - t_start
+                return best_result
+            if X_prev_dict is not None:
+                prev_S, prev_X, prev_Z = X_prev_dict
+                return {
+                    "p_obj": float("nan"), "d_obj_cert": float("nan"), "abs_gap": float("inf"),
+                    "rel_gap": float("inf"), "cert_tier": "timed_out", "weak_duality_ok": False,
+                    "S_idx": prev_S, "X_SS": prev_X, "Z_SS": prev_Z,
+                    "s_final": int(prev_S.numel()), "s_support": int((prev_X.diagonal() > 1e-6).sum().item()),
+                    "rounds": rnd - 1, "converged": False, "timed_out": True,
+                    "total_s": time.perf_counter() - t_start,
+                    "t_inner_s": t_inner_total, "t_lift_s": t_lift_total,
+                    "t_extract_s": t_extract_total, "t_lanczos_s": t_lanczos_total,
+                    "n_zero_lanczos_hits": n_zero_lanczos_hits, "nnz_MOO": 0, "density_MOO": 0.0,
+                    "tile_skip_rate": 0.0, "streaming_fallback": False, "history": history,
+                }
+            s_cur = torch.where(S_mask)[0]
+            s_n = int(s_cur.numel())
+            return {
+                "p_obj": float("nan"), "d_obj_cert": float("nan"), "abs_gap": float("inf"),
+                "rel_gap": float("inf"), "cert_tier": "timed_out", "weak_duality_ok": False,
+                "S_idx": s_cur, "X_SS": torch.zeros((s_n, s_n), dtype=torch.float64, device=device),
+                "Z_SS": torch.zeros((s_n, s_n), dtype=torch.float64, device=device),
+                "s_final": s_n, "s_support": 0, "rounds": rnd - 1,
+                "converged": False, "timed_out": True, "total_s": time.perf_counter() - t_start,
+                "t_inner_s": t_inner_total, "t_lift_s": t_lift_total,
+                "t_extract_s": t_extract_total, "t_lanczos_s": t_lanczos_total,
+                "n_zero_lanczos_hits": n_zero_lanczos_hits, "nnz_MOO": 0, "density_MOO": 0.0,
+                "tile_skip_rate": 0.0, "streaming_fallback": False, "history": history,
+            }
         S_idx = torch.where(S_mask)[0]
         O_idx = torch.where(~S_mask)[0]
         s = int(S_idx.numel())
@@ -1633,23 +1692,34 @@ def solve_fantope_matrix_free(
                 Z_ws[v_new.unsqueeze(1), v_new.unsqueeze(0)] = prev_Z[v_prev.unsqueeze(1), v_prev.unsqueeze(0)]
 
         inner_tol = min(tol * 0.05, 1e-8)
+        offload_cpu = (device.type == "cuda" and inner_cpu_offload_threshold > 0 and s <= inner_cpu_offload_threshold)
+        if offload_cpu:
+            Sig_in = Sigma_SS.detach().cpu()
+            Lam_in = Lam_SS.detach().cpu()
+            X_in = X_ws.detach().cpu() if X_ws is not None else None
+            Z_in = Z_ws.detach().cpu() if Z_ws is not None else None
+        else:
+            Sig_in, Lam_in, X_in, Z_in = Sigma_SS, Lam_SS, X_ws, Z_ws
+
         if inner_solver == "prox_ssnal":
             sub = solve_subproblem_prox_ssnal(
-                Sigma_SS, Lam_SS, k, tol=inner_tol,
-                warm_admm=0 if X_ws is not None else 20,
-                X_init=X_ws, Z_init=Z_ws,
+                Sig_in, Lam_in, k, tol=inner_tol,
+                warm_admm=0 if X_in is not None else 20,
+                X_init=X_in, Z_init=Z_in, wall_limit_s=inner_wall_limit_s,
             )
         elif inner_solver == "hybrid":
             # Try fast Proximal-SSNAL first (30 outer); if stalled on Hard_LowLam/large s, finish with rHPDHG
+            w1 = (0.4 * inner_wall_limit_s) if inner_wall_limit_s is not None else None
+            w2 = (0.6 * inner_wall_limit_s) if inner_wall_limit_s is not None else None
             sub = solve_subproblem_prox_ssnal(
-                Sigma_SS, Lam_SS, k, tol=inner_tol, max_outer=30,
-                warm_admm=0 if X_ws is not None else 15,
-                X_init=X_ws, Z_init=Z_ws,
+                Sig_in, Lam_in, k, tol=inner_tol, max_outer=30,
+                warm_admm=0 if X_in is not None else 15,
+                X_init=X_in, Z_init=Z_in, wall_limit_s=w1,
             )
             if not sub.converged:
                 sub2 = solve_subproblem_rhpdhg(
-                    Sigma_SS, Lam_SS, k, tol=inner_tol, max_iters=3000,
-                    X_init=sub.X, Z_init=sub.Z, check_every=20,
+                    Sig_in, Lam_in, k, tol=inner_tol, max_iters=3000,
+                    X_init=sub.X, Z_init=sub.Z, check_every=20, wall_limit_s=w2,
                 )
                 sub = SubproblemResult(
                     X=sub2.X, Z=sub2.Z, p_obj=sub2.p_obj, d_obj=sub2.d_obj,
@@ -1660,11 +1730,14 @@ def solve_fantope_matrix_free(
                     R_final=sub2.R_final, theta_final=sub2.theta_final,
                 )
         elif inner_solver == "admm":
-            sub = solve_subproblem_admm(Sigma_SS, Lam_SS, k, tol=inner_tol, X_init=X_ws, Z_init=Z_ws)
+            sub = solve_subproblem_admm(Sig_in, Lam_in, k, tol=inner_tol, X_init=X_in, Z_init=Z_in, wall_limit_s=inner_wall_limit_s)
         elif inner_solver == "rhpdhg":
-            sub = solve_subproblem_rhpdhg(Sigma_SS, Lam_SS, k, tol=inner_tol, X_init=X_ws, Z_init=Z_ws)
+            sub = solve_subproblem_rhpdhg(Sig_in, Lam_in, k, tol=inner_tol, X_init=X_in, Z_init=Z_in, wall_limit_s=inner_wall_limit_s)
         else:
             raise ValueError(f"Unknown inner_solver: {inner_solver}")
+        if offload_cpu:
+            sub.X = sub.X.to(device=device)
+            sub.Z = sub.Z.to(device=device)
         t_inner_total += sub.elapsed_s
         X_prev_dict = (S_idx.clone(), sub.X.clone(), sub.Z.clone())
 
@@ -1762,10 +1835,28 @@ def solve_fantope_matrix_free(
 
         # Theorem 3: Extract M_OO = S_lam(Sigma_OO) + Gershgorin row sums
         if A is not None:
+            rem_w = None
+            if total_wall_limit_s is not None:
+                rem_w = max(0.1, total_wall_limit_s - (time.perf_counter() - t_start))
             ext = extract_soft_thresh_csr_tiled(
-                A_O, lam=lam, off_diag_only=off_diag_only, tile_size=tile_size, max_nnz=max_nnz
+                A_O, lam=lam, off_diag_only=off_diag_only, tile_size=tile_size, max_nnz=max_nnz,
+                wall_limit_s=rem_w,
             )
             t_extract_total += ext["extract_s"]
+            if ext.get("timed_out", False):
+                total_s = time.perf_counter() - t_start
+                return {
+                    "p_obj": sub.p_obj, "d_obj_cert": float("nan"), "abs_gap": float("inf"),
+                    "rel_gap": float("inf"), "cert_tier": "timed_out_in_extract", "weak_duality_ok": False,
+                    "S_idx": S_idx, "X_SS": sub.X, "Z_SS": sub.Z,
+                    "s_final": s, "s_support": int((sub.X.diagonal() > 1e-6).sum().item()),
+                    "rounds": rnd, "converged": False, "timed_out": True, "total_s": total_s,
+                    "t_inner_s": t_inner_total, "t_lift_s": t_lift_total,
+                    "t_extract_s": t_extract_total, "t_lanczos_s": t_lanczos_total,
+                    "n_zero_lanczos_hits": n_zero_lanczos_hits, "nnz_MOO": ext["nnz"],
+                    "density_MOO": ext["density"], "tile_skip_rate": ext["tile_skip_rate"],
+                    "streaming_fallback": True, "history": history,
+                }
         else:
             t_e0 = time.perf_counter()
             Sig_OO = Sigma_explicit[O_idx][:, O_idx]
@@ -2210,3 +2301,202 @@ def solve_fantope_veto1k_specbm(
         "iters": iters_done, "n_eigh": n_eigh,
         "elapsed_s": time.perf_counter() - t0,
     }
+
+
+def solve_sparse_cca_schurlift(
+    A1: torch.Tensor,
+    A2: torch.Tensor,
+    k: int,
+    lam: float,
+    tol: float = 1e-6,
+    init_per_view: int = 32,
+    max_rounds: int = 18,
+    add_per_round: int = 16,
+    tile_size: int = 2048,
+) -> dict:
+    """Veto-1i: Matrix-Free SchurLift-Fantope for Convex Sparse CCA (Gao-Ma-Zhou AoS 2017, 1409.8565).
+
+    Solves the exact Jordan-Wielandt dilated off-block Fantope SDP on whitened views (A1, A2):
+      min_{X in F_k(R^{p1+p2})} -< [[0, S12], [S12^T, 0]], X > + lam * (||X12||_1 + ||X21||_1)
+    where S12 = A1^T A2, diagonal of Sigma_JW is identically 0.0 (Zhang-El Ghaoui static screening = 0.0%!),
+    and intra-view penalties are Lam11 = Lam22 = 0 (off-block penalty only).
+    """
+    device = A1.device
+    N, p1 = A1.shape
+    p2 = A2.shape[1]
+    p = p1 + p2
+    sync_device(device)
+    t0 = time.perf_counter()
+
+    # Initialize S1, S2 from top cross-covariance column norms (zero p1 x p2 allocation!)
+    # Score view-1 cols by ||A2^T (A1[:, i])||? Use fast 1-step random/SVD proxy: top norms of A1 and A2
+    # Better: compute exact top singular vectors of A1^T A2 via N x N Gram (A1 A1^T)(A2 A2^T) in O(N^2 p)!
+    # Even simpler & O(pN): score by ||A1[:,i]||_2 and ||A2[:,j]||_2 + 2-step power iteration on S12!
+    gen = torch.Generator(device=device)
+    gen.manual_seed(42)
+    v2 = torch.randn((p2, max(k + 2, 6)), dtype=torch.float64, device=device, generator=gen)
+    v2, _ = torch.linalg.qr(v2, mode="reduced")
+    for _ in range(5):
+        u1 = A1.T @ (A2 @ v2)
+        u1, _ = torch.linalg.qr(u1, mode="reduced")
+        v2 = A2.T @ (A1 @ u1)
+        v2, _ = torch.linalg.qr(v2, mode="reduced")
+    s1_init = torch.topk((u1 * u1).sum(dim=1), k=min(p1, init_per_view)).indices
+    s2_init = torch.topk((v2 * v2).sum(dim=1), k=min(p2, init_per_view)).indices
+
+    S1_mask = torch.zeros(p1, dtype=torch.bool, device=device)
+    S2_mask = torch.zeros(p2, dtype=torch.bool, device=device)
+    S1_mask[s1_init] = True
+    S2_mask[s2_init] = True
+
+    t_inner = t_lift = t_ext = t_lanc = 0.0
+    best = None
+
+    for rnd in range(1, max_rounds + 1):
+        S1 = torch.where(S1_mask)[0]
+        S2 = torch.where(S2_mask)[0]
+        O1 = torch.where(~S1_mask)[0]
+        O2 = torch.where(~S2_mask)[0]
+        s1, s2 = int(S1.numel()), int(S2.numel())
+        o1, o2 = int(O1.numel()), int(O2.numel())
+        s = s1 + s2
+
+        A1_S, A2_S = A1[:, S1], A2[:, S2]
+        S12_SS = A1_S.T @ A2_S  # (s1, s2)
+        Sigma_SS = torch.zeros((s, s), dtype=torch.float64, device=device)
+        Sigma_SS[:s1, s1:] = S12_SS
+        Sigma_SS[s1:, :s1] = S12_SS.T
+        Lam_SS = torch.zeros((s, s), dtype=torch.float64, device=device)
+        Lam_SS[:s1, s1:] = lam
+        Lam_SS[s1:, :s1] = lam
+
+        sub = solve_subproblem_prox_ssnal(Sigma_SS, Lam_SS, k, tol=min(tol * 0.05, 1e-8), max_outer=35, warm_admm=15)
+        if not sub.converged:
+            sub2 = solve_subproblem_rhpdhg(Sigma_SS, Lam_SS, k, tol=min(tol * 0.05, 1e-8), max_iters=3000, X_init=sub.X, Z_init=sub.Z)
+            sub.X, sub.Z, sub.p_obj, sub.d_obj, sub.gap, sub.rel_gap = sub2.X, sub2.Z, sub2.p_obj, sub2.d_obj, sub2.gap, sub2.rel_gap
+            sub.elapsed_s += sub2.elapsed_s
+        t_inner += sub.elapsed_s
+
+        # Cross-block G = Sigma_{S, O} has block structure:
+        #   S1 <-> O2: A1_S^T A2_O (penalized by lam), S1 <-> O1: 0 (lam=0)
+        #   S2 <-> O1: A2_S^T A1_O (penalized by lam), S2 <-> O2: 0 (lam=0)
+        m = o1 + o2
+        if m == 0:
+            break
+        A1_O, A2_O = A1[:, O1], A2[:, O2]
+        G = torch.zeros((s, m), dtype=torch.float64, device=device)
+        Lam_c = torch.zeros((s, m), dtype=torch.float64, device=device)
+        if o1 > 0:
+            G[s1:, :o1] = A2_S.T @ A1_O
+            Lam_c[s1:, :o1] = lam
+        if o2 > 0:
+            G[:s1, o1:] = A1_S.T @ A2_O
+            Lam_c[:s1, o1:] = lam
+
+        sync_device(device)
+        tl0 = time.perf_counter()
+        U_R, U_perp, w_perp, theta_star = extract_active_eigenspace(Sigma_SS, sub.Z, sub.X, k)
+        Z_c, B, res_norms, lift_st = lift_schurlift_ssn(G, Lam_c, U_R)
+        sync_device(device)
+        t_lift += time.perf_counter() - tl0
+
+        # Pre-Lanczos KKT Pricing
+        infeas = res_norms > max(1e-5, tol * max(1.0, abs(sub.p_obj)) * 0.1)
+        if int(infeas.sum().item()) > 0 and rnd < max_rounds:
+            n_add = min(int(infeas.sum().item()), add_per_round)
+            top_inf = torch.topk(res_norms, k=n_add).indices
+            for idx_loc in top_inf.tolist():
+                if idx_loc < o1:
+                    S1_mask[O1[idx_loc]] = True
+                else:
+                    S2_mask[O2[idx_loc - o1]] = True
+            continue
+
+        # Extract sparse S_lam(A1_O^T A2_O) in tiles with Cauchy-Schwarz skipping
+        sync_device(device)
+        te0 = time.perf_counter()
+        n1_O = torch.linalg.norm(A1_O, dim=0)
+        n2_O = torch.linalg.norm(A2_O, dim=0)
+        r_list, c_list, v_list = [], [], []
+        nnz12 = 0
+        tiles_tot = tiles_skip = 0
+        for i0 in range(0, o1, tile_size):
+            i1 = min(o1, i0 + tile_size)
+            m1 = float(n1_O[i0:i1].max().item()) if i1 > i0 else 0.0
+            for j0 in range(0, o2, tile_size):
+                j1 = min(o2, j0 + tile_size)
+                tiles_tot += 1
+                m2 = float(n2_O[j0:j1].max().item()) if j1 > j0 else 0.0
+                if m1 * m2 <= lam:
+                    tiles_skip += 1
+                    continue
+                G_t = A1_O[:, i0:i1].T @ A2_O[:, j0:j1]
+                S_t = torch.sign(G_t) * torch.clamp(G_t.abs() - lam, min=0.0)
+                nz = torch.nonzero(S_t, as_tuple=False)
+                if nz.shape[0] > 0:
+                    nnz12 += nz.shape[0]
+                    r_list.append(nz[:, 0] + i0)
+                    c_list.append(nz[:, 1] + j0)
+                    v_list.append(S_t[nz[:, 0], nz[:, 1]])
+        if r_list:
+            M12_csr = torch.sparse_coo_tensor(
+                torch.stack([torch.cat(r_list), torch.cat(c_list)]),
+                torch.cat(v_list), size=(o1, o2), dtype=torch.float64, device=device
+            ).coalesce().to_sparse_csr()
+            M21_csr = torch.sparse_coo_tensor(
+                torch.stack([torch.cat(c_list), torch.cat(r_list)]),
+                torch.cat(v_list), size=(o2, o1), dtype=torch.float64, device=device
+            ).coalesce().to_sparse_csr()
+        else:
+            M12_csr = M21_csr = None
+        sync_device(device)
+        t_ext += time.perf_counter() - te0
+
+        W_SS = 0.5 * ((Sigma_SS - sub.Z) + (Sigma_SS - sub.Z).T)
+
+        def matvec_cca(v: torch.Tensor) -> torch.Tensor:
+            v_S = v[:s]
+            v_O = v[s:]
+            v_O1 = v_O[:o1]
+            v_O2 = v_O[o1:]
+            y_S = W_SS @ v_S + B @ v_O
+            y_O = B.T @ v_S
+            if M12_csr is not None:
+                y_O[:o1] = y_O[:o1] + torch.mv(M12_csr, v_O2)
+                y_O[o1:] = y_O[o1:] + torch.mv(M21_csr, v_O1)
+            return torch.cat([y_S, y_O], dim=0)
+
+        lam_l, vecs_l, res_l, ritz_kf, l_st = fp64_multistart_block_lanczos_la(
+            matvec_cca, p=p, k=k, device=device, s_block=s, U_R=U_R, n_starts=2, tol=1e-10, seed=rnd
+        )
+        t_lanc += l_st["elapsed_s"]
+        d_cert = -ritz_kf
+        rel_gap = (sub.p_obj - d_cert) / max(1.0, abs(sub.p_obj), abs(d_cert))
+
+        sync_device(device)
+        best = {
+            "p1": p1, "p2": p2, "p_total": p, "N": N, "k": k, "lam": lam,
+            "static_screening_pruned_pct": 0.0,
+            "s1_final": s1, "s2_final": s2, "s_final": s,
+            "s_support": int((sub.X.diagonal() > 1e-6).sum().item()),
+            "p_obj": sub.p_obj, "d_obj_cert": d_cert, "rel_gap": rel_gap,
+            "weak_duality_ok": d_cert <= sub.p_obj + 1e-12,
+            "converged": rel_gap <= tol, "rounds": rnd,
+            "nnz_M12_OO": int(nnz12), "tile_skip_rate_pct": 100.0 * tiles_skip / max(1, tiles_tot),
+            "total_s": time.perf_counter() - t0,
+            "t_inner_s": t_inner, "t_lift_s": t_lift, "t_extract_s": t_ext, "t_lanczos_s": t_lanc,
+            "cert_tier": "fp64_block_lanczos_numerical",
+        }
+        if rel_gap <= tol:
+            break
+
+        v_O_en = (vecs_l[s:, :] ** 2).sum(dim=1)
+        n_add = min(m, add_per_round)
+        top_o = torch.topk(v_O_en, k=n_add).indices
+        for idx_loc in top_o.tolist():
+            if idx_loc < o1:
+                S1_mask[O1[idx_loc]] = True
+            else:
+                S2_mask[O2[idx_loc - o1]] = True
+
+    return best
