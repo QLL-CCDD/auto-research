@@ -1,0 +1,6 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We introduced \EdgeCROWN{}, a solver-free batched GPU verifier for exact structural robustness of multi-layer GCN, GraphSAGE-Mean, and GIN models under fixed node features. Pure binary-edge branching eliminates ReLU splitting altogether; paired with affine degree envelopes, target-degree stratification, optimizable McCormick duals, closed-form $0\text{--}1$ knapsack Danskin ascent, and deferred Higham--Rump FP64 certification, \EdgeCROWN{} closes the incompleteness gap on symmetric GCNs and accelerates non-degenerate batched GIN certification over 16-core CPU MILP solvers with zero soundness violations.
+
+Our experiments also establish crisp boundaries: guarantees cover fixed-$X$ discrete structural budgets and receptive-field-closed direct citation edits, warm multi-core CPUs remain faster at $N=1$, and global-pooled full-pair GCNs and dense 3L \texttt{add+del} regimes remain open for future work alongside joint feature-structure hybrid branching and multi-GPU wavefront scheduling.

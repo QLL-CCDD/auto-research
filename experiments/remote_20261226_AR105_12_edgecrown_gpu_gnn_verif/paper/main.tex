@@ -1,0 +1,100 @@
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{amsmath,amssymb,mathtools,amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage[colorlinks=true,hyperfootnotes=false,citecolor=blue!55!black,linkcolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+
+\usepackage{icml2027}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\theoremstyle{definition}
+\newtheorem{remark}{Remark}
+
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\dbltopfraction}{0.92}
+\setcounter{dbltopnumber}{3}
+\setcounter{totalnumber}{5}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.85}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setlength{\textfloatsep}{5.5pt plus 1.5pt minus 1.5pt}
+\setlength{\dbltextfloatsep}{5.5pt plus 1.5pt minus 1.5pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{3.5pt}
+\setlength{\belowcaptionskip}{1.5pt}
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{4.5pt plus 1.5pt minus 1pt}%
+  \setlength{\belowdisplayskip}{4.5pt plus 1.5pt minus 1pt}%
+  \setlength{\abovedisplayshortskip}{2.5pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayshortskip}{2.5pt plus 1pt minus 1pt}%
+}
+\interfootnotelinepenalty=10000
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Ecand}{E_{\mathrm{cand}}}
+\newcommand{\Vrf}{V_{\mathrm{RF}}}
+\newcommand{\EdgeCROWN}{\textsc{EdgeCROWN-GPU}}
+\newcommand{\EdgeDual}{\textsc{EdgeCROWN-Dual}}
+\newcommand{\EdgeBaB}{\textsc{EdgeBaB-GPU}}
+\newcommand{\IBPInterm}{\textsc{EdgeCROWN-3L-IBPInterm}}
+
+\hypersetup{
+  pdftitle={EdgeCROWN-GPU: Exact Batched GPU Structural Robustness Verification for Graph Neural Networks},
+  pdfauthor={Anonymous Authors}
+}
+
+\icmltitlerunning{EdgeCROWN-GPU: Exact Batched GPU Structural Robustness Verification for GNNs}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{EdgeCROWN-GPU: Exact Batched GPU Structural Robustness\texorpdfstring{\\}{ }Verification for Graph Neural Networks}
+
+\begin{icmlauthorlist}
+\icmlauthor{Anonymous Authors}{anon}
+\end{icmlauthorlist}
+
+\icmlaffiliation{anon}{Anonymous Institution}
+\icmlcorrespondingauthor{Anonymous Author}{anon@example.org}
+\icmlkeywords{Graph Neural Networks, Formal Verification, Branch-and-Bound, Bound Propagation, GPU Verification, Structural Robustness}
+
+\vskip 0.22in
+]
+
+\printAffiliationsAndNotice{}
+
+\input{sections/00_abstract}
+\input{sections/01_intro}
+\input{sections/02_related_work}
+\input{sections/03_method}
+\input{sections/04_experiments}
+\input{sections/05_conclusion}
+
+\clearpage
+\section*{Impact Statement}
+\input{sections/06_impact}
+
+{\footnotesize
+\setlength{\bibsep}{1pt plus 0.4pt minus 0.2pt}
+\bibliographystyle{icml2027}
+\bibliography{references}
+}
+
+\clearpage
+\appendix
+\onecolumn
+\input{sections/07_appendix}
+
+\end{document}

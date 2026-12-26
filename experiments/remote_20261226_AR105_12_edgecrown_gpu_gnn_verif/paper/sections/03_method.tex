@@ -1,0 +1,102 @@
+\section{EdgeCROWN-GPU}
+\label{sec:method}
+
+\subsection{Problem Formulation and Exact Threat Model}
+\label{sec:problem}
+
+Let $G_0 = (V, E_0)$ have $|V|=N$ nodes, symmetric adjacency $A_0 \in \{0,1\}^{N \times N}$, fixed node features $X \in \R^{N \times F}$, and external degrees $d^{\mathrm{ext}} \in \mathbb{Z}_{\ge 0}^N$ ($d^{\mathrm{ext}}=0$ for graph classification). Given $M$ candidate undirected pairs $\Ecand = \{(u_e, v_e)\}_{e=1}^M$ ($u_e < v_e$), a binary flip vector $\delta \in \{0,1\}^M$ sets
+\begin{equation}
+\label{eq:adj_pert}
+A'(\delta)_{u_e v_e} = A'(\delta)_{v_e u_e} = a_{0,e} + s_e \delta_e,
+\end{equation}
+where $a_{0,e} = (A_0)_{u_e v_e}$ and $s_e = 1 - 2a_{0,e} \in \{-1, +1\}$. Under global budget $Q$ and per-node budgets $q \in \mathbb{Z}_{\ge 0}^N$, the feasible set is
+\begin{equation}
+\label{eq:budget}
+\begin{aligned}
+\mathcal{F}(Q,q) = \big\{\delta \in \{0,1\}^M :\;& \textstyle\sum_{e=1}^M \delta_e \le Q, \\
+&\textstyle\sum_{e \ni u} \delta_e \le q_u\;\forall u \in V\big\}.
+\end{aligned}
+\end{equation}
+We verify unmodified PyTorch Geometric $L$-layer ($L \in \{2,3\}$) ReLU GNNs with propagation operator $P^{(\ell)}(\delta) \in \R^{N \times N}$:
+\begin{itemize}[leftmargin=1.15em,itemsep=0.5pt,topsep=1.5pt]
+\item \textbf{GCN:} $P(\delta) = \tilde{D}(\delta)^{-1/2}(A'(\delta)+I)\tilde{D}(\delta)^{-1/2}$, $\tilde{d}_u(\delta) = \sum_v A'(\delta)_{uv} + d^{\mathrm{ext}}_u + 1 \ge 1$.
+\item \textbf{GraphSAGE-Mean:} $P(\delta)_{uv} = A'(\delta)_{uv}/\max(d_u(\delta), 1)$ ($u\neq v$) with residual $H^{(\ell-1)} W_{\mathrm{root}}^{(\ell)\top}$.
+\item \textbf{GIN:} $P^{(\ell)}(\delta) = A'(\delta) + (1+\epsilon^{(\ell)})I$ (eval-folded BatchNorm absorbed into linear layers).
+\end{itemize}
+Each layer computes $Z^{(\ell)}(\delta) = P^{(\ell)}(\delta) H^{(\ell-1)}(\delta) W^{(\ell)\top} + H^{(\ell-1)}(\delta) W_{\mathrm{root}}^{(\ell)\top} + \mathbf{1} b^{(\ell)\top}$ and $H^{(\ell)} = \mathrm{ReLU}(Z^{(\ell)})$ ($H^{(0)}=X$). For predicted class $y^*$ and rival $c' \neq y^*$, margin $m_{c'}(\delta) = f_{y^*}(\delta) - f_{c'}(\delta)$ is verified as \texttt{ROBUST} if $\min_{\delta \in \mathcal{F}} m_{c'}(\delta) > 0$, or \texttt{VULNERABLE} with a feasible witness $\delta^\star$ satisfying $m_{c'}(\delta^\star) \le 0$ (multi-class checks $\forall c' \neq y^*$).
+
+\textbf{Receptive-field closure.}
+For $2$-layer node classification on large graphs (e.g., $19{,}717$-node PubMed), indirect edits touching $N_1(v_0)$ remain inside $V_2(v_0)$ with exact external degrees $d^{\mathrm{ext}}_u = d^{\mathrm{full}}_u - d^{\mathrm{sub}}_u$. When direct additions $(v_0,w)$ are allowed (\texttt{direct2hop}), restricting endpoints to receptive-field-closed nodes ($N_1(w)\subseteq \Vrf$, $d^{\mathrm{ext}}_w=0$, $|\Vrf|\le 60$) guarantees $<10^{-6}$ full-graph PyG parity.
+
+\begin{theorem}[Finite-Convergence Pure Binary-Edge Exactness]
+\label{thm:finite_exact}
+Under fixed $X$ and finite $\Ecand$ ($|\Ecand|=M$), a Branch-and-Bound tree branching exclusively on undecided binary edges $\delta_e \in \{0,1\}$ (zero ReLU splits) with any sound lower bound $\mathrm{LB}(\mathcal{S}) \le \min_{\delta\in\mathcal{S}} m(\delta)$ exact at fully fixed leaves terminates in at most $\sum_{k=0}^Q \binom{M}{k}$ leaves and is sound and complete for any multi-layer GCN, GraphSAGE-Mean, or GIN.
+\end{theorem}
+
+Theorem~\ref{thm:finite_exact} (proof in Appendix~\ref{app:proofs}) eliminates ReLU binary variables: fixing $\delta$ collapses every degree factor and crossing ReLU to a constant, reducing exactness to computing tight LP-free bounds inside GPU-batched subdomains.
+
+\subsection{Monotone Degree Envelopes and Stratification}
+\label{sec:deg_envelopes}
+
+Inside subdomain $\mathcal{S}$, each edge $e$ carries a 2-bit state in $\{\texttt{free}, \texttt{fixed\_0}, \texttt{fixed\_1}\}$ with remaining budgets $(Q_{\mathrm{rem}}, q_{\mathrm{rem}})$; domain contraction forces any \texttt{free} edge with $Q_{\mathrm{rem}}=0$ or $\min(q_{\mathrm{rem},u}, q_{\mathrm{rem},v})=0$ to \texttt{fixed\_0}. With base adjacency $A_{\mathrm{base}}$ (applying \texttt{fixed\_1}) and remaining free addition/deletion counts $n_u^+, n_u^-$, every feasible degree lies in $[d_u^{\min}, d_u^{\max}] = [\max(0, d_u^{\mathrm{base}}-\min(n_u^-, q_{\mathrm{cap},u})),\; d_u^{\mathrm{base}}+\min(n_u^+, q_{\mathrm{cap},u})]$ where $q_{\mathrm{cap},u}=\min(q_{\mathrm{rem},u}, Q_{\mathrm{rem}})$.
+
+\textbf{Target-degree stratification.}
+For direct edits touching $v_0$ in GCN/GraphSAGE, uncertain $d_{v_0}(\delta)$ scales all Layer-2 incoming messages simultaneously. At the root, we partition $\mathcal{F}(Q,q)$ into disjoint strata $\mathcal{S}_{d^\star}=\{\delta : d_{v_0}(\delta)=d^\star\}$ ($\le 2Q+1$ strata). Inside $\mathcal{S}_{d^\star}$, $d_{v_0}$ is exact, at least $k_{\mathrm{req}}=|d^\star - d_{v_0}^{\mathrm{base}}|$ flips touch $v_0$ (contracting non-incident edges when $Q_{\mathrm{rem}}=k_{\mathrm{req}}$), and $\sum_{e\ni v_0} s_e \delta_e = d^\star - d_{v_0}^{\mathrm{base}}$ enters the dual via multiplier $\nu \in \R$.
+
+\begin{proposition}[Sound Affine Degree-Operator Envelopes]
+\label{prop:deg_env}
+Let $\Delta d_u(\delta) = \sum_{e \in \mathcal{F}_{\mathrm{free}},\, u \in e} s_e \delta_e$. For all $\delta \in \mathcal{S}$ and $\diamond \in \{\mathrm{lo},\mathrm{hi}\}$, every entry $P_{uv}(\delta)$ satisfies $P_{uv}^{\mathrm{lo}}(\delta) \le P_{uv}(\delta) \le P_{uv}^{\mathrm{hi}}(\delta)$ with
+\begin{equation}
+\label{eq:p_affine}
+P_{uv}^{\diamond}(\delta) = c_{uv}^{\diamond} + s_{x,uv}^{\diamond} \Delta d_u(\delta) + s_{y,uv}^{\diamond} \Delta d_v(\delta) + \gamma_{uv}^{\diamond} \delta_{uv}:
+\end{equation}
+\begin{enumerate}[leftmargin=1.15em,itemsep=0.5pt,topsep=1pt]
+\item \emph{Fixed GCN edges ($u\neq v$):} $g(x,y)=(xy)^{-1/2}$ is jointly convex and supermodular; its tangent at $(\sqrt{x_Lx_U},\sqrt{y_Ly_U})$ yields $P^{\mathrm{lo}}$ and averaged corner-chord slopes anchored at $(x_L,y_L)$ yield $P^{\mathrm{hi}}$.
+\item \emph{GCN self-loops \& fixed GraphSAGE edges:} $t^{-1}$ on $[a,b]$ ($a\ge 1$) is bounded by its tangent at $\sqrt{ab}$ and secant through $(a,a^{-1}), (b,b^{-1})$.
+\item \emph{Free edges $e=(u,v)$:} Conditioning on $a'_e=1$ tightens endpoint degree intervals ($1$ flip consumed for additions, $0$ for deletions), yielding $w_L \le P_{uv}|_{a'_e=1} \le w_U$ and $\gamma^{\mathrm{lo}}_{uv}=w_Ls_e$, $\gamma^{\mathrm{hi}}_{uv}=w_Us_e$ (for GIN, $P_{uv}=a_{\mathrm{base},e}+s_e\delta_e$ is exact).
+\end{enumerate}
+\end{proposition}
+
+\subsection{Cross-Layer Edge-Coupled Dual Propagation}
+\label{sec:edgecrown_dual}
+
+\textbf{Sparse 2-endpoint active-node Layer-1 bounds.}
+With fixed $X$, $T^{(1)}=XW^{(1)\top}$ and $R^{(1)}=XW_{\mathrm{root}}^{(1)\top}$ are constant. Substituting~\eqref{eq:p_affine} into $Z^{(1)}_{u,h}(\delta)=\sum_v P_{uv}(\delta)T^{(1)}_{v,h}+R^{(1)}_{u,h}+b^{(1)}_h$ gives linear-in-$\delta$ bounds minimized/maximized over $\sum_e \delta_e \le Q_{\mathrm{rem}}$ in $O(MQ)$ via \texttt{topk}. For $2$-layer node classification, Layer-2 reads $H^{(1)}_u$ only on active $1$-hop nodes $\{u:P^U_{v_0,u}>0\}\cup\{v_0\}$, and each free edge affects at most two degrees; gathering those two endpoints per active row $(b,u)$ matches the dense $O(N^2HM)$ contraction exactly while cutting memory and FP64 cost $>3{\times}$ (peak VRAM $\le 6.85$\,GiB even at $M=500$).
+
+\textbf{Optimizable 3-face McCormick bilinear backward pass.}
+Propagating $C^{(\ell)} \in \R^{N\times H_{\mathrm{out}}}$ backward yields $C_{\mathrm{msg}}=C^{(\ell)}W^{(\ell)}$ multiplying $\sum_{u,v} C_{\mathrm{msg},u}^\top (P_{uv}(\delta)h_v^{(\ell-1)})$. For varying $P_{uv} \in [P^L_{uv}, P^U_{uv}]$ and $h_v \in [H^L_v, H^U_v] \subset \R_{\ge 0}^H$, we optimize convex combinations $\mu^{\mathrm{lo}}_{uv}, \mu^{\mathrm{hi}}_{uv} \in [0,1]$ of the McCormick under-/over-estimator faces~\citep{mccormick1976computability}:
+\begin{equation}
+\label{eq:mccormick}
+\begin{aligned}
+\kappa^{\mathrm{pos}}_{uv} &= (1-\mu^{\mathrm{lo}}_{uv}) P^L_{uv} + \mu^{\mathrm{lo}}_{uv} P^U_{uv}, \\
+\omega^{\mathrm{pos}}_{uv} &= (1-\mu^{\mathrm{lo}}_{uv}) \langle c^+_u, H^L_v\rangle + \mu^{\mathrm{lo}}_{uv} \langle c^+_u, H^U_v\rangle,
+\end{aligned}
+\end{equation}
+with $c^+=\max(C_{\mathrm{msg}},0)$ and symmetric $(\kappa^{\mathrm{neg}}_{uv},\omega^{\mathrm{neg}}_{uv})$ via $\mu^{\mathrm{hi}}_{uv}$. Optimizable CROWN slopes $\alpha^{(\ell-1)} \in [0,1]$~\citep{xu2020automatic} cross $\mathrm{ReLU}$ back to Layer 1, where $W_{L1}=C_{Z1}T^{(1)\top}$ splits into $\omega^\pm_{L1}$.
+
+\textbf{Shared cross-layer 0--1 knapsack Lagrangian dual.}
+Accumulating~\eqref{eq:p_affine} across \emph{all} layers into $(c_0, g_{\mathrm{deg}}, g_{\mathrm{edge}})$, we fold degree sensitivities onto free edges via $g^{\mathrm{tot}}_e = g_{\mathrm{edge},e} + (g_{\mathrm{deg},u_e}+g_{\mathrm{deg},v_e})s_e$ to prevent cross-layer budget double-counting. Dualizing local budgets $q_{\mathrm{rem}}$ ($\lambda \ge 0$) and the stratum equality ($\nu \in \R$) gives a closed-form $0\text{--}1$ knapsack dual:
+
+\begin{proposition}[Cross-Layer Knapsack Dual and Danskin Ascent]
+\label{prop:knapsack_dual}
+For $\theta=(\alpha,\mu^{\mathrm{lo}},\mu^{\mathrm{hi}},\lambda\ge 0,\nu)$ with $\alpha,\mu^{\mathrm{lo}},\mu^{\mathrm{hi}}\in[0,1]$ and effective costs $g^{\mathrm{eff}}_e(\theta)=g^{\mathrm{tot}}_e+\lambda_{u_e}+\lambda_{v_e}+\nu s_e\mathbf{1}[v_0\in e]$,
+\begin{equation}
+\label{eq:dual_obj}
+\begin{aligned}
+L(\theta) ={}& c_0(\theta) - \langle \lambda, q_{\mathrm{rem}}\rangle - \nu (d^\star - d_{v_0}^{\mathrm{base}}) \\
+&+ \min_{\delta \in \{0,1\}^{|\mathcal{F}_{\mathrm{free}}|},\, \sum_e \delta_e \le Q_{\mathrm{rem}}} \sum_{e \in \mathcal{F}_{\mathrm{free}}} g^{\mathrm{eff}}_e(\theta)\,\delta_e
+\end{aligned}
+\end{equation}
+satisfies $L(\theta) \le \min_{\delta\in\mathcal{S}} m(\delta)$, is evaluated in $O(MQ)$ via \texttt{topk}, and admits exact analytic Danskin supergradients $\partial L/\partial\theta$ at $\delta^\star(\theta)$~\citep{danskin1967theory} with zero autograd graph construction.
+\end{proposition}
+
+On 2L GNNs, a fused \texttt{@torch.no\_grad} Adam kernel updates $\theta$ on-device without host sync (early-prune check every $4$ steps). On 3L GNNs, full backward CROWN for $[L^{(2)},U^{(2)}]$ (\textsc{3L-CROWN}) tightens roots over Layer-2 IBP (\IBPInterm{}) at $15{\times}\text{--}20{\times}$ higher \texttt{ms/nd} (Section~\ref{sec:exp_3l}).
+
+\subsection{Global Wavefront GPU BaB and FP64 Soundness}
+\label{sec:bab_fp64}
+
+\textbf{Global single-wavefront multi-instance scheduling.}
+\EdgeBaB{} packs up to $K=128$ instances ($N_{\max}\le 80$; size bucketing only when $N_{\max}>80$ and $N_{\max}/N_{\min}>2$) into one shared GPU wavefront of width $B=1024$ (2L) or $B=256$ (3L), beating multi-bucket scheduling by $>2{\times}$ (Appendix~\ref{app:soundness_ablation}). Each step pops lowest-bound subdomains across active instances, branches on $\arg\max_{e} (2\max(-g_e^{\mathrm{tot}},0)+|g_e^{\mathrm{tot}}|)$ with parent dual warm-starting, and screens base + dual-greedy $\delta$ in one vectorized FP32 pass; hits with margin $\le 10^{-2}$ are verified in FP64 and unmodified PyG.
+
+\textbf{Deferred Higham--Rump FP64 outward-rounded certification.}
+\EdgeBaB{} never prunes on FP32 alone. Subdomains with $\mathrm{LB}_{\mathrm{FP32}} > \varepsilon_{\mathrm{prune}}=10^{-5}$ enter a deferred queue flushed in batches $\ge 512$ (and unconditionally before certifying \texttt{ROBUST}) through \texttt{certify\_batch\_fp64\_outward} using IEEE-754 $u=2^{-53}$ and conservative GPU FMA/reduction safety $\epsilon_{\mathrm{safe}}=4u$~\citep{higham2002accuracy,rump2010verification}, subtracting the accumulated backward error envelope plus $10^{-12}$ (Proposition~\ref{prop:fp64_sound}, Appendix~\ref{app:proofs}). For telemetry transparency, unpruned root rows in batched GPU mode record a conservative diagnostic placeholder $\mathrm{LB}_{\mathrm{FP32}}-10^{-3}$ (never used to prune; $N=1$ and CPU16 evaluate FP64 at root unconditionally).

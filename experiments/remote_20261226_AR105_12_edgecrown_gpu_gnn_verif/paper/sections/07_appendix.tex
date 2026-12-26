@@ -1,0 +1,250 @@
+\section{Mathematical Proofs and Soundness Guarantees}
+\label{app:proofs}
+
+\subsection{Proof of Theorem~\ref{thm:finite_exact} (Finite-Convergence Pure Binary-Edge Exactness)}
+\begin{proof}
+Let $\mathcal{F}(Q, q) \subseteq \{0,1\}^M$ be the feasible perturbation set~\eqref{eq:budget}. Because $|\mathcal{F}(Q, q)| \le \sum_{k=0}^{Q} \binom{M}{k}$ is finite and every Branch-and-Bound split partitions a subdomain $\mathcal{S}$ on an undecided binary coordinate $\delta_e \in \{0,1\}$ into two disjoint child subdomains $\mathcal{S}_0 = \mathcal{S} \cap \{\delta_e = 0\}$ and $\mathcal{S}_1 = \mathcal{S} \cap \{\delta_e = 1\}$ (with $\mathcal{S}_1$ immediately pruned if $Q_{\mathrm{rem}} = 0$ or $\min(q_{\mathrm{rem},u_e}, q_{\mathrm{rem},v_e}) = 0$), every root-to-leaf path fixes at most $M$ binary variables and chooses $\delta_e = 1$ at most $Q$ times. Thus the tree has at most $\sum_{k=0}^{Q} \binom{M}{k}$ leaves and terminates finitely.
+
+At any leaf $\mathcal{S}_{\mathrm{leaf}}$ where all free edges are fixed (either by branching or domain contraction), $\delta \in \{0,1\}^M$ is uniquely determined. Because node features $X$ are fixed, $A'(\delta)$ is a constant matrix, every node degree $d_u(\delta)$ and symmetric/row normalization factor $P^{(\ell)}(\delta)$ is an exact constant, and every intermediate pre-activation $Z^{(\ell)}(\delta)$ and ReLU output $H^{(\ell)}(\delta) = \mathrm{ReLU}(Z^{(\ell)}(\delta))$ is an exact constant with zero crossing uncertainty ($L^{(\ell)} = U^{(\ell)}$). Therefore, the lower bound $\mathrm{LB}(\mathcal{S}_{\mathrm{leaf}})$ coincides with the exact margin $m(\delta)$ (up to the conservative FP64 rounding envelope). If every subdomain is pruned with $\mathrm{LB}_{\mathrm{FP64}}(\mathcal{S}) > \varepsilon_{\mathrm{prune}} > 0$, then $m(\delta) > 0$ for every $\delta \in \mathcal{F}(Q, q)$ (soundness of \texttt{ROBUST}). Conversely, if any feasible $\delta^\star \in \mathcal{F}(Q, q)$ satisfies $m(\delta^\star) \le 0$, then no ancestor subdomain containing $\delta^\star$ can ever be pruned by a sound positive lower bound, so the branch containing $\delta^\star$ reaches either an earlier primal witness hit or the leaf $\{\delta^\star\}$ itself, certifying \texttt{VULNERABLE} (completeness).
+\end{proof}
+
+\subsection{Proof of Proposition~\ref{prop:deg_env} (Sound Affine Degree-Operator Envelopes)}
+\begin{proof}
+We verify each of the three operator cases on any subdomain $\mathcal{S}$ with valid degree bounds $d_u(\delta) \in [d_u^{\min}, d_u^{\max}]$:
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+\item \emph{Fixed active GCN edges ($u \neq v$):} Let $x = \tilde{d}_u(\delta) \in [x_L, x_U]$ and $y = \tilde{d}_v(\delta) \in [y_L, y_U]$ with $x_L, y_L \ge 1$, and $g(x,y) = (xy)^{-1/2}$. Its Hessian is
+\[
+\nabla^2 g(x,y) = \frac{1}{4}(xy)^{-1/2} \begin{pmatrix} 3/x^2 & 1/(xy) \\ 1/(xy) & 3/y^2 \end{pmatrix},
+\]
+which has positive trace and determinant $\frac{1}{16}(xy)^{-1} \cdot \frac{8}{x^2 y^2} > 0$, so $g$ is strictly convex on $\R_{>0}^2$. Hence its first-order Taylor plane at $(x_0, y_0) = (\sqrt{x_L x_U}, \sqrt{y_L y_U})$ globally underestimates $g$ on $[x_L, x_U] \times [y_L, y_U]$, proving $P_{uv}^{\mathrm{lo}}(\delta) \le g(x,y)$. For the upper plane, because $g$ is strictly convex on the rectangle $[x_L, x_U] \times [y_L, y_U]$, the difference $h(x,y) = P_{uv}^{\mathrm{hi}}(x,y) - g(x,y)$ is strictly concave and therefore attains its minimum at one of the four rectangle corners $\{(x_L, y_L), (x_L, y_U), (x_U, y_L), (x_U, y_U)\}$. Evaluating our averaged chord slopes $s_x^{\mathrm{hi}} = \frac{1}{2}\big(\frac{g_{UU}-g_{LU}}{x_U-x_L} + \frac{g_{UL}-g_{LL}}{x_U-x_L}\big)$ and $s_y^{\mathrm{hi}} = \frac{1}{2}\big(\frac{g_{LU}-g_{LL}}{y_U-y_L} + \frac{g_{UU}-g_{UL}}{y_U-y_L}\big)$ anchored at $(x_L, y_L)$ gives $h(x_L, y_L) = 0$, $h(x_U, y_U) = 0$, and at the off-diagonal corners $h(x_U, y_L) = h(x_L, y_U) = \frac{1}{2}(g_{LL} + g_{UU} - g_{LU} - g_{UL}) = \frac{1}{2}(x_L^{-1/2} - x_U^{-1/2})(y_L^{-1/2} - y_U^{-1/2}) \ge 0$ by supermodularity. Thus $P_{uv}^{\mathrm{hi}}(\delta) \ge g(x,y)$ everywhere on the rectangle.
+\item \emph{GCN self-loops and fixed GraphSAGE edges:} $f(t) = t^{-1}$ is strictly convex on $[a,b] \subset [1,\infty)$, so its tangent at $\sqrt{ab}$ is a global underestimator and its secant through $(a, a^{-1})$ and $(b, b^{-1})$ is a global overestimator.
+\item \emph{Free candidate edges $e = (u,v)$:} When $a'_e(\delta) = a_{\mathrm{base},e} + s_e \delta_e = 0$, $P_{uv}(\delta) = 0 = w_L \cdot 0 = w_U \cdot 0$. When $a'_e(\delta) = 1$: if $e$ is a free addition ($s_e = +1$), then $\delta_e = 1$, which raises $d_u, d_v$ by $+1$ and consumes $1$ unit from both $Q_{\mathrm{rem}}$ and $q_{\mathrm{rem},u}, q_{\mathrm{rem},v}$ while decrementing $n_u^+, n_v^+$ by $1$; if $e$ is a free deletion ($s_e = -1$), then $\delta_e = 0$, consuming $0$ flips while decrementing $n_u^-, n_v^-$ by $1$. The resulting conditional degree intervals $[d_{u|\mathrm{on}}^{\min}, d_{u|\mathrm{on}}^{\max}]$ are therefore exact supersets of all feasible degrees conditioned on $a'_e = 1$ (and intersected with $d^\star$ when $u = v_0$ is stratified), proving $w_L a'_e(\delta) \le P_{uv}(\delta) \le w_U a'_e(\delta)$ for both $a'_e \in \{0,1\}$.
+\end{enumerate}
+\end{proof}
+
+\subsection{Proof of Proposition~\ref{prop:knapsack_dual} (Knapsack Weak Duality and Analytic Danskin Subgradients)}
+\begin{proof}
+Inside subdomain $\mathcal{S}$, every backward GraphConv and ReLU relaxation replaces each exact operator by an affine lower bound valid for all $\delta \in \mathcal{S}$, yielding $m(\delta) \ge c_0(\theta) + \sum_{e \in \mathcal{F}_{\mathrm{free}}} g_e^{\mathrm{tot}}(\theta) \delta_e$. For every feasible $\delta \in \mathcal{S}$, local budgets satisfy $q_{\mathrm{rem},u} - \sum_{e \ni u} \delta_e \ge 0$ and the stratum equality satisfies $\sum_{e \ni v_0} s_e \delta_e = d^\star - d_{v_0}^{\mathrm{base}}$. Hence for any $\lambda \ge 0$ and $\nu \in \R$,
+\[
+m(\delta) \ge c_0(\theta) - \sum_u \lambda_u q_{\mathrm{rem},u} - \nu (d^\star - d_{v_0}^{\mathrm{base}}) + \sum_{e \in \mathcal{F}_{\mathrm{free}}} \big(g_e^{\mathrm{tot}} + \lambda_{u_e} + \lambda_{v_e} + \nu s_e \mathbf{1}[v_0 \in e]\big) \delta_e.
+\]
+Taking the minimum over the relaxed global cardinality set $\{\delta \in \{0,1\}^{|\mathcal{F}_{\mathrm{free}}|} : \sum_e \delta_e \le Q_{\mathrm{rem}}\} \supseteq \mathcal{S}$ yields $L(\theta) \le \min_{\delta \in \mathcal{S}} m(\delta)$. Because the objective is additive across $\delta_e \in \{0,1\}$, its exact minimizer $\delta^\star(\theta)$ sets $\delta^\star_e = 1$ on the at most $Q_{\mathrm{rem}}$ free edges with the most negative $g_e^{\mathrm{eff}}(\theta) < 0$. By Danskin's theorem~\citep{danskin1967theory}, since $L(\theta)$ is the pointwise minimum over a finite set of affine functions of $(\alpha, \mu, \lambda, \nu)$ (for fixed intermediate bounds $[L^{(1)}, U^{(1)}]$), evaluating the gradient of the active branch at $\delta^\star(\theta)$ provides a valid supergradient: $\partial L / \partial \lambda_u = \sum_{e \ni u} \delta^\star_e - q_{\mathrm{rem},u}$, $\partial L / \partial \nu = \sum_{e \ni v_0} s_e \delta^\star_e - (d^\star - d_{v_0}^{\mathrm{base}})$, $\partial L / \partial \alpha_{u,h} = C_{H1,u,h} Z_{1,u,h}(\delta^\star)\,\mathbf{1}[\text{cross}_{u,h} \wedge C_{H1,u,h} > 0]$, and closed-form McCormick face derivatives for $\mu^{\mathrm{lo}}, \mu^{\mathrm{hi}}$.
+\end{proof}
+
+\subsection{FP64 Outward-Rounded Certification Soundness}
+\label{app:fp64_prop}
+\begin{proposition}[Higham--Rump FP64 Outward-Rounded Soundness]
+\label{prop:fp64_sound}
+Let $u = 2^{-53}$ be the IEEE-754 binary64 unit roundoff and $\epsilon_{\mathrm{safe}} = 4u$. Under \texttt{certify\_batch\_fp64\_outward}, every elementary matrix product, inverse square root, division, ReLU triangle intercept, McCormick product, and final knapsack sum accumulates an explicit a posteriori absolute error bound scaled by $(k + c)\epsilon_{\mathrm{safe}}$~\citep{higham2002accuracy,rump2010verification} padded outward on $[L^{(\ell)}, U^{(\ell)}]$ and $[P^{\mathrm{lo}}, P^{\mathrm{hi}}]$ and subtracted (with final slack $10^{-12}$) from the computed FP64 dual bound. Whenever the certified value exceeds $\varepsilon_{\mathrm{prune}} = 10^{-5}$, the true exact real-valued lower bound satisfies $\min_{\delta \in \mathcal{S}} m(\delta) > 0$.
+\end{proposition}
+\begin{remark}[Telemetry precision disclosure]
+In batched GPU mode (\texttt{\_solve\_bucket\_gpu}), \emph{every} pruned subdomain (at root or deeper in the tree) unconditionally passes \texttt{certify\_batch\_fp64\_outward} before pruning or declaring \texttt{ROBUST}. To avoid unnecessary FP64 overhead on root subdomains that are not prunable anyway ($\mathrm{LB}_{\mathrm{FP32}} \le \varepsilon_{\mathrm{prune}}$), unpruned root telemetry fields store the conservative diagnostic placeholder $\mathrm{LB}_{\mathrm{FP32}} - 10^{-3}$ (never used to prune). Both $N=1$ single-instance GPU mode and \textsc{EdgeCROWN-CPU16} evaluate FP64 at the root unconditionally.
+\end{remark}
+
+\section{Algorithms}
+\label{app:algorithms}
+
+\begin{algorithm}[h]
+\caption{\EdgeDual{} Backward Pass and Zero-Autograd Danskin Ascent ($2$L)}
+\label{alg:edgecrown_dual}
+\begin{algorithmic}[1]
+\REQUIRE Packed subdomain batch $\mathcal{S}$ ($B$ subdomains), weights $W$, 2-bit edge states, budgets $(Q_{\mathrm{rem}}, q_{\mathrm{rem}})$, strata $d^\star$, dual steps $T$, step size $\eta$.
+\STATE Contract free edges with $Q_{\mathrm{rem}}=0$ or $\min(q_{\mathrm{rem},u}, q_{\mathrm{rem},v})=0$ to \texttt{fixed\_0}; check stratum feasibility.
+\STATE Compute degree intervals $[d^{\min}, d^{\max}]$ and affine envelopes $(P^{\mathrm{lo}}, P^{\mathrm{hi}})$ via Proposition~\ref{prop:deg_env}.
+\STATE Compute sparse $2$-endpoint active-node Layer-1 pre-activation bounds $[L^{(1)}, U^{(1)}]$ via $O(MQ)$ \texttt{topk}.
+\STATE Initialize (or warm-start from parent) $\theta = (\alpha^{(1)}, \mu^{\mathrm{lo}}, \mu^{\mathrm{hi}}, \lambda, \nu)$; precompute step-invariant Layer-2 tensors.
+\FOR{$t = 1, \dots, T$}
+  \STATE Propagate $C_{Z2} \to C_{H1} \to C_{Z1} \to W_{L1}$ via Eq.~\eqref{eq:mccormick} and accumulate $(c_0, g_{\mathrm{deg}}, g_{\mathrm{edge}})$.
+  \STATE Fold degree duals onto free edges: $g_e^{\mathrm{tot}} \leftarrow g_{\mathrm{edge},e} + (g_{\mathrm{deg},u_e} + g_{\mathrm{deg},v_e}) s_e$.
+  \STATE Solve inner knapsack~\eqref{eq:dual_obj} via $O(MQ)$ \texttt{topk} to obtain $(L(\theta), \delta^\star(\theta))$ with zero host sync.
+  \STATE Update per-row best $(\mathrm{LB}_{\mathrm{best}}, g_{\mathrm{best}}, \theta_{\mathrm{best}})$; early-exit every $4$ steps if all rows exceed $10^{-3}$.
+  \STATE Compute exact analytic Danskin supergradients $\partial L / \partial \theta$ at $\delta^\star(\theta)$ and apply fused Adam ascent with box projection.
+\ENDFOR
+\STATE \textbf{return} $(\mathrm{LB}_{\mathrm{best}}, g_{\mathrm{best}}, \theta_{\mathrm{best}}, \text{contracted states})$.
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[h]
+\caption{\EdgeBaB{} Global Single-Wavefront GPU Verification with Deferred FP64 Certification}
+\label{alg:edgebab}
+\begin{algorithmic}[1]
+\REQUIRE Batch of $K$ instances, unmodified PyG model $f$, locked config $(B, \text{max\_nodes}, \text{timeout\_s})$.
+\STATE Pack up to $K \le 128$ instances ($N_{\max} \le 80$) into one wavefront pool; expand root strata $\mathcal{S}_{d^\star}$ for node GCN/SAGE.
+\STATE Evaluate root bounds via Algorithm~\ref{alg:edgecrown_dual} ($T_{\mathrm{root}}$ steps); run batched FP32 primal screen (base + dual-greedy $\delta$); confirm hits in FP64 + unmodified PyG.
+\STATE Run \texttt{certify\_batch\_fp64\_outward} on prunable root candidates ($\mathrm{LB}_{\mathrm{FP32}} > \varepsilon_{\mathrm{prune}}$); enqueue remaining open rows in pool $\mathcal{P}$.
+\WHILE{$\mathcal{P}$ non-empty and elapsed $< \text{timeout\_s}$}
+  \STATE Pop lowest-LB batch of $\le B/2$ subdomains across active instances; select branching edge $e^* = \arg\max_{e \in \mathcal{F}_{\mathrm{free}}} (2\max(-g_e, 0) + |g_e|)$.
+  \STATE Spawn $2$ children ($\delta_{e^*}=0$ and $\delta_{e^*}=1$), decrementing $(Q_{\mathrm{rem}}, q_{\mathrm{rem}})$ on $\delta_{e^*}=1$; evaluate bounds with parent dual warm-start ($T_{\mathrm{node}}$ steps).
+  \STATE Screen child base + dual-greedy candidates in one vectorized GPU forward pass; verify any margin $\le 10^{-2}$ in FP64 + unmodified PyG (mark owner \texttt{VULNERABLE}).
+  \STATE Move children with $\mathrm{LB}_{\mathrm{FP32}} > \varepsilon_{\mathrm{prune}}$ to deferred FP64 queue $\mathcal{Q}_{\mathrm{fp64}}$; return unpruned children to $\mathcal{P}$.
+  \IF{$|\mathcal{Q}_{\mathrm{fp64}}| \ge 512$ or $\mathcal{P}$ empty}
+    \STATE Flush $\mathcal{Q}_{\mathrm{fp64}}$ via \texttt{certify\_batch\_fp64\_outward}; re-insert any row with $\mathrm{LB}_{\mathrm{FP64}} \le \varepsilon_{\mathrm{prune}}$ into $\mathcal{P}$.
+  \ENDIF
+  \STATE Mark any active instance with $0$ rows in both $\mathcal{P}$ and $\mathcal{Q}_{\mathrm{fp64}}$ as \texttt{ROBUST}.
+\ENDWHILE
+\STATE Final flush of $\mathcal{Q}_{\mathrm{fp64}}$; mark remaining open instances \texttt{UNKNOWN}.
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experimental Protocol, Model Accuracies, and Complete 17-Suite Tables}
+\label{app:full_tables}
+
+Table~\ref{tab:app_protocol_acc} reports dataset statistics, candidate-set sizes, and held-out test accuracies across the $3$ independent confirmation seeds $[101, 102, 103]$. All models are standard unmodified PyTorch Geometric models with hidden dimension $H=32$ trained strictly in \texttt{torch.float32} (\texttt{allow\_tf32=False}). On Planetoid datasets, models use the standard public split and all verification queries come from \texttt{test\_mask}. On TUDataset benchmarks, model test accuracy is evaluated strictly on a $20\%$ held-out split (explicitly disclosing modest PTC\_MR $2$L GIN held-out test accuracy of $44.9\%\text{--}55.1\%$, mean $51.2\%$), while verification queries sample $100$ correctly classified graphs per seed from the full benchmark pool.
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Dataset statistics, candidate space sizes, and $3$-seed held-out model test accuracies ($[101,102,103]$).} Locked solver hyperparameters: $2$L uses $T_{\mathrm{root}}=20, T_{\mathrm{node}}=8, B=1024, \text{max\_nodes}=2048, \text{timeout}=20$\,s (GPU batch-total); $3$L uses $T_{\mathrm{root}}=12, T_{\mathrm{node}}=4, B=256, \text{max\_nodes}=512, \text{timeout}=20$\,s.}
+\label{tab:app_protocol_acc}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Suite & Arch / $L$ & $N$/seed ($n$) & Avg $|\Ecand|$ [min, max] & Med.\ Comb.\ Space & Test Acc.\ (s101/102/103) & Mean Acc. \\
+\midrule
+PubMed\_GCN\_indAddDel\_Q3 & GCN / 2 & 100 (300) & 87.2 [45, 130] & 108,389 & 79.0 / 78.9 / 79.3 & 79.1\% \\
+PubMed\_GCN\_direct2hop\_Q3 & GCN / 2 & 100 (300) & 84.6 [45, 130] & 104,283 & 79.0 / 78.9 / 79.3 & 79.1\% \\
+PubMed\_SAGE\_indAddDel\_Q3 & SAGE / 2 & 100 (300) & 86.3 [45, 130] & 103,930 & 76.5 / 76.5 / 76.2 & 76.4\% \\
+PubMed\_GIN\_indAddDel\_Q3 & GIN / 2 & 100 (300) & 87.7 [45, 130] & 108,911 & 76.5 / 77.0 / 76.7 & 76.7\% \\
+Cora\_GCN\_indAddDel\_Q3 & GCN / 2 & 100 (300) & 107.0 [85, 130] & 205,245 & 80.8 / 80.7 / 81.4 & 81.0\% \\
+Cora\_GCN\_direct2hop\_Q3 & GCN / 2 & 100 (300) & 100.9 [70, 130] & 167,626 & 80.8 / 80.7 / 81.4 & 81.0\% \\
+CiteSeer\_GCN\_indAddDel\_Q3 & GCN / 2 & 100 (300) & 85.7 [45, 130] & 116,425 & 68.6 / 68.0 / 68.1 & 68.2\% \\
+CiteSeer\_GCN\_direct2hop\_Q3 & GCN / 2 & 100 (300) & 84.0 [45, 130] & 104,928 & 68.6 / 68.0 / 68.1 & 68.2\% \\
+\midrule
+IMDB\_BIN\_GIN\_del\_Q3 & GIN / 2 & 100 (300) & 72.6 [40, 190] & 44,817 & 70.5 / 68.0 / 75.5 & 71.3\% \\
+IMDB\_BIN\_SAGE\_del\_Q3 & SAGE / 2 & 100 (300) & 70.2 [40, 190] & 44,481 & 69.0 / 63.5 / 74.0 & 68.8\% \\
+PTC\_MR\_GIN\_del\_Q3 & GIN / 2 & 100 (300) & 18.0 [12, 31] & 911 & 44.9 / 53.6 / 55.1 & 51.2\% \\
+PTC\_MR\_GIN\_fullAddDel\_Q2 & GIN / 2 & 100 (300) & 115.8 [45, 231] & 6,413 & 44.9 / 53.6 / 55.1 & 51.2\% \\
+PTC\_MR\_SAGE\_del\_Q3 & SAGE / 2 & 100 (300) & 18.1 [12, 31] & 911 & 47.8 / 58.0 / 58.0 & 54.6\% \\
+PROTEINS\_GIN\_fullAddDel\_Q3 & GIN / 2 & 100 (300) & 159.1 [91, 231] & 636,467 & 77.1 / 74.9 / 69.1 & 73.7\% \\
+MUTAG\_GIN\_del\_Q3 & GIN / 2 & 100 (300) & 21.2 [12, 33] & 1,794 & 84.2 / 84.2 / 79.0 & 82.5\% \\
+\midrule
+Cora\_GCN3L\_del2hop\_Q3 & GCN / 3 & 50 (150) & 18.9 [8, 65] & 844 & 79.8 / 80.1 / 80.0 & 80.0\% \\
+CiteSeer\_GCN3L\_del2hop\_Q3 & GCN / 3 & 50 (150) & 13.6 [6, 62] & 235 & 64.7 / 64.8 / 65.6 & 65.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:app_full_17suites} reports all $17$ confirmation suites (zero hidden arms), including peak GPU VRAM, FP64 overhead fraction, unbiased $\mathrm{gmean}$ and $\mathrm{RoM}$ speedups against \textsc{EdgeCROWN-CPU16} and \textsc{IBP-BaB-Sparse}, and per-node \texttt{ms/nd} parity. As required for full transparency, $0$-step \textsc{IBP-BaB-Sparse} is strictly faster per BaB node than $8$-step \EdgeCROWN{} on $17/17$ suite $3$-seed means and $50/51$ individual suite-seeds; the single individual-seed exception is \texttt{IMDB\_BIN\_SAGE\_del\_Q3} seed 103 ($0.127$ vs.\ $0.116$\,ms/nd, while its $3$-seed mean remains $0.117 < 0.125$\,ms/nd).
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Complete $17$-suite $3$-seed confirmation table (zero hidden suites).} All speedups use strictly unbiased $\mathrm{gmean}/\mathrm{RoM}$. Suites marked $\dagger$ have $<20\%$ \texttt{ROBUST} and are excluded from \texttt{ROBUST}-win headlines. For $3$L suites, rows show full \textsc{EdgeCROWN-3L-CROWN} (see Table~\ref{tab:depth3_multiclass} for hybrid \IBPInterm{}).}
+\label{tab:app_full_17suites}
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+Suite & Ex / ROB & Wall (s) & Nodes & \texttt{ms/nd} & IBP \texttt{ms/nd} & FP64\% & VRAM (MiB) & CPU16 ($\mathrm{gm}/\mathrm{RoM}$) & IBP ($\mathrm{gm}/\mathrm{RoM}$) & $N{=}1$ Ratio \\
+\midrule
+PubMed\_GCN\_indAddDel\_Q3 & 99.0/89.0 & 2.11 & 47.1 & 0.467 & 0.056 & 9.3 & 1598.3 & 7.23$\times$ / 7.22$\times$ & 2.51$\times$ / 2.51$\times$ & 0.44$\times$ \\
+PubMed\_GCN\_direct2hop\_Q3 & 96.3/55.7 & 3.34 & 168.5 & 0.198 & 0.075 & 17.2 & 2174.3 & 5.46$\times$ / 5.40$\times$ & 2.98$\times$ / 2.94$\times$ & 0.92$\times$ \\
+PubMed\_SAGE\_indAddDel\_Q3 & 100.0/96.7 & 0.37 & 1.5 & 2.340 & 0.147 & 7.4 & 360.6 & 2.43$\times$ / 2.24$\times$ & 3.85$\times$ / 3.65$\times$ & 0.38$\times$ \\
+PubMed\_GIN\_indAddDel\_Q3 & 100.0/93.0 & 0.15 & 1.0 & 1.537 & 0.050 & 8.5 & 323.3 & 7.10$\times$ / 7.11$\times$ & 14.86$\times$ / 14.82$\times$ & 0.40$\times$ \\
+Cora\_GCN\_indAddDel\_Q3 & 99.3/92.0 & 1.99 & 71.7 & 0.282 & 0.041 & 14.3 & 2078.4 & 5.01$\times$ / 5.38$\times$ & 3.85$\times$ / 3.85$\times$ & 0.47$\times$ \\
+Cora\_GCN\_direct2hop\_Q3 & 97.0/64.3 & 4.58 & 236.2 & 0.194 & 0.089 & 22.0 & 3244.0 & 4.68$\times$ / 4.68$\times$ & 2.98$\times$ / 2.98$\times$ & 0.94$\times$ \\
+CiteSeer\_GCN\_indAddDel\_Q3 & 99.0/93.3 & 2.17 & 62.7 & 0.349 & 0.054 & 15.8 & 3859.9 & 5.51$\times$ / 5.43$\times$ & 4.58$\times$ / 4.50$\times$ & 0.47$\times$ \\
+CiteSeer\_GCN\_direct2hop\_Q3 & 98.0/68.0 & 5.91 & 290.4 & 0.204 & 0.096 & 25.4 & 7014.8 & 3.52$\times$ / 3.52$\times$ & 2.73$\times$ / 2.72$\times$ & 1.12$\times$ \\
+\midrule
+IMDB\_BIN\_GIN\_del\_Q3 & 100.0/85.3 & 1.09 & 30.5 & 0.388 & 0.119 & 14.9 & 1110.9 & 2.48$\times$ / 2.56$\times$ & 18.40$\times$ / 18.29$\times$ & 0.40$\times$ \\
+IMDB\_BIN\_SAGE\_del\_Q3 & 89.0/66.3 & 5.63 & 457.6 & 0.125 & 0.117 & 32.4 & 1397.1 & 3.42$\times$ / 3.41$\times$ & 2.86$\times$ / 2.89$\times$ & 0.72$\times$ \\
+PTC\_MR\_GIN\_del\_Q3 & 100.0/41.3 & 0.79 & 20.1 & 0.394 & 0.050 & 5.5 & 885.5 & 2.04$\times$ / 2.25$\times$ & 3.21$\times$ / 3.17$\times$ & 0.51$\times$ \\
+PTC\_MR\_GIN\_fullAddDel\_Q2$^\dagger$ & 98.0/17.0 & 3.39 & 109.1 & 0.306 & 0.116 & 16.7 & 1192.0 & 4.31$\times$ / 4.11$\times$ & 2.91$\times$ / 2.86$\times$ & 0.50$\times$ \\
+PTC\_MR\_SAGE\_del\_Q3 & 100.0/39.0 & 1.23 & 162.1 & 0.078 & 0.048 & 19.3 & 1089.6 & 3.24$\times$ / 3.29$\times$ & 2.23$\times$ / 2.24$\times$ & 0.69$\times$ \\
+PROTEINS\_GIN\_fullAddDel\_Q3 & 86.0/34.0 & 8.10 & 440.9 & 0.185 & 0.120 & 29.6 & 1449.8 & 4.51$\times$ / 4.46$\times$ & 1.86$\times$ / 1.80$\times$ & 0.77$\times$ \\
+MUTAG\_GIN\_del\_Q3$^\dagger$ & 100.0/19.0 & 0.58 & 13.1 & 0.488 & 0.058 & 3.5 & 691.9 & 1.78$\times$ / 1.76$\times$ & 1.68$\times$ / 1.71$\times$ & 0.46$\times$ \\
+\midrule
+Cora\_GCN3L\_del2hop\_Q3 & 52.0/29.3 & 21.46 & 42.7 & 10.063 & 0.147 & 28.8 & 2368.6 & 2.18$\times$ / 2.18$\times$ & 0.12$\times$ / 0.12$\times$ & 1.82$\times$ \\
+CiteSeer\_GCN3L\_del2hop\_Q3 & 92.7/70.0 & 17.79 & 42.4 & 8.316 & 0.146 & 27.1 & 4558.2 & 2.18$\times$ / 2.14$\times$ & 0.13$\times$ / 0.13$\times$ & 1.78$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:app_a2_boundary} completes the symmetric shared-primal disclosure for the two $<20\%$-\texttt{ROBUST} boundary GIN suites (\texttt{PTC\_MR\_GIN\_fullAddDel\_Q2} and \texttt{MUTAG\_GIN\_del\_Q3}) excluded from main-text \texttt{ROBUST}-win claims.
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Isolated low-ROBUST ($<20\%$) GIN suites under cold and symmetric shared-primal evaluation ($3$ seeds, $n=300$).}}
+\label{tab:app_a2_boundary}
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+Suite (Surv.\ / $t_{\mathrm{primal}}$) & Solver & Cold Ex / ROB & Cold Wall (s) & Sym Ex / ROB & ROB Wall (s) & ROB $\mathrm{gm}$ & ROB $\mathrm{RoM}$ & Tot $\mathrm{RoM}$ \\
+\midrule
+\multirow{5}{*}{\makecell[l]{PTC\_MR\_GIN\_fullAddDel\_Q2\\19.7 surv / 1.33\,s}}
+ & EdgeCROWN-GPU & 98.0 / 17.0 & 3.39 & 98.0 / 17.0 & 2.99 & 1.00$\times$ & 1.00$\times$ & 1.00$\times$ \\
+ & EdgeCROWN-CPU16 & 98.0 / 17.0 & 13.90 & 98.0 / 17.0 & 11.80 & 4.25$\times$ & 3.95$\times$ & 3.04$\times$ \\
+ & HiGHS-16c & 88.7 / 10.3 & 24.92 & 91.3 / 10.3 & 6.77 & 2.32$\times$ & 2.27$\times$ & 1.88$\times$ \\
+ & SCIP-MPNN & 51.3 / 9.7 & 28.18 & 90.0 / 9.7 & 8.18 & 2.70$\times$ & 2.74$\times$ & 2.20$\times$ \\
+ & GNNev-Incr & 71.7 / 5.3 & 22.44 & 86.0 / 5.0 & 7.65 & 2.59$\times$ & 2.56$\times$ & 2.08$\times$ \\
+\midrule
+\multirow{5}{*}{\makecell[l]{MUTAG\_GIN\_del\_Q3\\25.7 surv / 0.48\,s}}
+ & EdgeCROWN-GPU & 100.0 / 19.0 & 0.58 & 100.0 / 19.0 & 0.45 & 1.00$\times$ & 1.00$\times$ & 1.00$\times$ \\
+ & EdgeCROWN-CPU16 & 100.0 / 19.0 & 1.02 & 100.0 / 19.0 & 0.66 & 1.46$\times$ & 1.47$\times$ & 1.23$\times$ \\
+ & HiGHS-16c & 100.0 / 19.0 & 7.66 & 100.0 / 19.0 & 1.13 & 2.34$\times$ & 2.53$\times$ & 1.74$\times$ \\
+ & SCIP-MPNN & 100.0 / 19.0 & 19.90 & 100.0 / 19.0 & 6.02 & 13.17$\times$ & 13.49$\times$ & 7.03$\times$ \\
+ & GNNev-Incr & 98.0 / 19.0 & 7.30 & 100.0 / 19.0 & 1.87 & 3.83$\times$ & 4.20$\times$ & 2.54$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Soundness Verification, Batch Scaling, and Negative Ablation Audit}
+\label{app:soundness_ablation}
+
+Table~\ref{tab:app_soundness_and_neg_ablation} compiles (i) all cumulative exhaustive soundness, numerical stress, and full-graph parity audits; (ii) the negative multi-bucket scheduling ablation (which failed its $3{\times}$ efficiency check and directly motivated single-wavefront packing); and (iii) out-of-scope Part-0 graph-level GCN and $3$-layer dense convergence measurements.
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Soundness audits, negative scheduling ablation, and out-of-scope boundary records.}}
+\label{tab:app_soundness_and_neg_ablation}
+\scriptsize
+\setlength{\tabcolsep}{5.0pt}
+\begin{tabular}{@{}llc@{}}
+\toprule
+Audit / Experiment Category & Specific Measurement & Observed Result \\
+\midrule
+\multirow{5}{*}{\textbf{Soundness \& Numerical Parity}}
+ & Exhaustive enumeration (random + real GCN/SAGE/GIN/BN, 4 audits) & 0 / 1,340 violations \\
+ & Confirmation queries cross-arm contradictions & 0 / 5,250 contradictions \\
+ & Unmodified-PyG counterexample witness rejections & 0 invalid witnesses \\
+ & Higham--Rump FP64 stress (dot-500 / rsqrt pairs vs.\ naive) & 0 / 200 (vs.\ 120), 0 / 2,025 (vs.\ 1,026) \\
+ & Full $19{,}717$-node PubMed PyG parity ($50$ nodes, clean / perturbed) & $1.02{\times}10^{-6}$ / $7.21{\times}10^{-7}$ \\
+\midrule
+\multirow{2}{*}{\textbf{Negative Scheduling Ablation}}
+ & Multi-bucket scheduling on Cora GCN (\texttt{indAddDel}, $Q=3$, s42) & 5.72\,s vs.\ 13.08\,s CPU16 (2.29$\times$, gate failed) \\
+ & Global single-wavefront + sparse L1 (same suite and seed) & 2.55\,s vs.\ 13.19\,s CPU16 (5.18$\times$, gate passed) \\
+\midrule
+\multirow{3}{*}{\textbf{Out-of-Scope Boundaries}}
+ & Graph-level full-pair GCN (\texttt{MUTAG\_GCN\_fullAddDel\_Q3}, $N=100$) & 7.0\% exact, 1.0\% ROBUST \\
+ & $3$L dense $M=100 / 300 / 500$, $Q=3$ ($n=5$ probe, Cora GCN3L) & 1/5, 1/5, 2/5 exact (0/5 ROBUST) \\
+ & Peak VRAM across dense $M \le 500, Q \le 5$ sweep & 2,317.1\,MiB (2.26\,GiB $< 8$\,GiB) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Batch-size scaling sweep ($N \in \{1,4,16,32,64,100\}$, seed 101) for Figure~\ref{fig:batch_scaling}.}}
+\label{tab:app_batch_scaling}
+\scriptsize
+\setlength{\tabcolsep}{4.8pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Suite & Batch $N$ & GPU Wall (s) & GPU inst/s & CPU16 Wall (s) & GPU / CPU16 & IBP-Sparse Wall (s) & GPU / IBP \\
+\midrule
+Cora\_GCN\_indAddDel\_Q3 & 1 & 0.032 & 31.42 & 0.012 & 0.37$\times$ & 0.342 & 10.76$\times$ \\
+Cora\_GCN\_indAddDel\_Q3 & 4 & 0.859 & 4.66 & 1.995 & 2.32$\times$ & 0.831 & 0.97$\times$ \\
+Cora\_GCN\_indAddDel\_Q3 & 16 & 1.319 & 12.13 & 1.907 & 1.45$\times$ & 1.873 & 1.42$\times$ \\
+Cora\_GCN\_indAddDel\_Q3 & 32 & 1.812 & 17.67 & 2.100 & 1.16$\times$ & 3.085 & 1.70$\times$ \\
+Cora\_GCN\_indAddDel\_Q3 & 64 & 1.777 & 36.02 & 2.172 & 1.22$\times$ & 5.329 & 3.00$\times$ \\
+Cora\_GCN\_indAddDel\_Q3 & 100 & 2.003 & 49.93 & 6.034 & 3.01$\times$ & 7.979 & 3.98$\times$ \\
+\midrule
+PubMed\_GCN\_indAddDel\_Q3 & 1 & 0.030 & 33.42 & 0.011 & 0.36$\times$ & 0.021 & 0.71$\times$ \\
+PubMed\_GCN\_indAddDel\_Q3 & 4 & 0.090 & 44.29 & 0.076 & 0.84$\times$ & 0.291 & 3.22$\times$ \\
+PubMed\_GCN\_indAddDel\_Q3 & 16 & 0.751 & 21.32 & 0.590 & 0.79$\times$ & 1.479 & 1.97$\times$ \\
+PubMed\_GCN\_indAddDel\_Q3 & 32 & 1.969 & 16.25 & 7.406 & 3.76$\times$ & 2.136 & 1.08$\times$ \\
+PubMed\_GCN\_indAddDel\_Q3 & 64 & 2.038 & 31.40 & 6.252 & 3.07$\times$ & 3.658 & 1.79$\times$ \\
+PubMed\_GCN\_indAddDel\_Q3 & 100 & 2.324 & 43.03 & 13.254 & 5.70$\times$ & 4.713 & 2.03$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
