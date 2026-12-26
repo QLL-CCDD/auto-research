@@ -131,6 +131,7 @@ class BatchFIFODelayedMujocoEnv:
         d_max: int = 5,
         fixed_delay: int | None = None,
         action_noise_alpha: float = 0.3,
+        stochastic_mode: str = "gaussian",
         max_steps: int = 1000,
         seed: int = 101,
     ):
@@ -140,6 +141,7 @@ class BatchFIFODelayedMujocoEnv:
         self.fixed_delay = fixed_delay
         self.max_buf_len = max(int(d_max), int(fixed_delay) if fixed_delay is not None else 0, 12)
         self.action_noise_alpha = float(action_noise_alpha)
+        self.stochastic_mode = str(stochastic_mode)
         self.max_steps = int(max_steps)
 
         self.envs = [gym.make(env_id) for _ in range(self.num_envs)]
@@ -154,6 +156,7 @@ class BatchFIFODelayedMujocoEnv:
         self._latest_tau = [0] * self.num_envs
         self._obs_hist: list[list[np.ndarray]] = [[] for _ in range(self.num_envs)]
         self._act_hist: list[list[np.ndarray]] = [[] for _ in range(self.num_envs)]
+        self._last_exec_act: list[np.ndarray] = [np.zeros((self.act_dim,), dtype=np.float32) for _ in range(self.num_envs)]
 
     def arm_config(self) -> dict[str, Any]:
         return {
@@ -179,6 +182,7 @@ class BatchFIFODelayedMujocoEnv:
         self._latest_tau[idx] = 0
         self._obs_hist[idx] = [obs.copy()]
         self._act_hist[idx] = []
+        self._last_exec_act[idx] = np.zeros((self.act_dim,), dtype=np.float32)
         return self._make_packet(idx, newly_arrived=[(0, obs.copy())], true_obs=obs.copy())
 
     def reset_all(self, seeds: list[int] | None = None) -> list[dict[str, Any]]:
@@ -215,10 +219,18 @@ class BatchFIFODelayedMujocoEnv:
         for i in range(self.num_envs):
             act_cmd = np.clip(np.asarray(actions[i], dtype=np.float32), -self.action_limit, self.action_limit)
             if self.action_noise_alpha > 0.0:
-                noise = self.rngs[i].normal(0.0, self.action_noise_alpha, size=act_cmd.shape).astype(np.float32)
-                act_exec = np.clip(act_cmd + noise, -self.action_limit, self.action_limit)
+                if self.stochastic_mode == "sticky":
+                    # Verbatim DA-Dreamer (arXiv:2509.20869 Table 3) sticky action stochasticity
+                    if self._t[i] > 0 and self.rngs[i].random() < self.action_noise_alpha:
+                        act_exec = self._last_exec_act[i].copy()
+                    else:
+                        act_exec = act_cmd
+                else:
+                    noise = self.rngs[i].normal(0.0, self.action_noise_alpha, size=act_cmd.shape).astype(np.float32)
+                    act_exec = np.clip(act_cmd + noise, -self.action_limit, self.action_limit)
             else:
                 act_exec = act_cmd
+            self._last_exec_act[i] = act_exec.copy()
 
             obs, rew, term, trunc, _ = self.envs[i].step(act_exec)
             obs = np.asarray(obs, dtype=np.float32)
@@ -618,6 +630,7 @@ class P0ShiftRegAgent(nn.Module):
         discrete: int = 16,
         imag_horizon: int = 15,
         rep_loss: str = "r2dreamer",
+        actor_grad: str = "reinforce",
         lr: float = 1e-4,
         warmup: int = 100,
         use_fused_adam: bool = False,
@@ -635,6 +648,7 @@ class P0ShiftRegAgent(nn.Module):
         self.r2 = r2_mods
         self.r2_dists = r2_mods["distributions"]
         self.rep_loss = str(rep_loss)
+        self.actor_grad = str(actor_grad)
         self.np_rng = np.random.default_rng(seed + 7919)
         self.stationary_d_probs = compute_fifo_stationary_probs(self.d_max)
 
@@ -1001,6 +1015,25 @@ class P0ShiftRegAgent(nn.Module):
             cur_d[active] = nd
         return cur_s, cur_d
 
+    def _lambda_return_diff(
+        self,
+        last: torch.Tensor,
+        term: torch.Tensor,
+        reward: torch.Tensor,
+        value: torch.Tensor,
+        boot: torch.Tensor,
+        disc: float,
+        lamb: float,
+    ) -> torch.Tensor:
+        """Differentiable lambda-return for DreamerV2/V3 continuous pathwise actor backprop."""
+        live = (1.0 - term.to(torch.float32))[:, 1:] * disc
+        cont = (1.0 - last.to(torch.float32))[:, 1:] * lamb
+        interm = reward[:, 1:] + (1.0 - cont) * live * boot[:, 1:]
+        out = [boot[:, -1]]
+        for i in reversed(range(live.shape[1])):
+            out.append(interm[:, i] + live[:, i] * cont[:, i] * out[-1])
+        return torch.stack(list(reversed(out))[:-1], dim=1)
+
     @torch.no_grad()
     def _lambda_return(
         self,
@@ -1012,16 +1045,363 @@ class P0ShiftRegAgent(nn.Module):
         disc: float,
         lamb: float,
     ) -> torch.Tensor:
-        live = (1.0 - term.to(torch.float32))[:, 1:] * disc
-        cont = (1.0 - last.to(torch.float32))[:, 1:] * lamb
-        interm = reward[:, 1:] + (1.0 - cont) * live * boot[:, 1:]
-        out = [boot[:, -1]]
-        for i in reversed(range(live.shape[1])):
-            out.append(interm[:, i] + live[:, i] * cont[:, i] * out[-1])
-        return torch.stack(list(reversed(out))[:-1], dim=1)
+        return self._lambda_return_diff(last, term, reward, value, boot, disc, lamb)
+
+    def _update_dynamics_grad(self, data: dict[str, torch.Tensor], collect_diagnostics: bool = False) -> dict[str, Any]:
+        """Strict-FP32 update using DreamerV2/V3 pathwise dynamics backprop for continuous control.
+
+        Completely symmetric across all 4 arms:
+          Step A: World-model loss (dyn, rep, recon/barlow, rew, con) -> backward on WM params.
+          Step B: Freeze WM + critic weights (requires_grad=False); roll Track-1 plant WITH
+                  autograd through actor -> act_h -> Track-1 RSSM -> reward/cont/value -> lambda-return
+                  (Track-2 belief lanes remain strictly no_grad; Steelman-2 aq_gru stays trainable!).
+                  Backprop pathwise actor loss -> grads accumulate ONLY on actor (+ aq_gru).
+          Step C: Restore WM + critic requires_grad; compute critic + restored repval loss -> backward.
+          Step D: Single AGC clip + optimizer step.
+        """
+        self._update_slow_target()
+        to_f32 = self.r2["tools"].to_f32
+        B, T = data["state"].shape[:2]
+        metrics: dict[str, Any] = {}
+        disc = 1.0 - 1.0 / self.horizon
+
+        self._optimizer.zero_grad(set_to_none=True)
+
+        # === Step A: World Model Loss ===
+        initial = self.rssm.initial(B)
+        embed = self.encoder({"state": data["state"]})
+        post_stoch, post_deter, post_logit = self.rssm.observe(
+            embed, data["action"], initial, data["is_first"]
+        )
+        _, prior_logit = self.rssm.prior(post_deter)
+        dyn_loss, rep_loss = self.rssm.kl_loss(post_logit, prior_logit, self.kl_free)
+        feat = self.rssm.get_feat(post_stoch, post_deter)
+        wm_losses: dict[str, torch.Tensor] = {
+            "dyn": torch.mean(dyn_loss),
+            "rep": torch.mean(rep_loss),
+            "rew": torch.mean(-self.reward(feat).log_prob(to_f32(data["reward"]))),
+            "con": torch.mean(-self.cont(feat).log_prob(1.0 - to_f32(data["is_terminal"]).unsqueeze(-1))),
+        }
+        if self.rep_loss == "dreamer":
+            dec_dists = self.decoder(post_stoch, post_deter)
+            wm_losses["recon"] = torch.mean(-dec_dists["state"].log_prob(data["state"]))
+        else:
+            x1 = self.prj(feat.reshape(B * T, -1))
+            x2 = embed.reshape(B * T, -1).detach()
+            x1_norm = (x1 - x1.mean(0)) / (x1.std(0) + 1e-8)
+            x2_norm = (x2 - x2.mean(0)) / (x2.std(0) + 1e-8)
+            c_mat = torch.mm(x1_norm.T, x2_norm) / float(B * T)
+            inv_loss = (torch.diagonal(c_mat) - 1.0).pow(2).sum()
+            off_mask = ~torch.eye(x1.shape[-1], dtype=torch.bool, device=self.device)
+            wm_losses["barlow"] = inv_loss + self.barlow_lambd * c_mat[off_mask].pow(2).sum()
+
+        wm_total = sum(v * self._loss_scales[k] for k, v in wm_losses.items())
+        wm_total.backward()
+
+        # Prepare detached posterior & contiguous suffix K_starts (P0-4)
+        post_stoch_det = post_stoch.detach()
+        post_deter_det = post_deter.detach()
+        post_feat_det = feat.detach()
+        with torch.no_grad():
+            sf = torch.zeros((B, T), dtype=torch.long, device=self.device)
+            for t in range(1, T):
+                sf[:, t] = torch.where(
+                    data["is_first"][:, t], torch.zeros_like(sf[:, t - 1]), sf[:, t - 1] + 1
+                )
+
+        k_st = min(self.k_starts, max(1, T - self.d_max))
+        t_start_suffix = T - k_st
+        suffix_t = torch.arange(t_start_suffix, T, dtype=torch.long, device=self.device)
+        b_idx = torch.arange(B, device=self.device)[:, None].expand(B, k_st).reshape(-1)
+        t_idx = suffix_t[None, :].expand(B, k_st).reshape(-1)
+        N = B * k_st
+        sf_roots = sf[b_idx, t_idx].cpu().numpy()
+        d0_np = np.minimum(self.np_rng.choice(self.d_max + 1, size=N, p=self.stationary_d_probs), sf_roots)
+        d0_t = torch.as_tensor(d0_np, dtype=torch.long, device=self.device)
+        H_tot = self.imag_horizon + 1
+        S_dim, C_dim, D_dim = self.rssm._stoch, self.rssm._discrete, self.rssm._deter
+
+        lanes_s = None
+        lanes_d = None
+        if self.mode in ("ShiftReg_ExpectedPrior_1Lane", "Veto1d_TwoTrack_OpenLoop"):
+            lanes_s, lanes_d = self._single_pass_shift_lanes(
+                post_stoch_det, post_deter_det, data["action"], use_expected_prior=True
+            )
+        elif self.mode == "Steelman1_B0_JointCritic_Repval":
+            lanes_s, lanes_d = self._single_pass_shift_lanes(
+                post_stoch_det, post_deter_det, data["action"], use_expected_prior=False, k_particles=1
+            )
+
+        # === Step B: Pathwise Imagination Rollout (freeze WM & critic weights!) ===
+        frozen_mods = [self.rssm, self.reward, self.cont, self.value]
+        for m in frozen_mods:
+            for p in m.parameters():
+                p.requires_grad_(False)
+
+        plant_list, actor_in_list, ent_list = [], [], []
+        div_curve, div_lt_d, div_ge_d = [], [], []
+
+        if self.mode in ("B0_DA_Dreamer_K1", "Steelman1_B0_JointCritic_Repval"):
+            if lanes_s is not None:
+                cur_s = lanes_s[b_idx, t_idx, d0_t, 0].detach()
+                cur_d = lanes_d[b_idx, t_idx, d0_t, 0].detach()
+            else:
+                cur_s, cur_d = self._roll_roots_minimal_k1(
+                    post_stoch_det, post_deter_det, data["action"], b_idx, t_idx, d0_t
+                )
+            for _ in range(H_tot):
+                f_h = self.rssm.get_feat(cur_s, cur_d)
+                dist_h = self.actor(f_h.detach())
+                act_h = dist_h.rsample()
+                plant_list.append(f_h)
+                actor_in_list.append(f_h.detach())
+                ent_list.append(dist_h.entropy().unsqueeze(-1))
+                cur_s, cur_d = self.rssm.img_step(cur_s, cur_d, act_h)
+            plant_feats = torch.stack(plant_list, dim=1)
+            actor_ins_det = torch.stack(actor_in_list, dim=1)
+            critic_ins = torch.cat([plant_feats, actor_ins_det], dim=-1) if self.mode == "Steelman1_B0_JointCritic_Repval" else plant_feats
+            if collect_diagnostics:
+                metrics["diag_div_h_curve"] = [0.0] * H_tot
+
+        elif self.mode == "Veto1d_TwoTrack_OpenLoop":
+            p_s = post_stoch_det[b_idx, t_idx]
+            p_d = post_deter_det[b_idx, t_idx]
+            b_p = lanes_s[b_idx, t_idx, d0_t].clone()
+            b_d = lanes_d[b_idx, t_idx, d0_t].clone()
+            for h in range(H_tot):
+                f_plant = self.rssm.get_feat(p_s, p_d)
+                with torch.no_grad():
+                    d_ol = torch.clamp(d0_t + h, max=self.d_max + self.imag_horizon)
+                    phi_rb, mu_rb, _ = rao_blackwell_belief_summary(b_p, b_d, d_ol)
+                    if collect_diagnostics:
+                        div_curve.append(float(torch.linalg.norm(f_plant.detach() - mu_rb, dim=-1).mean().item()))
+                dist_h = self.actor(phi_rb)
+                act_h = dist_h.rsample()
+                plant_list.append(f_plant)
+                actor_in_list.append(phi_rb)
+                ent_list.append(dist_h.entropy().unsqueeze(-1))
+                p_s, p_d = self.rssm.img_step(p_s, p_d, act_h)
+                with torch.no_grad():
+                    b_p, b_d = rssm_expected_prior_step(self.rssm, self.r2_dists, b_p, b_d, act_h.detach())
+            plant_feats = torch.stack(plant_list, dim=1)
+            actor_ins_det = torch.stack(actor_in_list, dim=1)
+            critic_ins = torch.cat([plant_feats, actor_ins_det], dim=-1)
+            if collect_diagnostics:
+                metrics["diag_div_h_curve"] = div_curve
+
+        elif self.mode == "Steelman2_Latent_Action_Queue":
+            p_s = post_stoch_det[b_idx, t_idx]
+            p_d = post_deter_det[b_idx, t_idx]
+            d_chain_np = sample_fifo_monotonic_arrival_ages(N, H_tot, self.d_max, self.np_rng, init_ages=d0_np)
+            d_chain = torch.as_tensor(d_chain_np, dtype=torch.long, device=self.device)
+            n_ar = torch.arange(N, device=self.device)
+
+            with torch.no_grad():
+                ring_feat = torch.zeros((N, self.d_max + 1, self.feat_size), dtype=torch.float32, device=self.device)
+                ring_act = torch.zeros((N, self.d_max, self.act_dim), dtype=torch.float32, device=self.device)
+                for m in range(self.d_max + 1):
+                    ring_feat[:, m] = post_feat_det[b_idx, torch.clamp(t_idx - m, min=0)]
+                for m in range(self.d_max):
+                    ring_act[:, m] = data["action"][b_idx, torch.clamp(t_idx - m, min=0)]
+
+            for h in range(H_tot):
+                f_plant = self.rssm.get_feat(p_s, p_d)
+                with torch.no_grad():
+                    ring_feat[:, 0] = f_plant.detach()
+                    d_h = d_chain[:, h]
+                    anchor_f = ring_feat[n_ar, d_h].clone()
+                    aq_seq = torch.zeros((N, self.d_max, self.act_dim), dtype=torch.float32, device=self.device)
+                    aq_mask = torch.zeros((N, self.d_max), dtype=torch.float32, device=self.device)
+                    for k in range(self.d_max):
+                        vk = k < d_h
+                        if vk.any():
+                            r_idx = torch.clamp(d_h - 1 - k, min=0)
+                            aq_seq[vk, k] = ring_act[n_ar[vk], r_idx[vk]]
+                            aq_mask[vk, k] = 1.0
+                    d_feat = (torch.log1p(d_h.to(torch.float32)) / math.log1p(10.0)).unsqueeze(-1)
+                # aq_gru stays differentiable into actor pathwise gradient!
+                gru_emb = self.aq_gru(aq_seq, aq_mask)
+                phi_aq = torch.cat([anchor_f, gru_emb, d_feat], dim=-1)
+                dist_h = self.actor(phi_aq)
+                act_h = dist_h.rsample()
+                plant_list.append(f_plant)
+                actor_in_list.append(phi_aq.detach())
+                ent_list.append(dist_h.entropy().unsqueeze(-1))
+                p_s, p_d = self.rssm.img_step(p_s, p_d, act_h)
+                with torch.no_grad():
+                    ring_feat = torch.cat([f_plant.detach().unsqueeze(1), ring_feat[:, :-1]], dim=1)
+                    ring_act = torch.cat([act_h.detach().unsqueeze(1), ring_act[:, :-1]], dim=1)
+            plant_feats = torch.stack(plant_list, dim=1)
+            actor_ins_det = torch.stack(actor_in_list, dim=1)
+            critic_ins = torch.cat([plant_feats, actor_ins_det], dim=-1)
+
+        else:  # ShiftReg_ExpectedPrior_1Lane
+            p_s = post_stoch_det[b_idx, t_idx]
+            p_d = post_deter_det[b_idx, t_idx]
+            reg_p = lanes_s[b_idx, t_idx, 1:].clone()
+            reg_d = lanes_d[b_idx, t_idx, 1:].clone()
+            d_chain_np = sample_fifo_monotonic_arrival_ages(N, H_tot, self.d_max, self.np_rng, init_ages=d0_np)
+            d_chain = torch.as_tensor(d_chain_np, dtype=torch.long, device=self.device)
+            n_ar = torch.arange(N, device=self.device)
+
+            for h in range(H_tot):
+                f_plant = self.rssm.get_feat(p_s, p_d)
+                with torch.no_grad():
+                    all_p = torch.cat([p_s.detach().unsqueeze(1), reg_p], dim=1)
+                    all_d = torch.cat([p_d.detach().unsqueeze(1), reg_d], dim=1)
+                    d_h = d_chain[:, h]
+                    phi_rb, mu_rb, _ = rao_blackwell_belief_summary(all_p[n_ar, d_h], all_d[n_ar, d_h], d_h)
+                    if collect_diagnostics:
+                        dists_n = torch.linalg.norm(f_plant.detach() - mu_rb, dim=-1)
+                        div_curve.append(float(dists_n.mean().item()))
+                        m_pos = d_h > 0
+                        if (m_pos & (h < d_h)).any():
+                            div_lt_d.append(float(dists_n[m_pos & (h < d_h)].mean().item()))
+                        if (m_pos & (h >= d_h)).any():
+                            div_ge_d.append(float(dists_n[m_pos & (h >= d_h)].mean().item()))
+                dist_h = self.actor(phi_rb)
+                act_h = dist_h.rsample()
+                plant_list.append(f_plant)
+                actor_in_list.append(phi_rb)
+                ent_list.append(dist_h.entropy().unsqueeze(-1))
+
+                # Differentiable Track-1 plant step (1 stream)
+                p_s_prev_det = p_s.detach()
+                p_d_prev_det = p_d.detach()
+                p_s, p_d = self.rssm.img_step(p_s, p_d, act_h)
+
+                # Non-differentiable vectorized Expected-Prior Shift Register step (D_max streams in 1 call!)
+                with torch.no_grad():
+                    if self.d_max > 1:
+                        src_p = torch.cat([p_s_prev_det.unsqueeze(1), reg_p[:, :-1]], dim=1)
+                        src_d = torch.cat([p_d_prev_det.unsqueeze(1), reg_d[:, :-1]], dim=1)
+                    else:
+                        src_p = p_s_prev_det.unsqueeze(1)
+                        src_d = p_d_prev_det.unsqueeze(1)
+                    in_a = act_h.detach().unsqueeze(1).expand(N, self.d_max, self.act_dim).reshape(N * self.d_max, self.act_dim)
+                    nr_p, nr_d = rssm_expected_prior_step(
+                        self.rssm,
+                        self.r2_dists,
+                        src_p.reshape(N * self.d_max, S_dim, C_dim),
+                        src_d.reshape(N * self.d_max, D_dim),
+                        in_a,
+                    )
+                    reg_p = nr_p.reshape(N, self.d_max, S_dim, C_dim)
+                    reg_d = nr_d.reshape(N, self.d_max, D_dim)
+
+            plant_feats = torch.stack(plant_list, dim=1)
+            actor_ins_det = torch.stack(actor_in_list, dim=1)
+            critic_ins = torch.cat([plant_feats, actor_ins_det], dim=-1)
+            if collect_diagnostics:
+                metrics["diag_div_h_curve"] = div_curve
+                metrics["diag_div_h_lt_d_mean"] = float(np.mean(div_lt_d)) if div_lt_d else 0.0
+                metrics["diag_div_h_ge_d_mean"] = float(np.mean(div_ge_d)) if div_ge_d else 0.0
+                metrics["diag_latent_feat_std"] = float(torch.linalg.norm(plant_feats.detach().std(dim=(0, 1))).item())
+
+        imag_reward = self.reward(plant_feats).mode()
+        imag_cont = self.cont(plant_feats).mean
+        imag_value = self.value(critic_ins).mode()
+        with torch.no_grad():
+            imag_slow_value = self._slow_value(critic_ins.detach()).mode()
+            weight = torch.cumprod(imag_cont.detach() * disc, dim=1)
+        ret = self._lambda_return_diff(
+            torch.zeros_like(imag_cont), 1.0 - imag_cont.detach(), imag_reward, imag_value, imag_value, disc, self.lamb
+        )
+        with torch.no_grad():
+            _, ret_scale = self.return_ema(ret.detach())
+        entropies = torch.stack(ent_list, dim=1)[:, :-1]
+        policy_loss = torch.mean(
+            weight[:, :-1].detach() * (-(ret / ret_scale) - self.act_entropy * entropies)
+        )
+        (policy_loss * self._loss_scales["policy"]).backward()
+
+        # Restore WM & critic requires_grad
+        for m in frozen_mods:
+            for p in m.parameters():
+                p.requires_grad_(True)
+
+        # === Step C: Critic + Restored repval Loss ===
+        ret_det = ret.detach()
+        critic_ins_det = critic_ins.detach()
+        imag_val_dist = self.value(critic_ins_det)
+        tar_padded = torch.cat([ret_det, torch.zeros_like(ret_det[:, -1:])], dim=1)
+        value_loss = torch.mean(
+            weight[:, :-1].detach()
+            * (-imag_val_dist.log_prob(tar_padded) - imag_val_dist.log_prob(imag_slow_value))[:, :-1].unsqueeze(-1)
+        )
+
+        if self._loss_scales["repval"] > 0.0:
+            rep_last = to_f32(data["is_last"][:, t_start_suffix:]).unsqueeze(-1)
+            rep_term = to_f32(data["is_terminal"][:, t_start_suffix:]).unsqueeze(-1)
+            rep_rew = to_f32(data["reward"][:, t_start_suffix:])
+            rep_feat_suf = post_feat_det[:, t_start_suffix:]
+            boot_suf = ret_det[:, 0].reshape(B, k_st, 1)
+            with torch.no_grad():
+                d_rep_np = sample_fifo_monotonic_arrival_ages(B, k_st, self.d_max, self.np_rng, init_ages=None)
+                d_rep = torch.minimum(
+                    torch.as_tensor(d_rep_np, dtype=torch.long, device=self.device), sf[:, t_start_suffix:]
+                )
+                bb = torch.arange(B, device=self.device)[:, None].expand(B, k_st)
+                tt = suffix_t[None, :].expand(B, k_st)
+                if self.mode in ("ShiftReg_ExpectedPrior_1Lane", "Veto1d_TwoTrack_OpenLoop"):
+                    rep_phi, _, _ = rao_blackwell_belief_summary(
+                        lanes_s[bb, tt, d_rep], lanes_d[bb, tt, d_rep], d_rep
+                    )
+                elif self.mode == "Steelman2_Latent_Action_Queue":
+                    anc_f = post_feat_det[bb, torch.clamp(tt - d_rep, min=0)]
+                    aq_s = torch.zeros((B, k_st, self.d_max, self.act_dim), dtype=torch.float32, device=self.device)
+                    aq_m = torch.zeros((B, k_st, self.d_max), dtype=torch.float32, device=self.device)
+                    for k in range(self.d_max):
+                        vk = k < d_rep
+                        if vk.any():
+                            ta = torch.clamp(tt - d_rep + 1 + k, min=0, max=T - 1)
+                            aq_s[vk, k] = data["action"][bb[vk], ta[vk]]
+                            aq_m[vk, k] = 1.0
+                    g_rep = self.aq_gru(
+                        aq_s.reshape(B * k_st, self.d_max, self.act_dim), aq_m.reshape(B * k_st, self.d_max)
+                    ).reshape(B, k_st, 128)
+                    df_rep = (torch.log1p(d_rep.to(torch.float32)) / math.log1p(10.0)).unsqueeze(-1)
+                    rep_phi = torch.cat([anc_f, g_rep, df_rep], dim=-1)
+                else:
+                    rep_phi = self.rssm.get_feat(lanes_s[bb, tt, d_rep, 0], lanes_d[bb, tt, d_rep, 0])
+                rep_in_det = torch.cat([rep_feat_suf, rep_phi], dim=-1)
+                rep_val = self.value(rep_in_det).mode()
+                rep_slow = self._slow_value(rep_in_det).mode()
+                rep_ret = self._lambda_return(rep_last, rep_term, rep_rew, rep_val, boot_suf, disc, self.lamb)
+                rep_ret_padded = torch.cat([rep_ret, torch.zeros_like(rep_ret[:, -1:])], dim=1)
+
+            rep_val_dist = self.value(rep_in_det)
+            rep_w = 1.0 - rep_last
+            repval_loss = torch.mean(
+                rep_w[:, :-1]
+                * (-rep_val_dist.log_prob(rep_ret_padded) - rep_val_dist.log_prob(rep_slow))[:, :-1].unsqueeze(-1)
+            )
+        else:
+            repval_loss = torch.zeros((), dtype=torch.float32, device=self.device)
+
+        critic_total = value_loss * self._loss_scales["value"] + repval_loss * self._loss_scales["repval"]
+        critic_total.backward()
+
+        # === Step D: Single AGC clip + Optimizer Step ===
+        grads = [p.grad for p in self._named_params.values() if p.grad is not None]
+        n_bad = int((~torch.isfinite(torch.stack(torch._foreach_norm(grads)))).sum()) if grads else 0
+        if n_bad == 0:
+            self._clip_grad_agc(self._named_params.values(), float(self.cfg.agc), float(self.cfg.pmin), foreach=True)
+            self._optimizer.step()
+            self._scheduler.step()
+        self._optimizer.zero_grad(set_to_none=True)
+
+        metrics["loss_total"] = float((wm_total + policy_loss + critic_total).item())
+        metrics["loss_policy"] = float(policy_loss.item())
+        metrics["loss_value"] = float(value_loss.item())
+        metrics["loss_repval"] = float(repval_loss.item())
+        metrics["nonfinite_grads"] = n_bad
+        return metrics
 
     def update(self, data: dict[str, torch.Tensor], collect_diagnostics: bool = False) -> dict[str, Any]:
         """One strict-FP32 gradient update (NO bfloat16 autocast, NO TF32)."""
+        if self.actor_grad == "dynamics":
+            return self._update_dynamics_grad(data, collect_diagnostics=collect_diagnostics)
         self._update_slow_target()
         to_f32 = self.r2["tools"].to_f32
         B, T = data["state"].shape[:2]

@@ -628,6 +628,7 @@ def evaluate_batch_regimes(
     eval_seeds: list[int],
     regimes: list[tuple[str, int, int | None]],
     collect_id_diag: bool = False,
+    stochastic_mode: str = "gaussian",
 ) -> dict[str, Any]:
     """Evaluate trained agent across ID and Zero-Shot OOS delay regimes in parallel (16 envs)."""
     n_ep = len(eval_seeds)
@@ -641,6 +642,7 @@ def evaluate_batch_regimes(
             d_max=d_max_r,
             fixed_delay=fixed_d,
             action_noise_alpha=alpha,
+            stochastic_mode=stochastic_mode,
             max_steps=max_steps,
             seed=eval_seeds[0],
         )
@@ -706,14 +708,20 @@ def evaluate_batch_regimes(
                     mc_flat.extend(mcs)
 
                     # Retroactive filtered posterior for offline deployment belief error measurement
+                    # Uses uncompiled obs_step loop to avoid torch.compile variable-length FX recompiles!
                     T_ep = len(ep_obs_true[i])
                     if T_ep >= 2:
                         o_t = torch.as_tensor(np.asarray(ep_obs_true[i]), dtype=torch.float32, device=agent.device).unsqueeze(0)
                         a_t = torch.as_tensor(np.asarray(ep_prev_acts[i]), dtype=torch.float32, device=agent.device).unsqueeze(0)
                         f_t = torch.zeros((1, T_ep), dtype=torch.bool, device=agent.device)
                         f_t[0, 0] = True
-                        ps, pd, _ = agent.rssm.observe(agent.encoder({"state": o_t}), a_t, agent.rssm.initial(1), f_t)
-                        tf = agent.rssm.get_feat(ps, pd)[0].detach().cpu().numpy()
+                        emb_ep = agent.encoder({"state": o_t})
+                        st_cur, dt_cur = agent.rssm.initial(1)
+                        tf_list = []
+                        for ti in range(T_ep):
+                            st_cur, dt_cur, _ = agent.rssm.obs_step(st_cur, dt_cur, a_t[:, ti], emb_ep[:, ti], f_t[:, ti])
+                            tf_list.append(agent.rssm.get_feat(st_cur, dt_cur)[0])
+                        tf = torch.stack(tf_list, dim=0).detach().cpu().numpy()
                         mus = np.asarray(ep_bel_mus[i][:T_ep], dtype=np.float32)
                         for ti in range(T_ep):
                             if ep_deffs[i][ti] > 0:
