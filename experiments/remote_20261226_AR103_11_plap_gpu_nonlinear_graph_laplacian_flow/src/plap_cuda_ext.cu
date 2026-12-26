@@ -1397,7 +1397,7 @@ static void gpu_dot3(PLapGraph* G, int n, const T* a, const T* b, const T* c, co
 //   for any weighted graph Laplacian since lambda(D^{-1}A) in (0, 2]!)
 // ============================================================================
 template <typename T>
-static void mg_cycle_rec(PLapGraph* G, int l, const T* b, T* x, int cycle_type) {
+static void mg_cycle_rec(PLapGraph* G, int l, const T* b, T* x, int cycle_type, int smoother_steps) {
     CSRLevel& L = G->levels[l];
     int n = L.n;
     int last_l = (int)G->levels.size() - 1;
@@ -1471,52 +1471,61 @@ static void mg_cycle_rec(PLapGraph* G, int l, const T* b, T* x, int cycle_type) 
         inv_diag = L.inv_diag_f64;
     }
 
-    // Chebyshev degree-2 smoother weights on [0.30, 2.0]:
-    // c = 1.15, d = 0.85; roots = 1.15 +/- 0.85*0.70710678 = 1.75104, 0.54896
+    const T w_jac = (T)0.6666667;
     const T w1 = (T)0.571089;
     const T w2_s = (T)1.821629;
 
-    // 1. Pre-smooth (starting from x = 0): step 1 (0 SpMV) + step 2 (1 SpMV)
-    if constexpr (std::is_same<T, float>::value) {
-        jacobi_step0_kernel_f<<<blk, 256>>>(n, w1, inv_diag, b, x, L.is_free);
+    // 1. Pre-smooth (starting from x = 0):
+    //    smoother_steps == 1: 1-step omega=2/3 damped Jacobi (0 SpMV!) -> halves Level-0 work!
+    //    smoother_steps == 2: 2-step Chebyshev on [0.30, 2.0] (1 SpMV)
+    if (smoother_steps <= 1) {
+        if constexpr (std::is_same<T, float>::value) {
+            jacobi_step0_kernel_f<<<blk, 256>>>(n, w_jac, inv_diag, b, x, L.is_free);
+        } else {
+            jacobi_step0_kernel_d<<<blk, 256>>>(n, w_jac, inv_diag, b, x, L.is_free);
+        }
     } else {
-        jacobi_step0_kernel_d<<<blk, 256>>>(n, w1, inv_diag, b, x, L.is_free);
+        if constexpr (std::is_same<T, float>::value) {
+            jacobi_step0_kernel_f<<<blk, 256>>>(n, w1, inv_diag, b, x, L.is_free);
+        } else {
+            jacobi_step0_kernel_d<<<blk, 256>>>(n, w1, inv_diag, b, x, L.is_free);
+        }
+        launch_spmv_level<T>(L, x, Ax, use_pin);
+        jacobi_update_kernel<T><<<blk, 256>>>(n, w2_s, inv_diag, b, Ax, x, L.is_free);
     }
-    launch_spmv_level<T>(L, x, Ax, use_pin);
-    jacobi_update_kernel<T><<<blk, 256>>>(n, w2_s, inv_diag, b, Ax, x, L.is_free);
 
     // 2. Residual r = b - A x & Zero-atomic restriction rc = P^T r
     launch_spmv_level<T>(L, x, Ax, use_pin);
     vec_sub_kernel<T><<<blk, 256>>>(n, b, Ax, r);
     restrict_seg_kernel<T><<<blkc, 256>>>(nc, L.agg_ptr, L.agg_nodes, r, rc);
 
-    // 3. Coarse grid solve: V-Cycle (cycle_type==0) vs Notay-Vassilevski K-Cycle (cycle_type==1)
-    // P0-1 Notay (2010) Workload Guardrail: automatically downgrade level l to V-cycle if rho_e > 0.45!
-    bool do_kcycle = (cycle_type == 1) && L.allow_kcycle && (l + 1 < last_l);
+    // 3. Coarse grid solve:
+    //    cycle_type == 0: V-Cycle
+    //    cycle_type == 1: Guarded Notay (2010) K-Cycle (allow_kcycle when rho_e <= 0.45 & W_cyc <= 3.0x)
+    //    cycle_type == 2: Full K-Cycle (all coarse levels l+1 < last_l, for direct K-vs-V diagnostic)
+    bool do_kcycle = ((cycle_type == 1 && L.allow_kcycle) || (cycle_type == 2)) && (l + 1 < last_l);
     if (!do_kcycle) {
-        mg_cycle_rec<T>(G, l + 1, rc, c1, cycle_type);
+        mg_cycle_rec<T>(G, l + 1, rc, c1, cycle_type, smoother_steps);
         prolong_add_kernel<T><<<blk, 256>>>(n, L.agg, c1, x);
     } else {
         // K-Cycle step 1
-        mg_cycle_rec<T>(G, l + 1, rc, c1, cycle_type);
+        mg_cycle_rec<T>(G, l + 1, rc, c1, cycle_type, smoother_steps);
         launch_spmv_level<T>(Lnext, c1, v1, true);
         double rho1 = 0.0, alpha1 = 0.0;
         gpu_dot2<T>(G, nc, c1, v1, rc, rho1, alpha1);
 
         if (rho1 > 1e-30) {
             double s1 = alpha1 / rho1;
-            // t1 = rc - s1 * v1
             lincomb2_kernel<T><<<blkc, 256>>>(nc, (T)1.0, rc, (T)(-s1), v1, t1);
-            double norm_t1_sq = 0.0, norm_rc_sq = 0.0;
-            gpu_dot2<T>(G, nc, t1, t1, t1, norm_t1_sq, norm_rc_sq); // norm_t1_sq
-            norm_rc_sq = gpu_dot<T>(G, nc, rc, rc);
+            double norm_t1_sq = gpu_dot<T>(G, nc, t1, t1);
+            double norm_rc_sq = gpu_dot<T>(G, nc, rc, rc);
 
             if (norm_t1_sq <= 0.0625 * norm_rc_sq) { // Notay early stop t = 0.25
                 scale_kernel<T><<<blkc, 256>>>(nc, (T)s1, c1, t1);
                 prolong_add_kernel<T><<<blk, 256>>>(n, L.agg, t1, x);
             } else {
                 // K-Cycle step 2
-                mg_cycle_rec<T>(G, l + 1, t1, d2, cycle_type);
+                mg_cycle_rec<T>(G, l + 1, t1, d2, cycle_type, smoother_steps);
                 launch_spmv_level<T>(Lnext, d2, w2, true);
                 double gamma = 0.0, beta = 0.0, alpha2 = 0.0;
                 gpu_dot3<T>(G, nc, d2, v1, w2, t1, gamma, beta, alpha2);
@@ -1533,11 +1542,16 @@ static void mg_cycle_rec(PLapGraph* G, int l, const T* b, T* x, int cycle_type) 
         }
     }
 
-    // 4. Post-smooth (symmetric order: w2_s then w1)
-    launch_spmv_level<T>(L, x, Ax, use_pin);
-    jacobi_update_kernel<T><<<blk, 256>>>(n, w2_s, inv_diag, b, Ax, x, L.is_free);
-    launch_spmv_level<T>(L, x, Ax, use_pin);
-    jacobi_update_kernel<T><<<blk, 256>>>(n, w1, inv_diag, b, Ax, x, L.is_free);
+    // 4. Post-smooth (symmetric)
+    if (smoother_steps <= 1) {
+        launch_spmv_level<T>(L, x, Ax, use_pin);
+        jacobi_update_kernel<T><<<blk, 256>>>(n, w_jac, inv_diag, b, Ax, x, L.is_free);
+    } else {
+        launch_spmv_level<T>(L, x, Ax, use_pin);
+        jacobi_update_kernel<T><<<blk, 256>>>(n, w2_s, inv_diag, b, Ax, x, L.is_free);
+        launch_spmv_level<T>(L, x, Ax, use_pin);
+        jacobi_update_kernel<T><<<blk, 256>>>(n, w1, inv_diag, b, Ax, x, L.is_free);
+    }
 }
 
 // ============================================================================
@@ -2182,8 +2196,9 @@ void plap_solve_fpcg(void* h_ptr, const double* d_rhs, double* d_x,
     CSRLevel& L0 = G->levels[0];
     int n = L0.n;
     int blk = (n + 255) / 256;
-    if (m_trunc < 1) m_trunc = 1;
-    ensure_fpcg_workspace(G, m_trunc);
+    int trunc_len = abs(m_trunc);
+    if (trunc_len < 1) trunc_len = 1;
+    ensure_fpcg_workspace(G, trunc_len);
 
     cudaEvent_t ev_tot0, ev_tot1, ev_a, ev_b;
     cudaEventCreate(&ev_tot0); cudaEventCreate(&ev_tot1);
@@ -2287,13 +2302,15 @@ void plap_solve_fpcg(void* h_ptr, const double* d_rhs, double* d_x,
 
     for (iter = 1; iter <= max_iters; ++iter) {
         // 1. Preconditioner: z = M(r)
+        // Use 1-step omega=2/3 Jacobi smoother when m_trunc < 0 (encodes smoother_steps=1, abs(m_trunc)=trunc!)
+        int smoother_steps = (m_trunc < 0) ? 1 : 2;
         cudaEventRecord(ev_a);
         if (inner_fp64) {
-            mg_cycle_rec<double>(G, 0, G->d_r, G->d_z, cycle_type);
+            mg_cycle_rec<double>(G, 0, G->d_r, G->d_z, cycle_type, smoother_steps);
         } else {
             double r_scale = (r_norm > 1e-300) ? r_norm : 1.0;
             cast_f64_to_f32_scale_kernel<<<blk, 256>>>(n, 1.0 / r_scale, G->d_r, G->d_r_f32);
-            mg_cycle_rec<float>(G, 0, G->d_r_f32, G->d_z_f32, cycle_type);
+            mg_cycle_rec<float>(G, 0, G->d_r_f32, G->d_z_f32, cycle_type, smoother_steps);
             cast_f32_to_f64_scale_kernel<<<blk, 256>>>(n, r_scale / G->c_scale_0, G->d_z_f32, G->d_z);
         }
         if (L0.is_free) mask_zero_pinned_d<<<blk, 256>>>(n, L0.is_free, G->d_z);
@@ -2330,8 +2347,8 @@ void plap_solve_fpcg(void* h_ptr, const double* d_rhs, double* d_x,
         CUDA_CHECK(cudaMemcpyAsync(G->d_P_hist + (size_t)hist_pos * n, G->d_p, (size_t)n * sizeof(double), cudaMemcpyDeviceToDevice));
         CUDA_CHECK(cudaMemcpyAsync(G->d_Q_hist + (size_t)hist_pos * n, G->d_q, (size_t)n * sizeof(double), cudaMemcpyDeviceToDevice));
         G->delta_hist[hist_pos] = pq;
-        hist_pos = (hist_pos + 1) % m_trunc;
-        if (hist_len < m_trunc) hist_len++;
+        hist_pos = (hist_pos + 1) % trunc_len;
+        if (hist_len < trunc_len) hist_len++;
         record_dt(t_ortho);
 
         if (r_norm <= rtol * b_norm) {
@@ -2615,6 +2632,42 @@ void plap_solve_cusparse_ic0_pcg(
     cudaFree(d_buf_L); cudaFree(d_buf_LT); cudaFree(d_buf_ic0);
     cudaFree(d_tmp_y); cudaFree(d_rp); cudaFree(d_ci); cudaFree(d_val);
     cudaEventDestroy(ev0); cudaEventDestroy(ev1); cudaEventDestroy(ev2);
+}
+
+__global__ void iota_int_kernel(int m, int* out) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < m) out[i] = i;
+}
+
+// Phase 0.5: GPU CUB RadixSort descending argsort of FP64 edge conductances for <5ms MWST sorting!
+void plap_gpu_argsort_desc_f64(int m, const double* keys_ptr, int is_device_ptr, int* h_order_out) {
+    if (m <= 0) return;
+    double *d_keys_in = nullptr, *d_keys_out = nullptr;
+    int *d_idx_in = nullptr, *d_idx_out = nullptr;
+    if (is_device_ptr) {
+        d_keys_in = const_cast<double*>(keys_ptr);
+    } else {
+        CUDA_CHECK(cudaMalloc(&d_keys_in, (size_t)m * sizeof(double)));
+        CUDA_CHECK(cudaMemcpy(d_keys_in, keys_ptr, (size_t)m * sizeof(double), cudaMemcpyHostToDevice));
+    }
+    CUDA_CHECK(cudaMalloc(&d_keys_out, (size_t)m * sizeof(double)));
+    CUDA_CHECK(cudaMalloc(&d_idx_in, (size_t)m * sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&d_idx_out, (size_t)m * sizeof(int)));
+    int blk = (m + 255) / 256;
+    iota_int_kernel<<<blk, 256>>>(m, d_idx_in);
+
+    void* d_temp = nullptr;
+    size_t temp_bytes = 0;
+    cub::DeviceRadixSort::SortPairsDescending(d_temp, temp_bytes, d_keys_in, d_keys_out, d_idx_in, d_idx_out, m);
+    CUDA_CHECK(cudaMalloc(&d_temp, temp_bytes));
+    cub::DeviceRadixSort::SortPairsDescending(d_temp, temp_bytes, d_keys_in, d_keys_out, d_idx_in, d_idx_out, m);
+    cudaFree(d_temp);
+
+    CUDA_CHECK(cudaMemcpy(h_order_out, d_idx_out, (size_t)m * sizeof(int), cudaMemcpyDeviceToHost));
+    if (!is_device_ptr) cudaFree(d_keys_in);
+    cudaFree(d_keys_out);
+    cudaFree(d_idx_in);
+    cudaFree(d_idx_out);
 }
 
 } // extern "C"

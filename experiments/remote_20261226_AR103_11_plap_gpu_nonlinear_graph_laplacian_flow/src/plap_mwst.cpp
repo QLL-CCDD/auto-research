@@ -47,9 +47,9 @@ struct MWSTHandle {
 
 extern "C" {
 
-// Build Maximum-Weight Spanning Forest rooted at Dirichlet pins (or max-deg node if Neumann)
-void* mwst_build(int n, int m, const int* eu, const int* ev,
-                 const double* cond, const double* w_base, const int* is_free) {
+// Build Maximum-Weight Spanning Forest from a GPU-presorted edge order (Phase 0.5: zero CPU sort!)
+void* mwst_build_presorted(int n, int m, const int* eu, const int* ev,
+                           const int* order, const double* cond, const int* is_free) {
     MWSTHandle* H = new MWSTHandle();
     H->n = n;
     H->m = m;
@@ -70,15 +70,7 @@ void* mwst_build(int n, int m, const int* eu, const int* ev,
         }
     }
 
-    // Sort edges descending by conductance (tie-break by w_base)
-    std::vector<int> order(m);
-    std::iota(order.begin(), order.end(), 0);
-    std::sort(order.begin(), order.end(), [&](int a, int b) {
-        if (cond[a] != cond[b]) return cond[a] > cond[b];
-        return w_base[a] > w_base[b];
-    });
-
-    // Build tree adjacency
+    // Build tree adjacency directly from GPU-presorted edge order
     std::vector<std::vector<std::pair<int, int>>> adj(n);
     int target_edges = H->pure_neumann ? (n - 1) : n_free;
     int added = 0;
@@ -92,7 +84,6 @@ void* mwst_build(int n, int m, const int* eu, const int* ev,
         }
     }
 
-    // BFS from pinned nodes (or highest-conductance node if pure Neumann)
     H->parent_node.assign(n, -1);
     H->parent_edge.assign(n, -1);
     H->parent_sign.assign(n, 0.0);
@@ -129,7 +120,6 @@ void* mwst_build(int n, int m, const int* eu, const int* ev,
                 vis[v] = 1;
                 H->parent_node[v] = u;
                 H->parent_edge[v] = e;
-                // (B^T y)_v gets +y[e] if eu[e] == v else -y[e]
                 H->parent_sign[v] = (eu[e] == v) ? 1.0 : -1.0;
                 H->bfs_order.push_back(v);
                 q.push_back(v);
@@ -137,6 +127,18 @@ void* mwst_build(int n, int m, const int* eu, const int* ev,
         }
     }
     return (void*)H;
+}
+
+// Build Maximum-Weight Spanning Forest rooted at Dirichlet pins (or max-deg node if Neumann)
+void* mwst_build(int n, int m, const int* eu, const int* ev,
+                 const double* cond, const double* w_base, const int* is_free) {
+    std::vector<int> order(m);
+    std::iota(order.begin(), order.end(), 0);
+    std::sort(order.begin(), order.end(), [&](int a, int b) {
+        if (cond[a] != cond[b]) return cond[a] > cond[b];
+        return w_base[a] > w_base[b];
+    });
+    return mwst_build_presorted(n, m, eu, ev, order.data(), cond, is_free);
 }
 
 void mwst_destroy(void* h_ptr) {

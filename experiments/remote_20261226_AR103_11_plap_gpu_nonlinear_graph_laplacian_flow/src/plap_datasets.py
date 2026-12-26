@@ -240,6 +240,57 @@ def load_com_youtube(data_dir: Path) -> Dict:
     }
 
 
+def load_roadnet_ca(data_dir: Path) -> Dict:
+    """Load real SNAP roadNet-CA LCC (n=1,957,027, m=2,760,388, diameter=849, high-diameter irregular graph)."""
+    cache_path = data_dir / "roadnet_ca_lcc.npz"
+    if cache_path.exists():
+        d = np.load(cache_path)
+        return {
+            "name": "roadNet-CA",
+            "n": int(d["n"]),
+            "m": int(len(d["u"])),
+            "u": d["u"].astype(np.int32),
+            "v": d["v"].astype(np.int32),
+            "w": d["w"].astype(np.float64),
+            "labels": None,
+        }
+
+    gz_path = data_dir / "roadNet-CA.txt.gz"
+    if not gz_path.exists():
+        raise FileNotFoundError(f"roadNet-CA.txt.gz not found at {gz_path}")
+
+    t0 = time.perf_counter()
+    us, vs = [], []
+    with gzip.open(gz_path, "rt", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            if not line or line[0] == "#":
+                continue
+            parts = line.split()
+            if len(parts) >= 2:
+                us.append(int(parts[0]))
+                vs.append(int(parts[1]))
+    u_raw = np.array(us, dtype=np.int64)
+    v_raw = np.array(vs, dtype=np.int64)
+    uniq = np.unique(np.concatenate([u_raw, v_raw]))
+    u_idx = np.searchsorted(uniq, u_raw).astype(np.int32)
+    v_idx = np.searchsorted(uniq, v_raw).astype(np.int32)
+    n = int(len(uniq))
+    w = np.ones(len(u_idx), dtype=np.float64)
+    n_lcc, eu, ev, ew, _ = _extract_lcc_undirected(n, u_idx, v_idx, w)
+    ew = np.ones_like(ew)
+    np.savez(cache_path, n=n_lcc, u=eu, v=ev, w=ew)
+    print(f"[roadNet-CA] Parsed & cached LCC n={n_lcc}, m={len(eu)} in {time.perf_counter()-t0:.2f}s", flush=True)
+    return {
+        "name": "roadNet-CA",
+        "n": n_lcc,
+        "m": int(len(eu)),
+        "u": eu,
+        "v": ev,
+        "w": ew,
+        "labels": None,
+    }
+
+
 def make_ssl_boundary(graph: Dict, n_per_side: int = 5, seed: int = 42) -> Tuple[np.ndarray, np.ndarray]:
     """Create deterministic binary Dirichlet boundary pins g in {+1, -1}."""
     n = graph["n"]

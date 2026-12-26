@@ -79,6 +79,9 @@ class PLapLibs:
             ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_double),
             ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_int),
         ]
+        c.plap_gpu_argsort_desc_f64.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+        ]
         c.plap_solve_fpcg.argtypes = [
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_double, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
@@ -93,6 +96,11 @@ class PLapLibs:
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
         m.mwst_build.restype = ctypes.c_void_p
+        m.mwst_build_presorted.argtypes = [
+            ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        m.mwst_build_presorted.restype = ctypes.c_void_p
         m.mwst_destroy.argtypes = [ctypes.c_void_p]
         m.mwst_project_flux.argtypes = [
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
@@ -272,6 +280,7 @@ class PLapGPUContext:
         cycle_type: int = 1,
         inner_fp64: int = 0,
         m_trunc: int = 10,
+        smoother_steps: int = 2,
     ) -> Dict:
         iters = ctypes.c_int()
         rel_res = ctypes.c_double()
@@ -279,9 +288,10 @@ class PLapGPUContext:
         kc_ms = ctypes.c_double()
         spmv_ms = ctypes.c_double()
         ortho_ms = ctypes.c_double()
+        enc_m_trunc = -abs(int(m_trunc)) if smoother_steps == 1 else abs(int(m_trunc))
         self.libs.cuda.plap_solve_fpcg(
             self.handle, rhs_t.data_ptr(), x_t.data_ptr(),
-            rtol, max_iters, cycle_type, inner_fp64, m_trunc,
+            rtol, max_iters, cycle_type, inner_fp64, enc_m_trunc,
             ctypes.byref(iters), ctypes.byref(rel_res),
             ctypes.byref(tot_ms), ctypes.byref(kc_ms),
             ctypes.byref(spmv_ms), ctypes.byref(ortho_ms),
@@ -319,36 +329,79 @@ class PLapGPUContext:
         }
 
 
+def build_mwst_handle(
+    libs: PLapLibs,
+    u: np.ndarray,
+    v: np.ndarray,
+    w: np.ndarray,
+    cond: np.ndarray | torch.Tensor,
+    is_free: np.ndarray,
+    use_gpu_sort: bool = True,
+) -> Tuple[int, Dict]:
+    """Build MWST handle using either GPU CUB RadixSort (Phase 0.5) or CPU std::sort."""
+    u_c = np.ascontiguousarray(u, dtype=np.int32)
+    v_c = np.ascontiguousarray(v, dtype=np.int32)
+    w_c = np.ascontiguousarray(w, dtype=np.float64)
+    f_c = np.ascontiguousarray(is_free, dtype=np.int32)
+    n, m = len(f_c), len(u_c)
+
+    t0 = time.perf_counter()
+    if use_gpu_sort:
+        order = np.empty(m, dtype=np.int32)
+        if isinstance(cond, torch.Tensor):
+            c_t = cond.contiguous().to(dtype=torch.float64, device="cuda")
+            libs.cuda.plap_gpu_argsort_desc_f64(m, c_t.data_ptr(), 1, order.ctypes.data)
+            c_np = np.ascontiguousarray(c_t.cpu().numpy(), dtype=np.float64)
+        else:
+            c_np = np.ascontiguousarray(cond, dtype=np.float64)
+            libs.cuda.plap_gpu_argsort_desc_f64(m, c_np.ctypes.data, 0, order.ctypes.data)
+        t_sort = (time.perf_counter() - t0) * 1e3
+        t1 = time.perf_counter()
+        h = libs.mwst.mwst_build_presorted(
+            n, m, u_c.ctypes.data, v_c.ctypes.data, order.ctypes.data, c_np.ctypes.data, f_c.ctypes.data
+        )
+        t_dsu = (time.perf_counter() - t1) * 1e3
+        return h, {"sort_ms": t_sort, "dsu_ms": t_dsu, "total_ms": t_sort + t_dsu, "gpu_sorted": True}
+    else:
+        c_np = np.ascontiguousarray(cond.cpu().numpy() if isinstance(cond, torch.Tensor) else cond, dtype=np.float64)
+        h = libs.mwst.mwst_build(
+            n, m, u_c.ctypes.data, v_c.ctypes.data, c_np.ctypes.data, w_c.ctypes.data, f_c.ctypes.data
+        )
+        tot = (time.perf_counter() - t0) * 1e3
+        return h, {"sort_ms": None, "dsu_ms": None, "total_ms": tot, "gpu_sorted": False}
+
+
 def certify_plap_mwst(
     libs: PLapLibs,
     u: np.ndarray,
     v: np.ndarray,
     w: np.ndarray,
-    cond: np.ndarray,
+    cond: np.ndarray | torch.Tensor,
     is_free: np.ndarray,
     x: np.ndarray,
     b: np.ndarray,
     p: float,
     mwst_handle=None,
+    use_gpu_sort: bool = True,
 ) -> Tuple[Dict, np.ndarray]:
     """Run Theorem 3 O(|V|) FP64 MWST residual flux projection and Fenchel certificate."""
     u_c = np.ascontiguousarray(u, dtype=np.int32)
     v_c = np.ascontiguousarray(v, dtype=np.int32)
     w_c = np.ascontiguousarray(w, dtype=np.float64)
-    c_c = np.ascontiguousarray(cond, dtype=np.float64)
     f_c = np.ascontiguousarray(is_free, dtype=np.int32)
     x_c = np.ascontiguousarray(x, dtype=np.float64)
     b_c = np.ascontiguousarray(b, dtype=np.float64)
     y_out = np.empty(len(u_c), dtype=np.float64)
 
     own = mwst_handle is None
-    t0 = time.perf_counter()
+    t_build = 0.0
+    sort_ms = None
+    dsu_ms = None
     if own:
-        mwst_handle = libs.mwst.mwst_build(
-            len(f_c), len(u_c), u_c.ctypes.data, v_c.ctypes.data,
-            c_c.ctypes.data, w_c.ctypes.data, f_c.ctypes.data,
-        )
-    t_build = (time.perf_counter() - t0) * 1e3
+        mwst_handle, binfo = build_mwst_handle(libs, u_c, v_c, w_c, cond, f_c, use_gpu_sort=use_gpu_sort)
+        t_build = binfo["total_ms"]
+        sort_ms = binfo["sort_ms"]
+        dsu_ms = binfo["dsu_ms"]
 
     t1 = time.perf_counter()
     primal, dual, rel_gap, max_cons = ctypes.c_double(), ctypes.c_double(), ctypes.c_double(), ctypes.c_double()
@@ -367,7 +420,10 @@ def certify_plap_mwst(
         "rel_gap": float(rel_gap.value),
         "max_cons_err": float(max_cons.value),
         "mwst_build_ms": t_build,
+        "mwst_sort_ms": sort_ms,
+        "mwst_dsu_ms": dsu_ms,
         "mwst_proj_ms": t_proj,
+        "mwst_gpu_sorted": bool(use_gpu_sort),
     }, y_out
 
 
@@ -381,11 +437,14 @@ def solve_plap_primal_gpu(
     rel_gap_tol: float = 1e-8,
     cycle_type: int = 1,
     inner_fp64: int = 0,
+    smoother_steps: int = 2,
     use_dominated_star: int = 1,
     use_frozen_refresh: bool = True,
+    use_gpu_mwst_sort: bool = True,
+    single_final_cert: bool = True,
     theta_dom: float = 0.35,
     theta_pair: float = 0.25,
-    max_newton_per_stage: int = 40,
+    max_newton_per_stage: int = 60,
     max_linear_iters: int = 200,
     max_wall_s: Optional[float] = None,
 ) -> Dict:
@@ -401,7 +460,6 @@ def solve_plap_primal_gpu(
         b_t = torch.from_numpy(b_vec.astype(np.float64)).to(device)
         grad_t = torch.zeros(n, dtype=torch.float64, device=device)
         dx_t = torch.zeros(n, dtype=torch.float64, device=device)
-        is_free_t = torch.from_numpy(is_free.astype(np.int32)).to(device)
         u_t = torch.from_numpy(graph["u"].astype(np.int64)).to(device)
         v_t = torch.from_numpy(graph["v"].astype(np.int64)).to(device)
         w_t = torch.from_numpy(graph["w"].astype(np.float64)).to(device)
@@ -433,11 +491,17 @@ def solve_plap_primal_gpu(
         total_ortho_f64_ms = 0.0
         n_full_setups = 0
         n_refreshes = 0
+        n_mwst_builds = 0
+        last_hstats = None
 
         energy_out = ctypes.c_double()
         gnorm_out = ctypes.c_double()
 
+        total_cert_ms = 0.0
         timed_out = False
+        final_cert = None
+        y_final = None
+
         for stage_idx, p_cur in enumerate(p_schedule):
             if timed_out:
                 break
@@ -456,11 +520,9 @@ def solve_plap_primal_gpu(
                 if max_wall_s is not None and (time.perf_counter() - t_wall0) > max_wall_s:
                     timed_out = True
                     break
-                # P0-3 Review #91: Scale-invariant adaptive eps_jac decay from 1e-6 down to 1e-12
-                # Multiplied by max_e |Bx_e|^{p-2} so high-p small-gradient graphs (e.g. MNIST-10NN p=20
-                # where |Bx|^{18} ~ 1e-12) are never swamped by an unscaled absolute constant!
                 if p_cur == 2.0:
                     eps_reg = 0.0
+                    eps_rel = 0.0
                 else:
                     d_cur = torch.abs(x_t[u_t] - x_t[v_t])
                     max_d_pm2 = max(float(torch.max(d_cur).item()) ** (p_cur - 2.0), 1e-300)
@@ -484,6 +546,22 @@ def solve_plap_primal_gpu(
 
                 if (not is_final) and p_cur > 2.0 and gnorm <= stage_gtol * g0:
                     break
+                # Phase 0.5 single_final_cert: trigger GPU-sorted MWST cert only once gradient is converged!
+                if is_final and single_final_cert and p_cur > 2.0 and gnorm <= 1e-9 * g0 and eps_rel <= 1e-12:
+                    torch.cuda.synchronize()
+                    tc0 = time.perf_counter()
+                    x_np = x_t.cpu().numpy()
+                    d_edge_t = torch.abs(x_t[u_t] - x_t[v_t])
+                    cond_t = (p_cur - 1.0) * w_t * (d_edge_t.pow(p_cur - 2.0) + 1e-30)
+                    cert_try, y_try = certify_plap_mwst(
+                        libs, graph["u"], graph["v"], graph["w"], cond_t, is_free, x_np, b_vec, p_cur,
+                        use_gpu_sort=use_gpu_mwst_sort,
+                    )
+                    total_cert_ms += (time.perf_counter() - tc0) * 1e3
+                    n_mwst_builds += 1
+                    if cert_try["rel_gap"] <= rel_gap_tol:
+                        final_cert, y_final = cert_try, y_try
+                        break
 
                 # Setup or <2ms Topology-Frozen Refresh
                 if cycle_type >= 0:
@@ -497,6 +575,7 @@ def solve_plap_primal_gpu(
                             theta_dom=theta_dom, theta_pair=theta_pair,
                             use_dominated_star=use_dominated_star,
                         )
+                        last_hstats = hstats
                         total_setup_ms += hstats["setup_ms"]
                         n_full_setups += 1
                         hierarchy_built = True
@@ -506,14 +585,13 @@ def solve_plap_primal_gpu(
                 if p_cur == 2.0:
                     lin_rtol = 1e-11 if is_final else 1e-7
                 elif is_final:
-                    lin_rtol = min(1e-2, max(1e-11, 0.05 * (gnorm / max(g0, 1e-30))))
+                    lin_rtol = min(1e-2, max(1e-12, 0.05 * (gnorm / max(g0, 1e-30))))
                 else:
                     lin_rtol = 1e-3
 
                 dx_t.zero_()
                 rhs_t = -grad_t
                 if cycle_type == -2:
-                    # Veto-1H: GPU cuSPARSE IC(0) + PCG
                     lres = ctx.solve_cusparse_ic0(rhs_t, dx_t, rtol=lin_rtol, max_iters=max(max_linear_iters, 1000))
                     total_setup_ms += lres["setup_ms"]
                     total_linear_iters += lres["iters"]
@@ -523,6 +601,7 @@ def solve_plap_primal_gpu(
                     lres = ctx.solve_linear(
                         rhs_t, dx_t, rtol=lin_rtol, max_iters=lin_max,
                         cycle_type=cycle_type, inner_fp64=inner_fp64,
+                        smoother_steps=smoother_steps,
                     )
                     total_linear_iters += lres["iters"]
                     total_kcycle_ms += lres["kcycle_ms"]
@@ -540,7 +619,6 @@ def solve_plap_primal_gpu(
                 # Armijo backtracking line search on exact FP64 energy
                 slope = float(torch.dot(grad_t, dx_t).item())
                 if slope >= 0.0:
-                    # Fallback steepest direction if linear solve stalled
                     dx_t = -grad_t
                     slope = float(torch.dot(grad_t, dx_t).item())
 
@@ -560,29 +638,42 @@ def solve_plap_primal_gpu(
                 else:
                     x_t = x_t + dx_t
 
-                # Check exact FP64 MWST Fenchel certificate ONLY once gradient is near convergence
-                # (avoids redundant O(m log m) CPU Kruskal builds on intermediate Newton steps!)
-                if is_final and (p_cur == 2.0 or gnorm <= 1e-5 * g0):
+                if (not single_final_cert) and is_final and (p_cur == 2.0 or gnorm <= 1e-5 * g0):
                     x_np = x_t.cpu().numpy()
-                    d_edge_np = x_np[graph["u"]] - x_np[graph["v"]]
-                    cond_np = (p_cur - 1.0) * graph["w"] * (np.abs(d_edge_np) ** (p_cur - 2.0) + 1e-30)
-                    cert, _ = certify_plap_mwst(
-                        libs, graph["u"], graph["v"], graph["w"], cond_np, is_free, x_np, b_vec, p_cur
+                    d_edge_t = torch.abs(x_t[u_t] - x_t[v_t])
+                    cond_t = (p_cur - 1.0) * w_t * (d_edge_t.pow(p_cur - 2.0) + 1e-30)
+                    cert, y_try = certify_plap_mwst(
+                        libs, graph["u"], graph["v"], graph["w"], cond_t, is_free, x_np, b_vec, p_cur,
+                        use_gpu_sort=use_gpu_mwst_sort,
                     )
+                    n_mwst_builds += 1
                     if cert["rel_gap"] <= rel_gap_tol:
+                        final_cert, y_final = cert, y_try
                         break
 
-        # Final certification
+        # Single final exact FP64 MWST certification (using GPU CUB RadixSort when enabled!)
         x_final = x_t.cpu().numpy()
-        d_edge_np = x_final[graph["u"]] - x_final[graph["v"]]
-        cond_np = (p_target - 1.0) * graph["w"] * (np.abs(d_edge_np) ** (p_target - 2.0) + 1e-16)
-        cert, y_final = certify_plap_mwst(
-            libs, graph["u"], graph["v"], graph["w"], cond_np, is_free, x_final, b_vec, p_target
-        )
+        if final_cert is None:
+            torch.cuda.synchronize()
+            tc0 = time.perf_counter()
+            d_edge_t = torch.abs(x_t[u_t] - x_t[v_t])
+            cond_t = (p_target - 1.0) * w_t * (d_edge_t.pow(p_target - 2.0) + 1e-30)
+            final_cert, y_final = certify_plap_mwst(
+                libs, graph["u"], graph["v"], graph["w"], cond_t, is_free, x_final, b_vec, p_target,
+                use_gpu_sort=use_gpu_mwst_sort,
+            )
+            total_cert_ms += (time.perf_counter() - tc0) * 1e3
+            n_mwst_builds += 1
         wall_ms = (time.perf_counter() - t_wall0) * 1e3
+        final_cert_ms = total_cert_ms
+        gpu_solve_ms = max(wall_ms - final_cert_ms, 0.0)
 
     return {
         "wall_ms": wall_ms,
+        "total_e2e_ms": wall_ms,
+        "gpu_solve_ms": gpu_solve_ms,
+        "final_cert_ms": final_cert_ms,
+        "n_mwst_builds": n_mwst_builds,
         "timed_out": timed_out,
         "p_target": float(p_target),
         "p_schedule": p_schedule,
@@ -596,7 +687,8 @@ def solve_plap_primal_gpu(
         "kcycle_ms": total_kcycle_ms,
         "spmv_f64_ms": total_spmv_f64_ms,
         "ortho_f64_ms": total_ortho_f64_ms,
-        "cert": cert,
+        "hierarchy_stats": last_hstats,
+        "cert": final_cert,
         "x": x_final,
         "y": y_final,
     }
@@ -613,18 +705,15 @@ def solve_regime2_dual_flux_irls_gpu(
     r_edge: Optional[np.ndarray] = None,
     c_edge: Optional[np.ndarray] = None,
     rel_gap_tol: float = 1e-8,
-    max_newton_per_stage: int = 35,
+    cycle_type: int = 1,
+    inner_fp64: int = 0,
+    smoother_steps: int = 2,
+    use_gpu_mwst_sort: bool = True,
+    max_newton_per_stage: int = 40,
+    max_linear_iters: int = 200,
+    max_wall_s: Optional[float] = None,
 ) -> Dict:
-    """Regime 2: Precision-Safe Dual-Flux-Tracked Newton/IRLS on GPU.
-
-    Solves either:
-      - mode='plap_low_p' (p in (1,2), e.g. p=1.1, Dirichlet x|_L = g):
-          Dual problem is min_{(B^T y)|_U = b|_U} (1/q) sum w_e^{1-q} |y_e|^q - sum_{i in L} g_i (B^T y)_i
-          with q = p/(p-1) > 2 (smooth exponent q-2 > 0, zero 1e-20 potential underflow!).
-      - mode='lq_flow' (q > 2, e.g. q=5 or q=11, Neumann B^T f = d):
-          Primal problem is min_{B^T f = d} (1/q) sum r_e |f_e|^q + <c, f>
-          with exact dual potential phi giving unconditional global Fenchel gap <= 1e-8!
-    """
+    """Regime 2: Precision-Safe Dual-Flux-Tracked Newton/IRLS on GPU (matched multi-arm)."""
     n, m = graph["n"], graph["m"]
     u_np, v_np, w_np = graph["u"], graph["v"], graph["w"]
 
@@ -651,6 +740,14 @@ def solve_regime2_dual_flux_irls_gpu(
 
     t_wall0 = time.perf_counter()
     device = torch.device("cuda")
+    u_c = np.ascontiguousarray(u_np, dtype=np.int32)
+    v_c = np.ascontiguousarray(v_np, dtype=np.int32)
+    w_c = np.ascontiguousarray(w_np, dtype=np.float64)
+    d_c = np.ascontiguousarray(d_np, dtype=np.float64)
+    r_c = np.ascontiguousarray(r_np, dtype=np.float64)
+    c_c = np.ascontiguousarray(c_np, dtype=np.float64)
+    free_c = np.ascontiguousarray(free_np, dtype=np.int32)
+
     u_t = torch.from_numpy(u_np.astype(np.int64)).to(device)
     v_t = torch.from_numpy(v_np.astype(np.int64)).to(device)
     r_t = torch.from_numpy(r_np).to(device)
@@ -659,7 +756,7 @@ def solve_regime2_dual_flux_irls_gpu(
     g_t = torch.from_numpy(g_np).to(device)
     free_mask_t = torch.from_numpy(free_np.astype(np.bool_)).to(device)
 
-    # P0-3: Integer continuation in q: 2 -> ... -> q_target (exact integer powers!)
+    # P0-3: Integer continuation in q: 2 -> ... -> q_target
     q_schedule = [2.0]
     cur = 2.0
     while cur < q_target - 1e-9:
@@ -674,12 +771,46 @@ def solve_regime2_dual_flux_irls_gpu(
             q_schedule.append(nxt)
         cur = nxt
 
+    total_newton = 0
+    total_lin_iters = 0
+    total_setup_ms = 0.0
+    total_refresh_ms = 0.0
+    total_kcycle_ms = 0.0
+    total_spmv_f64_ms = 0.0
+    total_ortho_f64_ms = 0.0
+    n_full_setups = 0
+    n_refreshes = 0
+    last_hstats = None
+    timed_out = False
+
+    def run_arm_linear(ctx: PLapGPUContext, rhs_lin: torch.Tensor, dphi_t: torch.Tensor, rtol: float) -> Dict:
+        nonlocal total_setup_ms, total_lin_iters, total_kcycle_ms, total_spmv_f64_ms, total_ortho_f64_ms
+        if cycle_type == -2:
+            lres = ctx.solve_cusparse_ic0(rhs_lin, dphi_t, rtol=rtol, max_iters=max(max_linear_iters, 1000))
+            total_setup_ms += lres["setup_ms"]
+            total_lin_iters += lres["iters"]
+            return lres
+        lin_max = max_linear_iters if cycle_type >= 0 else max(max_linear_iters, 2000)
+        lres = ctx.solve_linear(
+            rhs_lin, dphi_t, rtol=rtol, max_iters=lin_max,
+            cycle_type=cycle_type, inner_fp64=inner_fp64,
+            smoother_steps=smoother_steps,
+        )
+        total_lin_iters += lres["iters"]
+        total_kcycle_ms += lres["kcycle_ms"]
+        total_spmv_f64_ms += lres["spmv_f64_ms"]
+        total_ortho_f64_ms += lres["ortho_f64_ms"]
+        return lres
+
     with PLapGPUContext(libs, u_np, v_np, w_np if mode == "plap_low_p" else (1.0 / np.maximum(r_np, 1e-30)), free_np) as ctx:
-        # 1. Exact q=2 electrical flow initialization:
-        #    For plap_low_p, use base graph conductance w_np (NOT w_np^{q-1} which underflows!)
+        # 1. Exact q=2 electrical flow initialization using THIS ARM's linear solver!
         C_init = torch.from_numpy(w_np).to(device) if mode == "plap_low_p" else (1.0 / r_t)
         ctx.update_conductance(C_init)
-        ctx.build_hierarchy()
+        if cycle_type >= 0:
+            hs0 = ctx.build_hierarchy()
+            total_setup_ms += hs0["setup_ms"]
+            n_full_setups += 1
+            last_hstats = hs0
 
         phi_t = g_t.clone()
         Bg_minus_c = (g_t[u_t] - g_t[v_t]) - c_t
@@ -690,36 +821,21 @@ def solve_regime2_dual_flux_irls_gpu(
         rhs_t = torch.where(free_mask_t, rhs_t, torch.zeros_like(rhs_t))
 
         dphi_t = torch.zeros(n, dtype=torch.float64, device=device)
-        ctx.solve_linear(rhs_t, dphi_t, rtol=1e-11, max_iters=200, cycle_type=1, inner_fp64=0)
+        run_arm_linear(ctx, rhs_t, dphi_t, rtol=1e-11)
         phi_t = g_t + dphi_t
         f_t = C_init * ((phi_t[u_t] - phi_t[v_t]) - c_t)
 
-        # Build MWST once for exact conservation projection (<1e-14)
+        # Build MWST once for initial q=2 exact conservation projection (GPU-sorted!)
+        t_im0 = time.perf_counter()
         f_np = f_t.cpu().numpy()
-        c_init_np = np.ascontiguousarray(w_np if mode == "plap_low_p" else (1.0 / r_np), dtype=np.float64)
-        mwst_h = libs.mwst.mwst_build(
-            n, m,
-            np.ascontiguousarray(u_np, dtype=np.int32).ctypes.data,
-            np.ascontiguousarray(v_np, dtype=np.int32).ctypes.data,
-            c_init_np.ctypes.data,
-            np.ascontiguousarray(w_np, dtype=np.float64).ctypes.data,
-            np.ascontiguousarray(free_np, dtype=np.int32).ctypes.data,
-        )
+        mwst_h, _ = build_mwst_handle(libs, u_c, v_c, w_c, C_init, free_c, use_gpu_sort=use_gpu_mwst_sort)
         max_cons = ctypes.c_double()
         libs.mwst.mwst_project_flux(
-            mwst_h,
-            np.ascontiguousarray(u_np, dtype=np.int32).ctypes.data,
-            np.ascontiguousarray(v_np, dtype=np.int32).ctypes.data,
-            np.ascontiguousarray(d_np, dtype=np.float64).ctypes.data,
-            f_np.ctypes.data,
-            ctypes.byref(max_cons),
+            mwst_h, u_c.ctypes.data, v_c.ctypes.data, d_c.ctypes.data,
+            f_np.ctypes.data, ctypes.byref(max_cons),
         )
         f_t = torch.from_numpy(f_np).to(device)
-
-        total_newton = 0
-        total_lin_iters = 0
-        total_setup_ms = 0.0
-        total_refresh_ms = 0.0
+        init_mwst_ms = (time.perf_counter() - t_im0) * 1e3
 
         def flow_obj(fv: torch.Tensor, q_val: float, r_vec: torch.Tensor) -> float:
             val = float(((1.0 / q_val) * (r_vec * torch.abs(fv).pow(q_val)).sum() + torch.dot(c_t, fv)).item())
@@ -730,12 +846,62 @@ def solve_regime2_dual_flux_irls_gpu(
                 val -= bnd
             return val
 
+        def certify_current(C_eff_t: torch.Tensor, q_val: float, rebuild_tree: bool) -> Tuple[Dict, np.ndarray]:
+            nonlocal mwst_h
+            if rebuild_tree:
+                libs.mwst.mwst_destroy(mwst_h)
+                mwst_h, _ = build_mwst_handle(libs, u_c, v_c, w_c, C_eff_t, free_c, use_gpu_sort=use_gpu_mwst_sort)
+            f_loc = f_t.cpu().numpy()
+            phi_loc = phi_t.cpu().numpy()
+            if mode == "lq_flow":
+                pr, du, rg, mc = ctypes.c_double(), ctypes.c_double(), ctypes.c_double(), ctypes.c_double()
+                libs.mwst.mwst_certify_lq_flow(
+                    mwst_h, u_c.ctypes.data, v_c.ctypes.data, r_c.ctypes.data, c_c.ctypes.data,
+                    d_c.ctypes.data, np.ascontiguousarray(phi_loc, dtype=np.float64).ctypes.data,
+                    float(q_val), f_loc.ctypes.data,
+                    ctypes.byref(pr), ctypes.byref(du), ctypes.byref(rg), ctypes.byref(mc),
+                )
+                return {
+                    "primal": float(pr.value),
+                    "dual": float(du.value),
+                    "rel_gap": float(rg.value),
+                    "max_cons_err": float(mc.value),
+                }, f_loc
+            else:
+                mc_c = ctypes.c_double()
+                libs.mwst.mwst_project_flux(
+                    mwst_h, u_c.ctypes.data, v_c.ctypes.data, d_c.ctypes.data,
+                    f_loc.ctypes.data, ctypes.byref(mc_c),
+                )
+                p_cur = q_val / (q_val - 1.0)
+                dphi_e = phi_loc[u_np] - phi_loc[v_np]
+                primal_p = float((1.0 / p_cur) * np.sum(w_np * np.abs(dphi_e) ** p_cur) - np.dot(d_np, phi_loc))
+                dual_flux = float((1.0 / q_val) * np.sum(np.power(w_np, 1.0 - q_val) * np.abs(f_loc) ** q_val))
+                div_all = np.zeros(n, dtype=np.float64)
+                np.add.at(div_all, u_np, f_loc)
+                np.add.at(div_all, v_np, -f_loc)
+                bnd = float(np.sum(phi_loc[free_np == 0] * (div_all[free_np == 0] - d_np[free_np == 0])))
+                dual_p = -dual_flux + bnd
+                return {
+                    "primal": primal_p,
+                    "dual": dual_p,
+                    "rel_gap": (primal_p - dual_p) / max(abs(primal_p), abs(dual_p), 1e-15),
+                    "max_cons_err": float(mc_c.value),
+                }, f_loc
+
+        C_e_last = C_init
+        final_cert = None
+        f_final = None
+        total_cert_ms = 0.0
+        d_norm_ref = max(float(torch.linalg.norm(d_t).item()), 1.0)
+
         for s_idx, q_cur in enumerate(q_schedule[1:]):
+            if timed_out:
+                break
             is_final = (s_idx == len(q_schedule) - 2)
             r_cur_t = torch.from_numpy(np.power(w_np, 1.0 - q_cur)).to(device) if mode == "plap_low_p" else r_t
 
-            # Exact 1D closed-form feasible flux rescaling for homogeneous plap_low_p (d == 0):
-            # minimizes (s^q / q) A - s B => s* = (B / A)^{1/(q-1)}, keeping (B^T f)|_U == 0!
+            # Exact 1D closed-form feasible flux rescaling for homogeneous plap_low_p (d == 0)
             if mode == "plap_low_p" and float(np.max(np.abs(d_np))) == 0.0:
                 A_sc = float((r_cur_t * torch.abs(f_t).pow(q_cur)).sum().item())
                 div_sc = torch.zeros(n, dtype=torch.float64, device=device)
@@ -745,38 +911,42 @@ def solve_regime2_dual_flux_irls_gpu(
                     s_opt = (B_sc / A_sc) ** (1.0 / (q_cur - 1.0))
                     f_t = f_t * s_opt
 
-            # Adaptive IRLS/Newton regularization (Review #91 P0-3):
-            # starts at 1e-2 (prevents 1e12 * 1e-11 divergence loss!) and decays cleanly to 1e-12
             delta_reg = 1e-2
             max_nt = max_newton_per_stage if is_final else 10
             hierarchy_built = False
             base_iters = None
+            final_tree_rebuilt = False
 
             for nt in range(max_nt):
+                if max_wall_s is not None and (time.perf_counter() - t_wall0) > max_wall_s:
+                    timed_out = True
+                    break
                 abs_f = torch.abs(f_t)
                 f_qm2 = abs_f.pow(q_cur - 2.0)
-                grad_f = r_cur_t * f_qm2 * f_t + c_t  # exact dual-flux gradient
-                # Per-edge scale-aware regularization (safe even when w_e spans orders of magnitude!)
+                grad_f = r_cur_t * f_qm2 * f_t + c_t
                 r_f_qm2 = r_cur_t * f_qm2
                 rf_scale = max(float(torch.max(r_f_qm2).item()), 1e-30)
                 R_e = (q_cur - 1.0) * (r_f_qm2 + delta_reg * rf_scale)
                 C_e = 1.0 / R_e
+                C_e_last = C_e
 
                 ctx.update_conductance(C_e)
-                if not hierarchy_built:
-                    hs = ctx.build_hierarchy()
-                    total_setup_ms += hs["setup_ms"]
-                    hierarchy_built = True
-                    base_iters = None
-                else:
-                    total_refresh_ms += ctx.refresh_hierarchy()
+                if cycle_type >= 0:
+                    if not hierarchy_built:
+                        hs = ctx.build_hierarchy()
+                        last_hstats = hs
+                        total_setup_ms += hs["setup_ms"]
+                        n_full_setups += 1
+                        hierarchy_built = True
+                        base_iters = None
+                    else:
+                        total_refresh_ms += ctx.refresh_hierarchy()
+                        n_refreshes += 1
 
-                # Current flow residual r_div = d - B^T f (on free nodes)
                 div_f = torch.zeros(n, dtype=torch.float64, device=device)
                 libs.cuda.plap_apply_BT_f64(ctx.handle, f_t.data_ptr(), div_f.data_ptr())
                 r_div = d_t - div_f
 
-                # Solve L_C dphi = r_div + B^T(C * (grad_f - B g)) with phi = g + dphi
                 Bg_e = g_t[u_t] - g_t[v_t]
                 edge_rhs = C_e * (grad_f - Bg_e)
                 BT_rhs = torch.zeros(n, dtype=torch.float64, device=device)
@@ -786,18 +956,17 @@ def solve_regime2_dual_flux_irls_gpu(
 
                 dphi_t.zero_()
                 lin_rtol = 1e-11 if is_final else 1e-7
-                lres = ctx.solve_linear(rhs_lin, dphi_t, rtol=lin_rtol, max_iters=200, cycle_type=1, inner_fp64=0)
-                total_lin_iters += lres["iters"]
+                lres = run_arm_linear(ctx, rhs_lin, dphi_t, rtol=lin_rtol)
                 total_newton += 1
-                if base_iters is None:
-                    base_iters = max(lres["iters"], 8)
-                elif lres["iters"] > max(25, int(1.8 * base_iters)):
-                    hierarchy_built = False
+                if cycle_type >= 0:
+                    if base_iters is None:
+                        base_iters = max(lres["iters"], 8)
+                    elif lres["iters"] > max(25, int(1.8 * base_iters)):
+                        hierarchy_built = False
 
                 phi_t = g_t + dphi_t
                 df_t = C_e * ((phi_t[u_t] - phi_t[v_t]) - grad_f)
 
-                # Exact Armijo backtracking line search on convex flow objective
                 F_cur = flow_obj(f_t, q_cur, r_cur_t)
                 slope = float(torch.dot(grad_f - Bg_e, df_t).item())
                 alpha = 1.0
@@ -816,116 +985,43 @@ def solve_regime2_dual_flux_irls_gpu(
                     if flow_obj(f_try, q_cur, r_cur_t) < F_cur:
                         f_t = f_try
 
-                # Decay adaptive regularization whenever step makes good progress
                 if alpha >= 0.5:
                     delta_reg = max(1e-12 if is_final else 1e-6, delta_reg * 0.15)
                 else:
                     delta_reg = max(1e-10, delta_reg * 0.5)
 
-                # Certify exact Fenchel-Rockafellar gap!
-                if is_final or nt >= 2:
-                    # P0-4: Rebuild MWST on active effective conductance C_e = 1/R_e on final stage
-                    if is_final and nt == 0:
-                        libs.mwst.mwst_destroy(mwst_h)
-                        c_eff_np = np.ascontiguousarray(C_e.cpu().numpy(), dtype=np.float64)
-                        mwst_h = libs.mwst.mwst_build(
-                            n, m,
-                            np.ascontiguousarray(u_np, dtype=np.int32).ctypes.data,
-                            np.ascontiguousarray(v_np, dtype=np.int32).ctypes.data,
-                            c_eff_np.ctypes.data,
-                            np.ascontiguousarray(w_np, dtype=np.float64).ctypes.data,
-                            np.ascontiguousarray(free_np, dtype=np.int32).ctypes.data,
-                        )
-                    f_np = f_t.cpu().numpy()
-                    phi_np = phi_t.cpu().numpy()
-                    if mode == "lq_flow":
-                        pr, du, rg, mc = ctypes.c_double(), ctypes.c_double(), ctypes.c_double(), ctypes.c_double()
-                        libs.mwst.mwst_certify_lq_flow(
-                            mwst_h,
-                            np.ascontiguousarray(u_np, dtype=np.int32).ctypes.data,
-                            np.ascontiguousarray(v_np, dtype=np.int32).ctypes.data,
-                            np.ascontiguousarray(r_np, dtype=np.float64).ctypes.data,
-                            np.ascontiguousarray(c_np, dtype=np.float64).ctypes.data,
-                            np.ascontiguousarray(d_np, dtype=np.float64).ctypes.data,
-                            np.ascontiguousarray(phi_np, dtype=np.float64).ctypes.data,
-                            float(q_cur), f_np.ctypes.data,
-                            ctypes.byref(pr), ctypes.byref(du), ctypes.byref(rg), ctypes.byref(mc),
-                        )
-                        rel_gap_cur = float(rg.value)
-                    else:
-                        mc_c = ctypes.c_double()
-                        libs.mwst.mwst_project_flux(
-                            mwst_h,
-                            np.ascontiguousarray(u_np, dtype=np.int32).ctypes.data,
-                            np.ascontiguousarray(v_np, dtype=np.int32).ctypes.data,
-                            np.ascontiguousarray(d_np, dtype=np.float64).ctypes.data,
-                            f_np.ctypes.data, ctypes.byref(mc_c),
-                        )
-                        p_cur = q_cur / (q_cur - 1.0)
-                        dphi_e = phi_np[u_np] - phi_np[v_np]
-                        primal_p = float((1.0 / p_cur) * np.sum(w_np * np.abs(dphi_e) ** p_cur) - np.dot(d_np, phi_np))
-                        dual_flux = float((1.0 / q_cur) * np.sum(np.power(w_np, 1.0 - q_cur) * np.abs(f_np) ** q_cur))
-                        div_all = np.zeros(n, dtype=np.float64)
-                        np.add.at(div_all, u_np, f_np)
-                        np.add.at(div_all, v_np, -f_np)
-                        bnd = float(np.sum(phi_np[free_np == 0] * (div_all[free_np == 0] - d_np[free_np == 0])))
-                        dual_p = -dual_flux + bnd
-                        rel_gap_cur = (primal_p - dual_p) / max(abs(primal_p), abs(dual_p), 1e-15)
+                # Fast GPU optimality check (zero CPU MWST overhead during intermediate steps!)
+                opt_res = float(torch.linalg.norm((phi_t[u_t] - phi_t[v_t]) - grad_f).item())
+                grad_norm = max(float(torch.linalg.norm(grad_f).item()), 1e-30)
+                rel_opt = opt_res / grad_norm
+                div_err = float(torch.linalg.norm(torch.where(free_mask_t, r_div, torch.zeros_like(r_div))).item()) / d_norm_ref
 
-                    # Keep f_t projected to <1e-14 conservation
-                    f_t = torch.from_numpy(f_np).to(device)
-                    target_stage_gap = rel_gap_tol if is_final else 1e-3
-                    if rel_gap_cur <= target_stage_gap:
+                if not is_final:
+                    if nt >= 2 and rel_opt <= 2e-2 and div_err <= 1e-4 and delta_reg <= 1e-4:
                         break
+                else:
+                    if delta_reg <= 1e-9 and (rel_opt <= 1e-5 or nt >= max_nt - 1):
+                        torch.cuda.synchronize()
+                        tc0 = time.perf_counter()
+                        cert_try, f_loc = certify_current(C_e, q_cur, rebuild_tree=(not final_tree_rebuilt))
+                        total_cert_ms += (time.perf_counter() - tc0) * 1e3
+                        final_tree_rebuilt = True
+                        f_t = torch.from_numpy(f_loc).to(device)
+                        if cert_try["rel_gap"] <= rel_gap_tol:
+                            final_cert = cert_try
+                            f_final = f_loc
+                            break
 
-        # Final exact certification
-        f_np = f_t.cpu().numpy()
+        if final_cert is None:
+            torch.cuda.synchronize()
+            tc0 = time.perf_counter()
+            final_cert, f_final = certify_current(C_e_last, q_target, rebuild_tree=True)
+            total_cert_ms += (time.perf_counter() - tc0) * 1e3
         phi_np = phi_t.cpu().numpy()
-        if mode == "lq_flow":
-            pr, du, rg, mc = ctypes.c_double(), ctypes.c_double(), ctypes.c_double(), ctypes.c_double()
-            libs.mwst.mwst_certify_lq_flow(
-                mwst_h,
-                np.ascontiguousarray(u_np, dtype=np.int32).ctypes.data,
-                np.ascontiguousarray(v_np, dtype=np.int32).ctypes.data,
-                np.ascontiguousarray(r_np, dtype=np.float64).ctypes.data,
-                np.ascontiguousarray(c_np, dtype=np.float64).ctypes.data,
-                np.ascontiguousarray(d_np, dtype=np.float64).ctypes.data,
-                np.ascontiguousarray(phi_np, dtype=np.float64).ctypes.data,
-                float(q_target), f_np.ctypes.data,
-                ctypes.byref(pr), ctypes.byref(du), ctypes.byref(rg), ctypes.byref(mc),
-            )
-            cert = {
-                "primal": float(pr.value),
-                "dual": float(du.value),
-                "rel_gap": float(rg.value),
-                "max_cons_err": float(mc.value),
-            }
-        else:
-            mc_c = ctypes.c_double()
-            libs.mwst.mwst_project_flux(
-                mwst_h,
-                np.ascontiguousarray(u_np, dtype=np.int32).ctypes.data,
-                np.ascontiguousarray(v_np, dtype=np.int32).ctypes.data,
-                np.ascontiguousarray(d_np, dtype=np.float64).ctypes.data,
-                f_np.ctypes.data, ctypes.byref(mc_c),
-            )
-            dphi_e = phi_np[u_np] - phi_np[v_np]
-            primal_p = float((1.0 / p_val) * np.sum(w_np * np.abs(dphi_e) ** p_val) - np.dot(d_np, phi_np))
-            dual_flux = float((1.0 / q_target) * np.sum(np.power(w_np, 1.0 - q_target) * np.abs(f_np) ** q_target))
-            div_all = np.zeros(n, dtype=np.float64)
-            np.add.at(div_all, u_np, f_np)
-            np.add.at(div_all, v_np, -f_np)
-            bnd = float(np.sum(phi_np[free_np == 0] * (div_all[free_np == 0] - d_np[free_np == 0])))
-            dual_p = -dual_flux + bnd
-            cert = {
-                "primal": primal_p,
-                "dual": dual_p,
-                "rel_gap": (primal_p - dual_p) / max(abs(primal_p), abs(dual_p), 1e-15),
-                "max_cons_err": float(mc_c.value),
-            }
-
         libs.mwst.mwst_destroy(mwst_h)
         wall_ms = (time.perf_counter() - t_wall0) * 1e3
+        final_cert_ms = total_cert_ms
+        gpu_solve_ms = max(wall_ms - final_cert_ms, 0.0)
 
     return {
         "mode": mode,
@@ -933,11 +1029,22 @@ def solve_regime2_dual_flux_irls_gpu(
         "p_val": float(p_val),
         "q_val": float(q_target),
         "wall_ms": wall_ms,
+        "total_e2e_ms": wall_ms,
+        "gpu_solve_ms": gpu_solve_ms,
+        "init_mwst_ms": init_mwst_ms,
+        "final_cert_ms": final_cert_ms,
+        "timed_out": timed_out,
         "newton_steps": total_newton,
         "total_linear_iters": total_lin_iters,
+        "n_full_setups": n_full_setups,
+        "n_refreshes": n_refreshes,
         "setup_ms": total_setup_ms,
         "refresh_ms": total_refresh_ms,
-        "cert": cert,
+        "kcycle_ms": total_kcycle_ms,
+        "spmv_f64_ms": total_spmv_f64_ms,
+        "ortho_f64_ms": total_ortho_f64_ms,
+        "hierarchy_stats": last_hstats,
+        "cert": final_cert,
         "phi": phi_np,
-        "f": f_np,
+        "f": f_final,
     }
