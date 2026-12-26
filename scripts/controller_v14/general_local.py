@@ -779,12 +779,14 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
         if running_rks:
             raise ValueError(f"cannot reopen-handoff while Bridge requests are still running: {running_rks}")
 
+        approval_has_amendment = False
         if approval.get("clear_protocol_amendment") is True:
             amendment = None
         elif "protocol_amendment" in approval and approval.get("protocol_amendment") is not None:
             amendment = approval.get("protocol_amendment")
             if not (text(amendment) or (isinstance(amendment, dict) and bool(amendment))):
                 raise ValueError("protocol_amendment must be a non-empty string or object when provided")
+            approval_has_amendment = True
         else:
             amendment = state.get("active_protocol_amendment")
 
@@ -802,7 +804,7 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                 explicit_ap_route
                 or (
                     bool(close_unstarted_to_accept)
-                    and amendment is not None
+                    and approval_has_amendment
                     and approval.get("result_sha256") == result_sha
                 )
             ):
@@ -893,20 +895,29 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                         and sh_m.get("legacy_alias_upgrades") == host_rsh_s.get("legacy_alias_upgrades")
                     )
                     allowed_h = ({old_handoff_sha} | prior_in_place_reopen) if upgraded_sci else {old_handoff_sha}
+                    rec_ptr_s = cur_slot.get("receipt")
                     if not (isinstance(s_rec, dict) and s_rec.get("local_handoff") in allowed_h
                             and isinstance(sh_m, dict) and isinstance(host_rsh_s, dict)
                             and res_slot.get("request") == rk_s
                             and (upgraded_sci or res_slot.get("status") == "started")
-                            and cur_slot.get("status") == "reported"):
+                            and cur_slot.get("status") == "reported"
+                            and isinstance(rec_ptr_s, dict)
+                            and rec_ptr_s.get("sha256") == sh_m.get("receipt_sha256")):
                         raise ValueError(f"close-unstarted-to-accept batch slot {ik} diverges from codex_result.json snapshot")
+                    rec_obj_s = read_object(evidence(controller.repository, rec_ptr_s, [area]))
+                    expected_cost_s = {"gpu_hours": sh_m.get("actual_gpuh"), "cpu_seconds": sh_m.get("cpu_seconds")}
+                    if (rec_obj_s.get("request") != rk_s
+                            or rec_obj_s.get("artifacts") != sh_m.get("artifacts")
+                            or rec_obj_s.get("cost") != expected_cost_s):
+                        raise ValueError(f"close-unstarted-to-accept science receipt for {ik} diverges from settled metadata")
                     expected_s = dict(res_slot)
                     expected_s.update(
                         status="reported",
                         outcome="completed",
                         artifacts=sh_m.get("artifacts"),
                         findings=sh_m.get("findings"),
-                        receipt=cur_slot.get("receipt"),
-                        cost={"gpu_hours": sh_m.get("actual_gpuh"), "cpu_seconds": sh_m.get("cpu_seconds")},
+                        receipt=rec_ptr_s,
+                        cost=expected_cost_s,
                         science_harvest_collected=True,
                         reconciled_science_harvest=host_rsh_s,
                     )

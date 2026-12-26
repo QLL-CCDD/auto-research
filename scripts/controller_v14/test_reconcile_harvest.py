@@ -5434,16 +5434,22 @@ class TestReopenHandoffWithReconciledHarvest(LocalFlowTests):
         self.assertAlmostEqual(sync_a02["delta_cpu_seconds"], 17.0, places=3)
         spent_before = copy.deepcopy(general_local.read_state(area)["spent"])
 
-        # Guard 4: Approval without protocol_amendment & without close_unstarted_to_accept=true MUST be rejected!
+        # Guard 4: Approval without protocol_amendment & without close_unstarted_to_accept=true MUST be rejected,
+        # EVEN when state already carries a stale historical active_protocol_amendment from an earlier reopen (R2-P1-1)!
         ap_no_am = dict(ap_obj)
         ap_no_am.pop("protocol_amendment")
         ap_no_am_p = ap_dir / "no_amend.json"
         ap_no_am_raw = json.dumps(ap_no_am).encode("utf-8")
         ap_no_am_p.write_bytes(ap_no_am_raw)
         ap_no_am_rec = {"path": f"general_recoveries/{self.topic}/no_amend.json", "sha256": hashlib.sha256(ap_no_am_raw).hexdigest()}
+        st_stale_am = general_local.read_state(area)
+        st_stale_am["active_protocol_amendment"] = "Stale historical amendment from earlier reopen"
+        (area / "state.json").write_text(json.dumps(st_stale_am, indent=2), encoding="utf-8")
         with mock.patch.dict(os.environ, dir_env):
             with self.assertRaisesRegex(ValueError, "requires manager approval with close_unstarted_to_accept=true"):
                 self.ctrl.reopen_handoff(self.topic, self.research, self.due, ap_no_am_rec, close_unstarted_to_accept=True)
+        st_stale_am.pop("active_protocol_amendment", None)
+        (area / "state.json").write_text(json.dumps(st_stale_am, indent=2), encoding="utf-8")
 
         # Positive full lifecycle: reopen-handoff --close-unstarted-to-accept closes a04 -> arms read-only accept!
         with mock.patch.dict(os.environ, dir_env):

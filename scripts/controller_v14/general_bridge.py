@@ -1083,9 +1083,6 @@ class Bridge:
                     raw_ag = row.get("actual_gpuh")
                     exp_sha = str(row.get("result_sha256") or "").lower()
                     if raw_ag is not None:
-                        pos_rec_walls, _prior_walls, non_resumed_prior_walls = _extract_attempt_wall_bounds(
-                            row, exc_cls=ValueError, label=f"terminal GPU queue row {row.get('id')}"
-                        )
                         ag_f = _safe_finite_float(raw_ag)
                         if ag_f is None or ag_f < 0.0:
                             raise ValueError(

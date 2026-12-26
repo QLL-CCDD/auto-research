@@ -567,7 +567,7 @@ class Controller:
                 if not cand.is_absolute():
                     cand = repo_root / cand
                 resolved = cand.resolve()
-                if not resolved.is_file() or resolved != cand.resolve():
+                if not resolved.is_file():
                     raise ValueError(f"extra_evidence file does not exist: {raw_ev}")
                 if cand.is_symlink():
                     raise ValueError(f"extra_evidence must not be a symlink: {raw_ev}")
@@ -685,7 +685,7 @@ class Controller:
                 if not cand.is_absolute():
                     cand = repo_root / cand
                 resolved = cand.resolve()
-                if not resolved.is_file() or resolved != cand.resolve():
+                if not resolved.is_file():
                     raise ValueError(f"extra_evidence file does not exist: {raw_ev}")
                 if cand.is_symlink():
                     raise ValueError(f"extra_evidence must not be a symlink: {raw_ev}")
