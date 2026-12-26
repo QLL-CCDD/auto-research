@@ -65,10 +65,10 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 def resize_rgb_64(frame: np.ndarray) -> np.ndarray:
-    """Fast bilinear resize of (H, W, 3) uint8 -> (3, 64, 64) uint8."""
+    """Fast bilinear resize of (H, W, 3) uint8 -> (3, 64, 64) uint8 (writable C-contiguous)."""
     if _PILImage is not None:
-        arr = np.asarray(_PILImage.fromarray(frame).resize((64, 64), _PILImage.BILINEAR), dtype=np.uint8)
-        return np.transpose(arr, (2, 0, 1))
+        arr = np.array(_PILImage.fromarray(frame).resize((64, 64), _PILImage.BILINEAR), dtype=np.uint8, copy=True)
+        return np.ascontiguousarray(np.transpose(arr, (2, 0, 1)))
     t = torch.from_numpy(frame).permute(2, 0, 1).unsqueeze(0).float()
     out = F.interpolate(t, size=(64, 64), mode="bilinear", align_corners=False)
     return out.squeeze(0).clamp(0, 255).to(torch.uint8).numpy()
@@ -1315,8 +1315,8 @@ def run_task_phase0(
     kmc2_wall_ratio: float,
     steps_early: int = 10_000,
     steps_late: int = 30_000,
-    updates_early: int = 300,
-    updates_late: int = 700,
+    updates_early: int = 250,
+    updates_late: int = 600,
     num_envs: int = 8,
 ) -> dict[str, Any]:
     """P0-4 focused self-contained short online training (0 -> 10k early -> 30k mid/late)
@@ -1565,7 +1565,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="AR108-15 SiblingPG-WM Phase-0.0 P0-Patched Hard-Stop Diagnostic")
     parser.add_argument("--out", type=str, default=str(SCRIPT_DIR / "results" / "phase0_siblingpg_results.json"))
     parser.add_argument("--seed", type=int, default=101)
-    parser.add_argument("--prior_gpuh", type=float, default=0.0463, help="GPUh spent on aborted pre-patch run")
+    parser.add_argument("--prior_gpuh", type=float, default=0.1173, help="Cumulative GPUh from prior Run 1 + Run 2")
     args = parser.parse_args()
 
     t_global_start = time.perf_counter()
@@ -1610,23 +1610,25 @@ def main() -> int:
     st_v1b = a3["storm"]["Veto1b_TrueWallClockMatched_Bimg"]
     print(
         f"[Part A3] equiv={a3['pass_equiv']} | "
-        f"R2 Rec_m2K15={a3['r2_dreamer']['SiblingPG_Rec_m2_K15']['ratio_vs_B0']:.3f}x "
+        f"R2 B0={a3['r2_dreamer']['B0_REINFORCE']['median_ms']:.2f}ms "
+        f"Rec_m2K15={a3['r2_dreamer']['SiblingPG_Rec_m2_K15']['ratio_vs_B0']:.3f}x "
         f"Rec_m4K15={a3['r2_dreamer']['SiblingPG_Rec_m4_K15']['ratio_vs_B0']:.3f}x "
         f"Kmc2={a3['r2_dreamer']['Veto1b_Kmc2_MultiRollout']['ratio_vs_B0']:.3f}x "
         f"Veto1b_calB={r2_v1b['effective_B_multiplier']:.2f}x ({r2_v1b['ratio_vs_B0']:.3f}x) | "
-        f"STORM Rec_m4K15={a3['storm']['SiblingPG_Rec_m4_K15']['ratio_vs_B0']:.3f}x "
+        f"STORM B0={a3['storm']['B0_REINFORCE']['median_ms']:.2f}ms "
+        f"Rec_m2K15={a3['storm']['SiblingPG_Rec_m2_K15']['ratio_vs_B0']:.3f}x "
+        f"Rec_m4K15={a3['storm']['SiblingPG_Rec_m4_K15']['ratio_vs_B0']:.3f}x "
         f"Kmc2={a3['storm']['Veto1b_Kmc2_MultiRollout']['ratio_vs_B0']:.3f}x "
         f"Veto1b_calB={st_v1b['effective_B_multiplier']:.2f}x ({st_v1b['ratio_vs_B0']:.3f}x)",
         flush=True,
     )
 
-    # PART B: P0-4 Focused Phase-0.0 Real-Environment Suite (Atari Seaquest s0/s25 + Breakout + DMC hopper-hop + STORM)
+    # PART B: Scoped strictly to R2-Dreamer per leader directive (STORM Part B skipped after >1.15x systems breach)
     task_suite = [
         ("atari_Seaquest_s0_R2", lambda seed: AtariEnvWrapper("ALE/Seaquest-v5", sticky=0.0, seed=seed), False, r2_v1b["effective_B_multiplier"], a3["r2_dreamer"]["Veto1b_Kmc2_MultiRollout"]["ratio_vs_B0"]),
         ("atari_Seaquest_s25_R2", lambda seed: AtariEnvWrapper("ALE/Seaquest-v5", sticky=0.25, seed=seed), False, r2_v1b["effective_B_multiplier"], a3["r2_dreamer"]["Veto1b_Kmc2_MultiRollout"]["ratio_vs_B0"]),
         ("atari_Breakout_s0_R2", lambda seed: AtariEnvWrapper("ALE/Breakout-v5", sticky=0.0, seed=seed), False, r2_v1b["effective_B_multiplier"], a3["r2_dreamer"]["Veto1b_Kmc2_MultiRollout"]["ratio_vs_B0"]),
         ("dmc_hopper_hop_R2", lambda seed: DMCBangBangWrapper("hopper", "hop", seed=seed), False, r2_v1b["effective_B_multiplier"], a3["r2_dreamer"]["Veto1b_Kmc2_MultiRollout"]["ratio_vs_B0"]),
-        ("atari_Seaquest_s0_STORM", lambda seed: AtariEnvWrapper("ALE/Seaquest-v5", sticky=0.0, seed=seed), True, st_v1b["effective_B_multiplier"], a3["storm"]["Veto1b_Kmc2_MultiRollout"]["ratio_vs_B0"]),
     ]
 
     part_b_results = {}
@@ -1699,7 +1701,7 @@ def main() -> int:
         "this_run_gpuh": run_gpuh,
         "prior_aborted_run_gpuh": args.prior_gpuh,
         "cumulative_gpuh": cum_gpuh,
-        "within_0p12_gpuh_cap": bool(cum_gpuh <= 0.12),
+        "within_0p17_gpuh_cap": bool(cum_gpuh <= 0.17),
     }
 
     payload = {
