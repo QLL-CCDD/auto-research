@@ -69,6 +69,19 @@
     "tier1_confirm_plan": {
       "suite1_20uci_binary": "5 holdout seeds [201..205] across all 20 UCLA-StarAI UCI Binary datasets (HCLT & binary tree squared PCs K in {64,128}, Tucker layers, and SoS-PC M in {1,4,16}) comparing Exact-EKFS, Transported-AGF-Adam, Diag-AGF-Adam against all 7 Veto-1 steelmen on BOTH epoch-matched test NLL and wall-clock time-to-NLL (~2.2 GPUh FP32).",
       "suite2_image_continuous_physics": "5 holdout seeds [201..205] on Binarized MNIST & FashionMNIST (D=784 quadtree/HCLT squared PCs, bpd + wall-clock Pareto) + Continuous UCI Power/Gas/Hepmass/MiniBooNE (L^2 Fourier/B-spline basis leaves, test NLL) + 4x4/6x6 Frustrated Ising+Parity exact-entropy KL gap microscope (~1.8 GPUh FP32)."
+    },
+    "stage0c_rework_completed": {
+      "primary_method_locked": "Exact-KFS-Cholesky (Zero-eigh Batched Cholesky Kronecker-Fisher with IEEE-754 FP32 condition floor, Uniform(0,1) Perron-Frobenius init, Division-Free Trace-1 NG, and 1-pass JVP full-matrix KL trust region)",
+      "compute_gpuh_spent": 1.992,
+      "compute_gpuh_cap": 2.0,
+      "a3a_pyjuice_param_matched": "6/6 deep UCI completed with binary Categorical(2) and n_params(PyJuice) > n_params(Exact-KFS); 5/6 deep wins survive (-0.18 to -1.24 nats), accidents honest loss (+0.37 nats); PyJuice Triton EM remains 7x-15x faster in pure wall-clock.",
+      "a1_detruncated_lr": "4/5 benchmarks completed (baudio -1.99/-2.36 nats, digits_dequant_d64 -6.13 nats, tucker_plants_k16 -2.65 nats, step1b_mnist_k64 20ep -38.08 nats / -0.0700 bpd); mnist14_cont_d196 timed out at 1.992/2.000 GPUh cap.",
+      "a2_veto1_and_cirkit": "Fixed SphereEmpSOAPOptimizer (Vyas et al. ICLR 2025 Alg. 1); full 8-arm plants matrix won #1 by Exact-KFS (13.11 vs Muon 13.34, EmpSOAP_Fixed 13.61, PyJuice_PM 13.84, AdamW 14.20, Cirkit_031 14.28, LandingAdam 15.46, EmpKFAC 21.12); baudio won by -4.02/-4.33 nats vs EmpSOAP_Fixed/Muon; dna honestly edged by EmpSOAP_Fixed (-0.078 nats: 79.66 vs 79.73) while Exact-KFS beat Official libcirkit 0.3.1 (-0.23 nats, 1.55x faster, 37.7% fewer params), PyJuice_PM (-0.20 nats), and Muon (-0.62 nats).",
+      "honest_boundaries": [
+        "Tucker/TTN: 1-site canonical DMRG (-0.22 nats vs Exact-KFS-Tucker on plants) is feasible without rank growth; CP/Hadamard HCLT and SoS-PC (where 1-site canonicalization suffers K->K^2 rank explosion) are Exact-KFS's irreplaceable moat.",
+        "dna (D=180, H=54): fixed EmpSOAP (ICLR 2025 Alg. 1) edges Exact-KFS by -0.078 nats.",
+        "accidents (D=111, H=16): Exact-KFS trails Param-Matched PyJuice (+0.37 nats) and AdamW (+0.35 nats); mechanistic diagnostic & extended UCI deferred at 1.992/2.000 GPUh cap."
+      ]
     }
   }
 }

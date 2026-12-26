@@ -182,8 +182,6 @@ def main() -> None:
         for arm, init_m, grid, lower in [
             ("Uniform_Sphere_AdamW", "uniform", [1e-4, 2e-4, 5e-4, 1e-3], [5e-5]),
             ("Ortho_Sphere_AdamW", "ortho", [1e-4, 2e-4, 5e-4, 1e-3], [5e-5]),
-            ("DMRG_1Site_Canonical_Sweep", "uniform", [1.0], []),
-            ("Uniform_Exact_KFS_Tucker", "uniform", [0.5], []),
         ]:
             blr, runs, sw = fast_interior_lr_then_3seeds(_make_t(arm, init_m), grid, lower, 6, 25, seeds, f"tucker_plants/{arm}")
             out["selected_lrs"][arm], out["lr_sweeps"][arm], out["runs"][arm] = blr, sw, runs
@@ -191,37 +189,41 @@ def main() -> None:
             a1_payload["benchmarks"]["tucker_plants_k16"] = out
             _save_a1()
 
-    # ======================== 2) Step 1B MNIST K=64 (12 ep, 3 seeds, ~170s) ========================
-    if "step1b_mnist_k64_12ep" not in a1_payload["benchmarks"] or len(a1_payload["benchmarks"]["step1b_mnist_k64_12ep"].get("runs", {})) < 3:
+    # ======================== 2) Step 1B MNIST K=64 (20 ep exact match to Stage-0b, interior LR) ========================
+    if "step1b_mnist_k64_20ep" not in a1_payload["benchmarks"] or len(a1_payload["benchmarks"]["step1b_mnist_k64_20ep"].get("runs", {})) < 2:
         X_tr_np, X_va_np, X_te_np = load_binarized_mnist(data_root)
         X_tr = torch.tensor(X_tr_np, dtype=torch.long, device=device)
         X_va = torch.tensor(X_va_np, dtype=torch.long, device=device)
         X_te = torch.tensor(X_te_np, dtype=torch.long, device=device)
         var_order = morton_z_order_28x28()
-        print("\n=== F3-2: Step 1B Binarized MNIST D=784 K=64 (12 ep, 3 seeds, interior LR) ===", flush=True)
+        print("\n=== F3-2: Step 1B Binarized MNIST D=784 K=64 (20 ep exact Stage-0b match, interior LR) ===", flush=True)
         out = a1_payload["benchmarks"].setdefault(
-            "step1b_mnist_k64_12ep",
-            {"D": 784, "K": 64, "epochs": 12, "batch_size": 256, "selected_lrs": {}, "lr_sweeps": {}, "runs": {}},
+            "step1b_mnist_k64_20ep",
+            {"D": 784, "K": 64, "epochs": 20, "batch_size": 256, "selected_lrs": {}, "lr_sweeps": {}, "runs": {}},
         )
-        for arm, grid, lower, damp, klc in [
-            ("Uniform_Sphere_AdamW", [5e-5, 1e-4, 2e-4, 5e-4], [2e-5], 1e-3, 0.05),
-            ("Ortho_Sphere_AdamW", [1e-4, 2e-4, 5e-4], [5e-5], 1e-3, 0.05),
-            ("Uniform_Exact_KFS_Cholesky", [0.5], [], 1e-2, 0.02),
+        for arm, grid, lower, arm_seeds in [
+            ("Uniform_Sphere_AdamW", [5e-5, 1e-4, 2e-4, 5e-4], [2e-5], seeds),
+            ("Ortho_Sphere_AdamW", [5e-5, 1e-4, 2e-4, 5e-4], [2e-5], [seeds[0]]),
         ]:
             if arm in out["runs"]:
                 continue
-            def _rm(sd: int, lv: float, ep: int, a=arm, dp=damp, kc=klc) -> Dict[str, Any]:
-                r = run_single_arm(a, X_tr, X_va, X_te, var_order, 64, 1, ep, 256, sd, lv, dp, 5, kc, "ortho", True, device)
+            def _rm(sd: int, lv: float, ep: int, a=arm) -> Dict[str, Any]:
+                r = run_single_arm(
+                    arm=a, X_tr=X_tr, X_va=X_va, X_te=X_te, var_order=var_order,
+                    K=64, M=1, epochs=ep, batch_size=256, seed=sd, lr=lv,
+                    damping=1e-3, t_eig=5, kl_clip=0.05, eig_mode="eigh",
+                    init_mode="ortho", use_jvp_tr=True, device=device,
+                )
                 r["test_bpd_at_best_valid"] = r["test_nll_at_best_valid"] / (784.0 * math.log(2.0))
                 return r
-            blr, runs, sw = fast_interior_lr_then_3seeds(_rm, grid, lower, 2, 12, seeds, f"mnist_k64/{arm}")
+            blr, runs, sw = fast_interior_lr_then_3seeds(_rm, grid, lower, 2, 20, arm_seeds, f"mnist_k64/{arm}")
             out["selected_lrs"][arm], out["lr_sweeps"][arm], out["runs"][arm] = blr, sw, runs
             m_te = float(np.mean([r["test_nll_at_best_valid"] for r in runs]))
-            print(f"  [MNIST-K64 {arm:28s}] lr={blr:<7g} | test={m_te:.4f} +/- {np.std([r['test_nll_at_best_valid'] for r in runs]):.4f} ({m_te/(784*math.log(2)):.4f} bpd) | wall={np.mean([r['total_train_wall_s'] for r in runs]):.1f}s", flush=True)
+            print(f"  [MNIST-K64-20ep {arm:24s}] lr={blr:<7g} (n={len(runs)}) | test={m_te:.4f} +/- {np.std([r['test_nll_at_best_valid'] for r in runs]):.4f} ({m_te/(784*math.log(2)):.4f} bpd) | wall={np.mean([r['total_train_wall_s'] for r in runs]):.1f}s", flush=True)
             _save_a1()
 
-    # ======================== 3) mnist14_cont_d196 (20 ep, 3 seeds, ~220s) ========================
-    if "mnist14_cont_d196_20ep" not in a1_payload["benchmarks"] or len(a1_payload["benchmarks"]["mnist14_cont_d196_20ep"].get("runs", {})) < 2:
+    # ======================== 3) mnist14_cont_d196 (30 ep exact Stage-0b match, 3 seeds, interior LR) ========================
+    if "mnist14_cont_d196_30ep" not in a1_payload["benchmarks"] or len(a1_payload["benchmarks"]["mnist14_cont_d196_30ep"].get("runs", {})) < 1:
         benches = load_continuous_benchmarks(data_root)
         Xtr_np, Xva_np, Xte_np = benches["mnist14_cont_d196"]
         cl = build_chow_liu_tree(Xtr_np[:8000], is_continuous=True)
@@ -229,10 +231,10 @@ def main() -> None:
         X_tr = torch.tensor(Xtr_np, dtype=torch.float32, device=device)
         X_va = torch.tensor(Xva_np, dtype=torch.float32, device=device)
         X_te = torch.tensor(Xte_np, dtype=torch.float32, device=device)
-        print("\n=== F3-3: mnist14_cont_d196 Continuous L2-RBF (20 ep, 3 seeds, interior LR) ===", flush=True)
+        print("\n=== F3-3: mnist14_cont_d196 Continuous L2-RBF (30 ep exact Stage-0b match, 3 seeds, interior LR) ===", flush=True)
         out = a1_payload["benchmarks"].setdefault(
-            "mnist14_cont_d196_20ep",
-            {"D": 196, "tree_height": int(cl["max_depth"]), "n_train": len(Xtr_np), "epochs": 20, "K": 32, "selected_lrs": {}, "lr_sweeps": {}, "runs": {}},
+            "mnist14_cont_d196_30ep",
+            {"D": 196, "tree_height": int(cl["max_depth"]), "n_train": len(Xtr_np), "epochs": 30, "K": 32, "selected_lrs": {}, "lr_sweeps": {}, "runs": {}},
         )
 
         def _make_m14(arm_name: str, init_m: str) -> Callable[[int, float, int], Dict[str, Any]]:
@@ -290,13 +292,12 @@ def main() -> None:
 
         for arm, init_m, grid, lower in [
             ("Uniform_Sphere_AdamW", "uniform", [1e-4, 2e-4, 5e-4, 1e-3], [5e-5]),
-            ("Uniform_Exact_KFS_Cholesky", "uniform", [0.5], []),
         ]:
             if arm in out["runs"]:
                 continue
-            blr, runs, sw = fast_interior_lr_then_3seeds(_make_m14(arm, init_m), grid, lower, 3, 20, seeds, f"mnist14/{arm}")
+            blr, runs, sw = fast_interior_lr_then_3seeds(_make_m14(arm, init_m), grid, lower, 3, 30, seeds, f"mnist14/{arm}")
             out["selected_lrs"][arm], out["lr_sweeps"][arm], out["runs"][arm] = blr, sw, runs
-            print(f"  [mnist14_20ep {arm:28s}] lr={blr:<7g} | test={np.mean([r['test_nll_at_best_valid'] for r in runs]):.4f} +/- {np.std([r['test_nll_at_best_valid'] for r in runs]):.4f} | wall={np.mean([r['total_train_wall_s'] for r in runs]):.1f}s", flush=True)
+            print(f"  [mnist14_30ep {arm:28s}] lr={blr:<7g} | test={np.mean([r['test_nll_at_best_valid'] for r in runs]):.4f} +/- {np.std([r['test_nll_at_best_valid'] for r in runs]):.4f} | wall={np.mean([r['total_train_wall_s'] for r in runs]):.1f}s", flush=True)
             _save_a1()
 
     # ======================== 4) A3b: accidents mechanistic diagnostic (~55s) ========================
