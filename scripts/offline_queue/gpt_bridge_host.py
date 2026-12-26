@@ -1571,7 +1571,13 @@ def _is_genuine_eof_truncated_json(raw: bytes, *, forbid_positive_gpuh: bool = F
     return _parse_genuine_eof_truncated_json(raw, forbid_positive_gpuh=forbid_positive_gpuh, expected_identity=expected_identity) is not None
 
 
-def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_reply: bool = False) -> tuple[dict | None, dict | None]:
+def _verify_zero_cost_candidate(
+    st: dict,
+    rk: str,
+    *,
+    allow_unknown_without_reply: bool = False,
+    repo_root: Path | None = None,
+) -> tuple[dict | None, dict | None]:
     """Validate that a single request key can safely be zero-reconciled without wiping unknown/positive GPU cost."""
     row = (st.get("by_request_key") or {}).get(rk)
     if not isinstance(row, dict):
@@ -1717,13 +1723,18 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
     # Always verify gpu_tasks.json even when a receipt claims gpuh=0 so no active/unverified
     # or non-zero GPU queue task can be silently reconciled to zero cost.
     store = QUEUE_DIR / "gpu_tasks.json"
-    _cfg_repo: Path | None = REPO
+    _cfg_repo: Path | None = REPO.resolve()
     _cfg_p = QUEUE_DIR / CONFIG_FILE
     if _cfg_p.is_file():
         try:
             _cfg_obj = json.loads(_cfg_p.read_text(encoding="utf-8-sig"))
-            if isinstance(_cfg_obj, dict) and str(_cfg_obj.get("repo") or "").strip():
-                _cfg_repo = Path(str(_cfg_obj["repo"]).strip()).resolve()
+            if not isinstance(_cfg_obj, dict):
+                _cfg_repo = None
+            elif "repo" in _cfg_obj:
+                if isinstance(_cfg_obj["repo"], str) and _cfg_obj["repo"].strip():
+                    _cfg_repo = Path(_cfg_obj["repo"].strip()).resolve()
+                else:
+                    _cfg_repo = None
         except Exception:
             _cfg_repo = None
     # If allow_gpu=True and no verified zero-cost receipt exists, a missing gpu_tasks.json cannot prove zero GPU cost.
@@ -2063,31 +2074,48 @@ def _verify_zero_cost_candidate(st: dict, rk: str, *, allow_unknown_without_repl
         )
         verified_zero_gpu_tasks = identity_ok and strict_zero_tasks_ok
         monitor_unsubmitted_gpu = False
+        unsub_err: str | None = None
         if (identity_ok
                 and queue_clear
-                and _cfg_repo is not None
                 and row.get("monitor_verified_unsubmitted_zero_gpu") is True
                 and (job or {}).get("monitor_verified_unsubmitted_zero_gpu") is True
                 and type(prev_actual) in (int, float) and float(prev_actual) == 0.0):
-            try:
-                _proof_r = row.get("unsubmitted_zero_gpu_proof")
-                _proof_j = (job or {}).get("unsubmitted_zero_gpu_proof")
-                if isinstance(_proof_r, dict) and _proof_j == _proof_r:
-                    _, _, _live_ev, _ = _verify_unsubmitted_zero_gpu_evidence(
-                        st, rk, _cfg_repo, require_unmarked=False
-                    )
-                    if _proof_matches_live_evidence(_proof_r, _live_ev):
-                        monitor_unsubmitted_gpu = True
-            except (OSError, ValueError, KeyError, TypeError):
-                monitor_unsubmitted_gpu = False
+            if _cfg_repo is None:
+                unsub_err = "bridge config repo invalid or unreadable"
+            elif repo_root is not None and Path(repo_root).resolve() != _cfg_repo:
+                unsub_err = "repo_root mismatches gpt_bridge_config.json repo"
+            else:
+                try:
+                    _proof_r = row.get("unsubmitted_zero_gpu_proof")
+                    _proof_j = (job or {}).get("unsubmitted_zero_gpu_proof")
+                    if isinstance(_proof_r, dict) and _proof_j == _proof_r:
+                        _mon_sess_r = str(_proof_r.get("monitor_session") or "").strip()
+                        if not _mon_sess_r:
+                            unsub_err = "proof missing monitor_session"
+                        else:
+                            _, _, _live_ev, _ = _verify_unsubmitted_zero_gpu_evidence(
+                                st, rk, _cfg_repo, require_unmarked=False, monitor_cid=_mon_sess_r
+                            )
+                            if _proof_matches_live_evidence(_proof_r, _live_ev):
+                                monitor_unsubmitted_gpu = True
+                            else:
+                                unsub_err = "unsubmitted_zero_gpu_proof fields mismatch live evidence"
+                    else:
+                        unsub_err = "missing or mismatched unsubmitted_zero_gpu_proof"
+                except (OSError, ValueError, KeyError, TypeError) as _exc_u:
+                    monitor_unsubmitted_gpu = False
+                    unsub_err = str(_exc_u)
+        err_suffix = f" ({unsub_err})" if unsub_err else ""
         if blocked_null_gpuh_receipt is not None:
             if not (cpu_only or (has_queue_store and (verified_zero_gpu_tasks or monitor_unsubmitted_gpu))):
                 raise ValueError(
                     f"refusing to zero-reconcile request {rk}: original reply has gpuh=None "
-                    "and gpu_tasks.json lacks verified zero-cost proof"
+                    f"and gpu_tasks.json lacks verified zero-cost proof{err_suffix}"
                 )
         elif not (cpu_only or verified_zero_gpu_tasks or monitor_unsubmitted_gpu):
-            raise ValueError(f"refusing to zero-reconcile request {rk} with unknown actual_gpuh and no zero-cost proof")
+            raise ValueError(
+                f"refusing to zero-reconcile request {rk} with unknown actual_gpuh and no zero-cost proof{err_suffix}"
+            )
     return row, (job if isinstance(job, dict) else None)
 
 
@@ -2096,14 +2124,26 @@ def precheck_zero_cost_archived_requests(
     *,
     allow_unknown_without_reply: bool = False,
     require_known_rks: list[str] | set[str] | None = None,
+    repo_root: Path | None = None,
 ) -> None:
     """Read-only preflight verifying every key is eligible for zero-cost archival BEFORE committing state."""
-    st = _state()
+    keys = [str(k).strip() for k in (request_keys or []) if str(k).strip()]
+    if not keys:
+        return
     req_known = {str(k).strip() for k in (require_known_rks or ()) if str(k).strip()}
-    for rk in [str(k).strip() for k in (request_keys or []) if str(k).strip()]:
-        row, job = _verify_zero_cost_candidate(st, rk, allow_unknown_without_reply=allow_unknown_without_reply)
-        if rk in req_known and (row is None or not isinstance(job, dict)):
-            raise ValueError(f"Bridge record missing for started request {rk}; cannot zero-reconcile")
+    with _lock("gpu_tasks.lock", blocking=True) as got_qlock:
+        if not got_qlock:
+            raise RuntimeError("GPUQ_LOCK_TIMEOUT: could not acquire gpu_tasks.lock")
+        with _lock("gpt_bridge_state.lock", blocking=True) as got_slock:
+            if not got_slock:
+                raise RuntimeError("GPTB_LOCK_TIMEOUT: could not acquire gpt_bridge_state.lock")
+            st = _state()
+            for rk in keys:
+                row, job = _verify_zero_cost_candidate(
+                    st, rk, allow_unknown_without_reply=allow_unknown_without_reply, repo_root=repo_root
+                )
+                if rk in req_known and (row is None or not isinstance(job, dict)):
+                    raise ValueError(f"Bridge record missing for started request {rk}; cannot zero-reconcile")
 
 
 def _verify_zero_cost_receipt_snapshot(receipt_snapshot: dict | None, repo_root: Path | None) -> None:
@@ -2167,7 +2207,9 @@ def reconcile_zero_cost_archived_requests(
     def _apply(st: dict) -> list[str]:
         checked: list[tuple[str, dict, dict | None]] = []
         for rk in keys:
-            row, job = _verify_zero_cost_candidate(st, rk, allow_unknown_without_reply=allow_unknown_without_reply)
+            row, job = _verify_zero_cost_candidate(
+                st, rk, allow_unknown_without_reply=allow_unknown_without_reply, repo_root=repo_root
+            )
             if rk in req_known and (row is None or not isinstance(job, dict)):
                 raise ValueError(f"Bridge record missing for started request {rk}; cannot zero-reconcile")
             if row is not None:
@@ -2207,21 +2249,22 @@ _UNSUBMITTED_ALLOWED_JSON_EVENTS = frozenset({
     "thread.started", "turn.started", "error", "turn.failed",
     "item.started", "item.updated", "item.completed",
 })
-_UNSUBMITTED_FORBIDDEN_ARTIFACT_NAMES = frozenset({
-    "reply.json", "reply.md", "host-completion.json",
-    "gpu-submission.json", "start-token.json", "local-prep.json",
-})
-_UNSUBMITTED_FORBIDDEN_TIMEOUT_RCS = frozenset({-9, -10, -11})
+_UNSUBMITTED_ATTEMPT_DIR_RE = re.compile(r"^a[1-9]\d*_[0-9a-f]{8}$")
+_UNSUBMITTED_REQ_DIR_ALLOWED_NAMES = frozenset({"request.md", "input.json", "attempts"})
+_UNSUBMITTED_ATTEMPT_ALLOWED_FILES = frozenset({"context_pack.md", "last_message.txt", "progress.json"})
+_UNSUBMITTED_FORBIDDEN_POSITIVE_RCS = frozenset({3221225786})  # Windows 0xC000013A STATUS_CONTROL_C_EXIT
 
 
 def _proof_matches_live_evidence(proof: dict, live_ev: dict) -> bool:
-    """Strictly verify all core fields of an unsubmitted_zero_gpu_proof against live verified evidence."""
+    """Strictly verify all core fields (type + value) of an unsubmitted_zero_gpu_proof against live verified evidence."""
     if not isinstance(proof, dict) or not isinstance(live_ev, dict):
         return False
     mon_sess = proof.get("monitor_session")
     if not isinstance(mon_sess, str) or not mon_sess.strip():
         return False
-    return all(proof.get(k) == v for k, v in live_ev.items())
+    if not _is_finite_number(proof.get("verified_at")):
+        return False
+    return all(type(proof.get(k)) is type(v) and proof.get(k) == v for k, v in live_ev.items())
 
 
 def _require_monitor_caller_host(action_label: str) -> str:
@@ -2246,8 +2289,10 @@ def _require_monitor_caller_host(action_label: str) -> str:
     return mon_cid
 
 
-def _verify_unsubmitted_zero_gpu_log(log_p: Path, *, expected_attempts: int, expected_attempt_id: str) -> str:
-    """Fail-closed verification that Codex bridge log proves zero tool execution across ALL attempts; return log SHA-256."""
+def _verify_unsubmitted_zero_gpu_log(
+    log_p: Path, *, expected_attempts: int, expected_attempt_id: str
+) -> tuple[str, dict]:
+    """Fail-closed verification that Codex bridge log proves zero tool execution across ALL attempts; return (sha256, meta)."""
     logs_root = (QUEUE_DIR / LOGS).resolve()
     if not log_p.is_file() or log_p.resolve() != log_p or not log_p.resolve().is_relative_to(logs_root):
         raise ValueError(f"Bridge attempt log missing or redirected: {log_p}")
@@ -2290,6 +2335,8 @@ def _verify_unsubmitted_zero_gpu_log(log_p: Path, *, expected_attempts: int, exp
     logical_attempts: list[tuple[int, str]] = []
     seen_attempt_ids: set[str] = set()
     prev_seg_had_events = False
+    saw_any_turn_started = False
+    last_seg_launch_io_failed = False
     for seg_i, (num_h, aid_h, mode_h, start_idx) in enumerate(raw_headers):
         end_idx = raw_headers[seg_i + 1][3] if seg_i + 1 < len(raw_headers) else len(lines)
         is_prelaunch_continuation = (
@@ -2306,6 +2353,7 @@ def _verify_unsubmitted_zero_gpu_log(log_p: Path, *, expected_attempts: int, exp
 
         open_turns = 0
         seg_had_events = False
+        seg_launch_io_failed = False
         for idx in range(start_idx + 1, end_idx):
             line = lines[idx]
             if not line.strip():
@@ -2329,6 +2377,7 @@ def _verify_unsubmitted_zero_gpu_log(log_p: Path, *, expected_attempts: int, exp
                     raise ValueError(f"Bridge log contains non-zero-execution event type={ev_type!r} at line {idx + 1}")
                 if ev_type == "turn.started":
                     open_turns += 1
+                    saw_any_turn_started = True
                 elif ev_type == "turn.failed":
                     if open_turns <= 0:
                         raise ValueError(f"Bridge log has unmatched turn.failed without turn.started at line {idx + 1}")
@@ -2344,12 +2393,15 @@ def _verify_unsubmitted_zero_gpu_log(log_p: Path, *, expected_attempts: int, exp
             else:
                 if line.lstrip().startswith("=== "):
                     raise ValueError(f"Bridge log contains malformed attempt header at line {idx + 1}")
+                if line.startswith("codex launch or progress IO failed:"):
+                    seg_launch_io_failed = True
         if open_turns != 0:
             raise ValueError(
                 f"Bridge log attempt {num_h} ({aid_h}) ended with {open_turns} open turn(s) without terminal turn.failed; "
                 "cannot verify unsubmitted zero-GPU status"
             )
         prev_seg_had_events = seg_had_events
+        last_seg_launch_io_failed = seg_launch_io_failed
 
     if len(logical_attempts) != expected_attempts:
         raise ValueError(
@@ -2361,7 +2413,10 @@ def _verify_unsubmitted_zero_gpu_log(log_p: Path, *, expected_attempts: int, exp
         raise ValueError(
             f"Bridge log latest attempt_id {logical_attempts[-1][1]!r} does not match Bridge {expected_attempt_id!r}"
         )
-    return hashlib.sha256(raw).hexdigest()
+    return hashlib.sha256(raw).hexdigest(), {
+        "saw_turn_started": saw_any_turn_started,
+        "last_launch_io_failed": last_seg_launch_io_failed,
+    }
 
 
 def _verify_unsubmitted_zero_gpu_evidence(
@@ -2386,17 +2441,29 @@ def _verify_unsubmitted_zero_gpu_evidence(
     if not isinstance(job, dict):
         raise ValueError(f"Bridge jobs missing primary_mail {mid!r} for {rk}")
 
-    if row.get("status") != "reconcile_needed" or job.get("status") != "reconcile_needed":
+    is_idle_reconcile = (
+        row.get("status") == "reconcile_needed"
+        and job.get("status") == "reconcile_needed"
+        and row.get("zero_side_effect_archived") is not True
+        and job.get("zero_side_effect_archived") is not True
+    )
+    idempotent_archived = (
+        (not require_unmarked)
+        and row.get("status") == "done"
+        and job.get("status") == "done"
+        and row.get("zero_side_effect_archived") is True
+        and job.get("zero_side_effect_archived") is True
+    )
+    if not (is_idle_reconcile or idempotent_archived):
         raise ValueError(
-            f"request {rk} is not idle reconcile_needed (row={row.get('status')!r}, job={job.get('status')!r})"
+            f"request {rk} is not idle reconcile_needed (row={row.get('status')!r}, job={job.get('status')!r}, "
+            f"zero_side_effect_archived={row.get('zero_side_effect_archived')!r})"
         )
     if job.get("pid") is not None or job.get("worker_pid") is not None:
         raise ValueError(f"request {rk} still has live pid/worker_pid")
     for forbidden_k in ("reconciled_harvest", "reconciled_science_harvest"):
         if row.get(forbidden_k) is not None or job.get(forbidden_k) is not None:
             raise ValueError(f"request {rk} already carries {forbidden_k}; cannot mark unsubmitted zero-GPU")
-    if row.get("zero_side_effect_archived") is True or job.get("zero_side_effect_archived") is True:
-        raise ValueError(f"request {rk} is already zero_side_effect_archived")
 
     contract = job.get("contract")
     if not isinstance(contract, dict):
@@ -2423,9 +2490,16 @@ def _verify_unsubmitted_zero_gpu_evidence(
         raise ValueError(f"request {rk} failed Bridge identity/attempt binding verification")
 
     rc = job.get("rc")
-    if type(rc) is not int or rc == 0 or rc in _UNSUBMITTED_FORBIDDEN_TIMEOUT_RCS:
+    rc_valid = (
+        type(rc) is int
+        and (
+            (rc > 0 and rc not in _UNSUBMITTED_FORBIDDEN_POSITIVE_RCS)
+            or rc == CLI_START_TRANSIENT
+        )
+    )
+    if not rc_valid:
         raise ValueError(
-            f"request {rk} requires non-zero non-timeout exit code rc (got {rc!r}; timeout/killed rc={sorted(_UNSUBMITTED_FORBIDDEN_TIMEOUT_RCS)} forbidden)"
+            f"request {rk} requires positive non-abort exit code or CLI_START_TRANSIENT ({CLI_START_TRANSIENT}), got rc={rc!r}"
         )
 
     row_ag = row.get("actual_gpuh")
@@ -2484,14 +2558,49 @@ def _verify_unsubmitted_zero_gpu_evidence(
             for h_e in (cstate.get("handoffs") or [])
             if isinstance(h_e, dict) and h_e.get("to")
         ]
+        role_id_vals: list[str] = []
+        for role_fn in ("early_auditor_id.txt", "lead_controller_id.txt"):
+            rf_p = QUEUE_DIR / role_fn
+            if os.path.lexists(rf_p):
+                if not rf_p.is_file() or rf_p.resolve() != rf_p:
+                    raise ValueError(f"role binding file {role_fn} is redirected or unreadable")
+                rv = rf_p.read_text(encoding="utf-8-sig").strip()
+                if rv:
+                    role_id_vals.append(rv)
+        lanes_p = QUEUE_DIR / "nv_lanes.json"
+        if os.path.lexists(lanes_p):
+            if not lanes_p.is_file() or lanes_p.resolve() != lanes_p:
+                raise ValueError("nv_lanes.json is redirected or unreadable")
+
+            def _no_dup_lanes(pairs):
+                out = {}
+                for k, v in pairs:
+                    if k in out:
+                        raise ValueError(f"duplicate JSON key {k!r} in nv_lanes.json")
+                    out[k] = v
+                return out
+
+            try:
+                lanes_raw = json.loads(lanes_p.read_text(encoding="utf-8-sig"), object_pairs_hook=_no_dup_lanes)
+            except (OSError, ValueError) as exc:
+                raise ValueError(f"nv_lanes.json is unreadable or malformed: {exc}") from None
+            if isinstance(lanes_raw, list):
+                lanes_list = lanes_raw
+            elif isinstance(lanes_raw, dict) and isinstance(lanes_raw.get("lanes"), list):
+                lanes_list = lanes_raw["lanes"]
+            else:
+                raise ValueError("nv_lanes.json has malformed lanes list")
+            for ln in lanes_list:
+                if isinstance(ln, dict) and ln.get("active", True) is True and ln.get("cid"):
+                    role_id_vals.append(str(ln["cid"]).strip())
         forbidden_cids = {
             str(x).strip() for x in (
                 pack_st.get("owner"), pack_st.get("direction_session"),
-                cstate.get("executor"), cstate.get("hub"), *handoff_tos,
+                cstate.get("executor"), cstate.get("hub"), *handoff_tos, *role_id_vals,
             ) if x
         }
         if monitor_cid in forbidden_cids:
-            raise ValueError(f"monitor session {monitor_cid!r} conflicts with topic {topic} owner/direction/executor/hub")
+            raise ValueError(f"monitor session {monitor_cid!r} conflicts with topic {topic} owner/direction/executor/hub/auditor/controller")
     srec = (cstate.get("requests") or {}).get(rk)
     if (not isinstance(srec, dict)
             or srec.get("local_handoff") != binding
@@ -2519,40 +2628,49 @@ def _verify_unsubmitted_zero_gpu_evidence(
     if hashlib.sha256(req_p.read_bytes()).hexdigest() != srec.get("request_sha256"):
         raise ValueError(f"request {rk} request.md sha256 does not match controller state.json request_sha256")
     req_dir = req_p.parent
-    for top_forbid in ("reply.json", "reply.md", "start.json", "start-denied.json"):
-        if os.path.lexists(req_dir / top_forbid):
-            raise ValueError(f"request {rk} already has {top_forbid} execution/reply marker")
     for top_child in req_dir.iterdir():
-        if top_child.name.endswith(".pending"):
-            raise ValueError(f"request {rk} already has pending reservation {top_child.name}")
+        if top_child.name not in _UNSUBMITTED_REQ_DIR_ALLOWED_NAMES:
+            raise ValueError(
+                f"request {rk} request directory contains unexpected execution/reply artifact: {top_child.name}"
+            )
+        if top_child.is_symlink() or top_child.resolve() != top_child:
+            raise ValueError(f"request {rk} request directory entry is symlink/junction: {top_child.name}")
     att_root = req_dir / "attempts"
+    seen_progress_for_cur_attempt = False
     if os.path.lexists(att_root):
         if not att_root.is_dir() or att_root.resolve() != att_root or not att_root.resolve().is_relative_to(repo_res):
             raise ValueError(f"request {rk} attempts directory is redirected or not a directory")
-        for dirpath, dirnames, filenames in os.walk(att_root, followlinks=False):
-            dp = Path(dirpath)
-            if dp.is_symlink() or dp.resolve() != dp or not dp.resolve().is_relative_to(att_root):
-                raise ValueError(f"request {rk} attempts subtree contains symlink or escape: {dp}")
-            for dname in dirnames:
-                sub_p = dp / dname
-                if sub_p.is_symlink() or sub_p.resolve() != sub_p:
-                    raise ValueError(f"request {rk} attempts subtree contains symlink/junction directory: {sub_p}")
-            for fname in filenames:
-                fp = dp / fname
-                if fp.is_symlink() or fp.resolve() != fp or not fp.resolve().is_relative_to(att_root):
-                    raise ValueError(f"request {rk} attempts subtree contains symlink file: {fp}")
-                if fname in _UNSUBMITTED_FORBIDDEN_ARTIFACT_NAMES or fname.endswith(".pending"):
-                    raise ValueError(f"request {rk} attempts subtree already contains execution artifact: {fp.relative_to(req_dir).as_posix()}")
-                if fname == "last_message.txt":
-                    if fp.read_text(encoding="utf-8-sig", errors="replace").strip():
-                        raise ValueError(f"request {rk} produced non-empty last_message.txt: {fp.relative_to(req_dir).as_posix()}")
-                elif fname == "progress.json":
-                    prog_obj = _load_json_object_strict(fp.read_bytes(), f"{rk} progress.json")
+        for att_entry in att_root.iterdir():
+            if att_entry.is_symlink() or att_entry.resolve() != att_entry or not att_entry.resolve().is_relative_to(att_root):
+                raise ValueError(f"request {rk} attempts entry is symlink/junction or escape: {att_entry.name}")
+            if not att_entry.is_dir() or not _UNSUBMITTED_ATTEMPT_DIR_RE.fullmatch(att_entry.name):
+                raise ValueError(
+                    f"request {rk} attempts directory contains unexpected entry: {att_entry.name}"
+                )
+            for child in att_entry.iterdir():
+                if child.is_symlink() or child.resolve() != child or not child.resolve().is_relative_to(att_entry):
+                    raise ValueError(
+                        f"request {rk} attempt {att_entry.name} contains symlink/junction: {child.name}"
+                    )
+                if not child.is_file() or child.name not in _UNSUBMITTED_ATTEMPT_ALLOWED_FILES:
+                    raise ValueError(
+                        f"request {rk} attempts subtree already contains unexpected execution artifact: "
+                        f"{child.relative_to(req_dir).as_posix()}"
+                    )
+                if child.name == "last_message.txt":
+                    if child.read_text(encoding="utf-8-sig", errors="replace").strip():
+                        raise ValueError(
+                            f"request {rk} produced non-empty last_message.txt: {child.relative_to(req_dir).as_posix()}"
+                        )
+                elif child.name == "progress.json":
+                    prog_obj = _load_json_object_strict(child.read_bytes(), f"{rk} progress.json")
                     if prog_obj.get("phase") != "exited":
                         raise ValueError(f"request {rk} progress.json phase={prog_obj.get('phase')!r} != 'exited'")
                     pe = prog_obj.get("progress_events")
                     if pe is not None and (type(pe) is not int or pe < 0 or pe > 1):
                         raise ValueError(f"request {rk} progress.json progress_events={pe!r} exceeds zero-tool limit (<=1)")
+                    if att_entry.name == att_id:
+                        seen_progress_for_cur_attempt = True
 
     cbatch = cstate.get("batch")
     matched_slots: list[tuple[str, dict]] = []
@@ -2566,8 +2684,21 @@ def _verify_unsubmitted_zero_gpu_evidence(
         if len(matched_slots) != 1:
             raise ValueError(f"controller active batch must contain exactly 1 slot for {rk} (found={len(matched_slots)})")
         slot_item, slot_obj = matched_slots[0]
+        completed_siblings = [
+            str(iname) for iname, sl in (cbatch.get("items") or {}).items()
+            if str(iname) != slot_item and isinstance(sl, dict) and sl.get("outcome") == "completed"
+        ]
+        if completed_siblings:
+            raise ValueError(
+                f"batch for {rk} already contains completed scientific sibling item(s) {sorted(completed_siblings)}; "
+                "ops-recover cannot archive a batch with completed items"
+            )
     else:
         if matched_slots:
+            if idempotent_archived:
+                raise ValueError(
+                    f"request {rk} cannot accept zero_side_effect_archived status before controller batch archival"
+                )
             if cstate.get("local_handoff") != binding or len(matched_slots) != 1:
                 raise ValueError(f"controller active batch slot binding invalid for {rk}")
             slot_item, slot_obj = matched_slots[0]
@@ -2614,7 +2745,8 @@ def _verify_unsubmitted_zero_gpu_evidence(
         )
 
     # Strict GPU queue check: gpu_tasks.json MUST exist, have 0 rows touching rk/att_id/mid/iso_rel,
-    # 0 active/reconcile_needed same-topic rows, and every terminal same-topic row MUST bind a REAL prior execution rk!
+    # 0 active/reconcile_needed same-topic rows (case-insensitive), and every terminal same-topic row
+    # MUST bind a REAL prior execution rk (excluding other unsubmitted-zero-GPU rks) without duplicate --task flags!
     store = QUEUE_DIR / "gpu_tasks.json"
     if not store.is_file() or store.resolve() != store:
         raise ValueError(f"gpu_tasks.json missing or redirected; cannot prove zero GPU submission for {rk}")
@@ -2623,15 +2755,30 @@ def _verify_unsubmitted_zero_gpu_evidence(
     if not isinstance(tasks, list) or not all(isinstance(t, dict) for t in tasks):
         raise ValueError("gpu_tasks.json has malformed tasks list")
 
+    topic_low = topic.lower()
+    exp_dir_rel = str((cstate.get("pack") or {}).get("experiment_dir") or "").strip().replace("\\", "/").rstrip("/")
     known_topic_exec_rks: set[str] = {
         krk for krk, krow in by_rk.items()
-        if krk != rk and isinstance(krow, dict) and krow.get("topic") == topic and krow.get("kind") == "branch_run"
+        if (krk != rk
+            and isinstance(krow, dict)
+            and str(krow.get("topic") or "").strip().lower() == topic_low
+            and krow.get("kind") == "branch_run"
+            and krow.get("monitor_verified_unsubmitted_zero_gpu") is not True)
     }
     for krk, krec in (cstate.get("requests") or {}).items():
-        if krk != rk and isinstance(krec, dict) and krec.get("role") == "execution":
+        if (krk != rk
+                and isinstance(krec, dict)
+                and krec.get("role") == "execution"
+                and (by_rk.get(krk) or {}).get("monitor_verified_unsubmitted_zero_gpu") is not True):
             known_topic_exec_rks.add(krk)
 
     rk_word_pat = re.compile(r"(?<![\w-])" + re.escape(rk) + r"(?![\w-])")
+    iso_path_pat = re.compile(r"(?<![A-Za-z0-9_.-])" + re.escape(iso_rel) + r"(?![A-Za-z0-9_.-])")
+    exp_path_pat = (
+        re.compile(r"(?<![A-Za-z0-9_.-])" + re.escape(exp_dir_rel) + r"(?![A-Za-z0-9_.-])")
+        if exp_dir_rel not in {"", "."}
+        else None
+    )
     for t in tasks:
         tid_q = t.get("id")
         cg_t = t.get("codex_general")
@@ -2646,18 +2793,27 @@ def _verify_unsubmitted_zero_gpu_evidence(
         cg_att_t = str(cg_t.get("attempt") or "").strip() if isinstance(cg_t, dict) else ""
         cg_mail_t = str(cg_t.get("mail") or "").strip() if isinstance(cg_t, dict) else ""
         note_t = str(t.get("note") or "")
-        # Cross-topic direct hits on rk / attempt_id / primary_mail / isolated_workdir (POSIX & Windows slashes)
+        note_norm = note_t.replace("\\", "/")
+        argv_norms = [tok.replace("\\", "/") for tok in argv_t]
+        # Cross-topic direct hits on rk / attempt_id / primary_mail / isolated_workdir (path-boundary safe, POSIX & Windows slashes)
         if (av_t == rk or cgr_t == rk or cg_att_t == att_id or cg_mail_t == mid
-                or rk_word_pat.search(note_t) or iso_rel in note_t.replace("\\", "/")
-                or any(rk in tok or iso_rel in tok.replace("\\", "/") for tok in argv_t)):
+                or rk_word_pat.search(note_t) or iso_path_pat.search(note_norm)
+                or any(rk_word_pat.search(tok) or iso_path_pat.search(tok_n) for tok, tok_n in zip(argv_t, argv_norms))):
             raise ValueError(f"gpu_tasks.json already records task {tid_q!r} matching {rk}")
-        cg_topic_t = str(cg_t.get("topic") or "").strip() if isinstance(cg_t, dict) else ""
-        if str(t.get("topic") or "").strip() == topic or cg_topic_t == topic:
+        cg_topic_t = str(cg_t.get("topic") or "").strip().lower() if isinstance(cg_t, dict) else ""
+        hits_exp_dir = bool(exp_path_pat is not None) and (
+            bool(exp_path_pat.search(note_norm))
+            or any(bool(exp_path_pat.search(tok_n)) for tok_n in argv_norms)
+        )
+        if str(t.get("topic") or "").strip().lower() == topic_low or cg_topic_t == topic_low or hits_exp_dir:
             if t.get("status") not in {"done", "failed", "cancelled"} or t.get("reconcile_needed") is True:
                 raise ValueError(
                     f"gpu_tasks.json has active or reconcile_needed task {tid_q!r} for topic {topic} "
                     f"(status={t.get('status')!r}, reconcile_needed={t.get('reconcile_needed')!r})"
                 )
+            task_flag_count = sum(1 for tok in argv_t if tok == "--task" or tok.startswith("--task="))
+            if task_flag_count > 1:
+                raise ValueError(f"gpu_tasks.json task {tid_q!r} has duplicate --task flag")
             opt_task = _opt_from_argv(argv_t, "--task").strip()
             if cgr_t and av_t and cgr_t != av_t:
                 raise ValueError(f"gpu_tasks.json task {tid_q!r} has conflicting argv_task/codex_general.request")
@@ -2670,9 +2826,17 @@ def _verify_unsubmitted_zero_gpu_evidence(
                     f"cannot verify {rk} submitted zero GPU work"
                 )
 
-    # Codex CLI bridge log zero-tool-execution check
+    # Codex CLI bridge log zero-tool-execution check + mandatory progress.json proof against orphaned codex child (R1-M2)
     log_p = QUEUE_DIR / LOGS / f"{mid}.log"
-    log_sha = _verify_unsubmitted_zero_gpu_log(log_p, expected_attempts=att_n, expected_attempt_id=att_id)
+    log_sha, log_meta = _verify_unsubmitted_zero_gpu_log(log_p, expected_attempts=att_n, expected_attempt_id=att_id)
+    is_prelaunch_no_child = (
+        rc == CLI_START_TRANSIENT
+        or (rc == 127 and log_meta["last_launch_io_failed"] and not log_meta["saw_turn_started"])
+    )
+    if not seen_progress_for_cur_attempt and not is_prelaunch_no_child:
+        raise ValueError(
+            f"request {rk} missing terminal attempts/{att_id}/progress.json; cannot rule out orphaned codex child"
+        )
 
     evidence_summary = {
         "schema_version": 1,
@@ -2718,10 +2882,13 @@ def verify_unsubmitted_zero_gpu_request(
         if not got_qlock:
             raise RuntimeError("GPUQ_LOCK_TIMEOUT: could not acquire gpu_tasks.lock")
         if not apply:
-            st_pre = _state()
-            _, _, ev_pre, already_pre = _verify_unsubmitted_zero_gpu_evidence(
-                st_pre, rk, repo_root, require_unmarked=True, monitor_cid=mon_cid
-            )
+            with _lock("gpt_bridge_state.lock", blocking=True) as got_slock:
+                if not got_slock:
+                    raise RuntimeError("GPTB_LOCK_TIMEOUT: could not acquire gpt_bridge_state.lock")
+                st_pre = _state()
+                _, _, ev_pre, already_pre = _verify_unsubmitted_zero_gpu_evidence(
+                    st_pre, rk, repo_root, require_unmarked=True, monitor_cid=mon_cid
+                )
             return {
                 "applied": False,
                 "already_verified": already_pre,

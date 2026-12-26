@@ -255,7 +255,7 @@ class VerifyUnsubmittedZeroGpuTests(test_general_local.LocalFlowTests):
         intr_dir.mkdir(parents=True, exist_ok=True)
         (intr_dir / "reply.json").write_text("{}", encoding="utf-8")
         try:
-            with self.assertRaisesRegex(ValueError, "execution artifact"):
+            with self.assertRaisesRegex(ValueError, "unexpected entry|execution artifact"):
                 self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=False)
         finally:
             (intr_dir / "reply.json").unlink(missing_ok=True)
@@ -264,55 +264,140 @@ class VerifyUnsubmittedZeroGpuTests(test_general_local.LocalFlowTests):
         gsub_p = att_dir / "gpu-submission.json"
         gsub_p.write_text("{}", encoding="utf-8")
         try:
-            with self.assertRaisesRegex(ValueError, "execution artifact"):
+            with self.assertRaisesRegex(ValueError, "unexpected execution artifact"):
                 self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=False)
         finally:
             gsub_p.unlink(missing_ok=True)
+
+        # R1-SF4 whitelist: prompt.stdin / harvest-receipt*.json / unexpected files in attempts/ or req_dir MUST reject!
+        for stray_p in (att_dir / "prompt.stdin", att_dir / "harvest-receipt.json", req_p.parent / "custom.tmp"):
+            stray_p.write_text("x", encoding="utf-8")
+            try:
+                with self.assertRaisesRegex(ValueError, "unexpected"):
+                    self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=False)
+            finally:
+                stray_p.unlink(missing_ok=True)
 
         prog_p = att_dir / "progress.json"
         prog_p.write_text(json.dumps({"phase": "exited", "progress_events": 2}), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "progress_events"):
             self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=False)
+        # R1-M2: missing progress.json on regular positive exit code MUST reject (rules out orphaned codex child)!
+        prog_p.unlink()
+        with self.assertRaisesRegex(ValueError, "missing terminal attempts/.*progress\\.json"):
+            self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=False)
         prog_p.write_text(json.dumps({"phase": "exited", "progress_events": 1}), encoding="utf-8")
 
-        for bad_rc in (-9, -10, -11, 0):
+        # R1-M2: reject rc=0, RUNNER_LOST rc=-1, signal rc=-15, timeout rc=-9/-10/-11, Windows 0xC000013A (3221225786)!
+        for bad_rc in (-1, -9, -10, -11, -15, 0, 3221225786):
             bs_rc = copy.deepcopy(bs_clean)
             bs_rc["jobs"][exec_mid]["rc"] = bad_rc
             self.save(self.state_path, bs_rc)
-            with self.assertRaisesRegex(ValueError, "non-zero non-timeout exit code"):
+            with self.assertRaisesRegex(ValueError, "positive non-abort exit code"):
                 self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=False)
         self.save(self.state_path, bs_clean)
 
-        # F) GPU queue hardening (P0-2): reject unattributed task, note-only cover with plan rk, forged non-existent std_rk_pat,
-        # active/running same-topic task; ALLOW terminal task bound to a REAL registered historical execution rk!
+        # R1-M2 positive prelaunch exceptions: rc=CLI_START_TRANSIENT or rc=127 + launch IO error allowed without progress.json!
+        prog_p.unlink()
+        try:
+            bs_tr = copy.deepcopy(bs_clean)
+            bs_tr["jobs"][exec_mid]["rc"] = self.host.CLI_START_TRANSIENT
+            self.save(self.state_path, bs_tr)
+            log_p.write_text(f"\n{hdr1}\nError: CreateProcess failed\n", encoding="utf-8")
+            self.assertEqual(
+                self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=False)["proof"]["rc"],
+                self.host.CLI_START_TRANSIENT,
+            )
+            bs_tr["jobs"][exec_mid]["rc"] = 127
+            self.save(self.state_path, bs_tr)
+            log_p.write_text(f"\n{hdr1}\ncodex launch or progress IO failed: FileNotFoundError\n", encoding="utf-8")
+            self.assertEqual(
+                self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=False)["proof"]["rc"],
+                127,
+            )
+        finally:
+            self.save(self.state_path, bs_clean)
+            log_p.write_text(orig_log, encoding="utf-8")
+            prog_p.write_text(json.dumps({"phase": "exited", "progress_events": 1}), encoding="utf-8")
+
+        # F) GPU queue hardening (P0-2 + R1-SF1): case-insensitive topic, duplicate --task flag, reject unsubmitted-zero-gpu historical rk,
+        # reject note-only cover / forged std_rk_pat / active same-topic task; ALLOW terminal task bound to REAL executed rk!
         qpath = self.state_path.parent / "gpu_tasks.json"
         plan_rk = next(k for k, v in st_clean["requests"].items() if v.get("role") == "plan")
+        real_other_rk = f"{self.topic}-general-execution-0001-abcdef1234"
+        unsub_other_rk = f"{self.topic}-general-execution-0000-0000000001"
+        bs_with_prior = copy.deepcopy(bs_clean)
+        bs_with_prior["by_request_key"][real_other_rk] = {
+            "primary_mail": f"local-{real_other_rk}", "topic": self.topic, "kind": "branch_run", "status": "done",
+        }
+        bs_with_prior["by_request_key"][unsub_other_rk] = {
+            "primary_mail": f"local-{unsub_other_rk}", "topic": self.topic, "kind": "branch_run",
+            "status": "done", "monitor_verified_unsubmitted_zero_gpu": True,
+        }
+        self.save(self.state_path, bs_with_prior)
         for bad_task, err_re in (
-            ({"id": "T999", "topic": self.topic, "status": "running", "argv": ["--dir", "x"]}, "active or reconcile_needed"),
+            ({"id": "T999", "topic": self.topic.lower(), "status": "running", "argv": ["--dir", "x"]}, "active or reconcile_needed"),
             ({"id": "T997", "topic": self.topic, "status": "done", "note": f"covers {plan_rk}", "argv": ["--dir", "x"]}, "unattributed task"),
             ({"id": "T996", "topic": self.topic, "status": "done", "argv_task": "NV999-99-general-execution-9999-deadbeef00"}, "unattributed task"),
             ({"id": "T995", "topic": "OTHER-01", "status": "done", "codex_general": {"attempt": att_id}}, "already records task"),
+            ({"id": "T994", "topic": self.topic, "status": "done", "argv_task": real_other_rk,
+              "argv": ["--task", real_other_rk, "--task", exec_id]}, "already records task|duplicate --task"),
+            ({"id": "T993", "topic": self.topic, "status": "done", "argv_task": real_other_rk,
+              "argv": ["--task", real_other_rk, "--task", "other_slug"]}, "duplicate --task"),
+            ({"id": "T992", "topic": self.topic, "status": "done", "argv_task": unsub_other_rk,
+              "codex_general": {"topic": self.topic, "request": unsub_other_rk}}, "unattributed task"),
         ):
             qpath.write_text(json.dumps({"version": 1, "next": 2, "tasks": [bad_task]}), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, err_re):
                 self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=False)
 
-        # Register a REAL prior execution key in Bridge by_request_key -> terminal task bound to it MUST be allowed!
-        real_other_rk = f"{self.topic}-general-execution-0001-abcdef1234"
-        bs_with_prior = copy.deepcopy(bs_clean)
-        bs_with_prior["by_request_key"][real_other_rk] = {
-            "primary_mail": f"local-{real_other_rk}", "topic": self.topic, "kind": "branch_run", "status": "done",
-        }
-        self.save(self.state_path, bs_with_prior)
-        qpath.write_text(json.dumps({"version": 1, "next": 2, "tasks": [
+        # Also verify path-boundary safety (P2-2): another topic's directory sharing a prefix (e.g. exp_dir + '_sibling') MUST NOT false-reject!
+        exp_dir_cur = st_clean["pack"]["experiment_dir"]
+        qpath.write_text(json.dumps({"version": 1, "next": 3, "tasks": [
             {"id": "T998", "topic": self.topic, "status": "done", "argv_task": real_other_rk,
              "codex_general": {"topic": self.topic, "request": real_other_rk},
              "argv": ["--task", real_other_rk]},
+            {"id": "T991", "topic": "OTHER-99", "status": "running", "argv": ["--dir", f"{exp_dir_cur}_sibling"]},
         ]}), encoding="utf-8")
         dry_other = self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=False)
         self.assertEqual(dry_other["proof"]["request"], exec_id)
         self.save(self.state_path, bs_clean)
         qpath.write_text(json.dumps({"version": 1, "next": 1, "tasks": []}), encoding="utf-8")
+
+        # F2) R1-SF2 + P2-1: monitor CID colliding with nv_lanes.json (dict or top-level list, explicit active=True OR omitted active) or early_auditor_id.txt MUST reject!
+        lanes_p = self.queue / "nv_lanes.json"
+        orig_lanes = lanes_p.read_bytes() if lanes_p.is_file() else None
+        for bad_lanes_payload in (
+            {"lanes": [{"name": "NV99", "cid": "mon-cid-unsubmitted", "active": True}]},
+            {"lanes": [{"name": "NV99", "cid": "mon-cid-unsubmitted"}]},  # omitted active defaults True
+            [{"name": "NV99", "cid": "mon-cid-unsubmitted"}],  # top-level list format
+        ):
+            lanes_p.write_text(json.dumps(bad_lanes_payload), encoding="utf-8")
+            try:
+                with mock.patch.dict(os.environ, mon_env):
+                    with self.assertRaisesRegex(ValueError, "conflicts with topic"):
+                        self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=True)
+            finally:
+                if orig_lanes is not None:
+                    lanes_p.write_bytes(orig_lanes)
+                else:
+                    lanes_p.unlink(missing_ok=True)
+        ea_p = self.queue / "early_auditor_id.txt"
+        ea_p.write_text("mon-cid-unsubmitted\n", encoding="utf-8")
+        try:
+            with mock.patch.dict(os.environ, mon_env):
+                with self.assertRaisesRegex(ValueError, "conflicts with topic"):
+                    self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=True)
+        finally:
+            ea_p.unlink(missing_ok=True)
+
+        # F3) R1-SF4: batch with completed sibling item MUST reject upfront!
+        st_sib = copy.deepcopy(st_clean)
+        st_sib["batch"]["items"]["done_sibling"] = {"status": "reported", "outcome": "completed"}
+        (area / "state.json").write_text(json.dumps(st_sib, indent=2), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "completed scientific sibling"):
+            self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=False)
+        (area / "state.json").write_text(json.dumps(st_clean, indent=2), encoding="utf-8")
 
         # G) Lock timeout fail-closed (P1-1): _lock returning False MUST raise RuntimeError!
         from contextlib import contextmanager
@@ -334,29 +419,75 @@ class VerifyUnsubmittedZeroGpuTests(test_general_local.LocalFlowTests):
             self.host.precheck_zero_cost_archived_requests([exec_id], allow_unknown_without_reply=True)
         self.save(self.state_path, bs_clean)
 
-        # I) TOCTOU protection: valid --apply followed by workdir creation before ops-recover -> MUST reject!
+        # I) Valid --apply + R1-SF3 corrupt config([]) fail-closed + R1-M1 pre-archival status='done' reject + TOCTOU workdir reject!
         with mock.patch.dict(os.environ, mon_env):
             self.host.verify_unsubmitted_zero_gpu_request(exec_id, self.repo, apply=True)
+        bs_marked = self.host._state()
+        # R1-SF3 + P0-1: corrupt gpt_bridge_config.json ([] or {"repo": ""}) MUST fail-closed;
+        # valid dict OMITTING "repo" (matching production gpt_bridge_config.json) MUST inherit REPO.resolve()!
+        cfg_p = self.queue / self.host.CONFIG_FILE
+        orig_cfg = cfg_p.read_bytes() if cfg_p.is_file() else None
+        try:
+            for bad_cfg in ("[]", '{"repo": ""}'):
+                cfg_p.write_text(bad_cfg, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "bridge config repo invalid"):
+                    self.host.precheck_zero_cost_archived_requests([exec_id], allow_unknown_without_reply=True)
+            cfg_p.write_text('{"enabled": true}', encoding="utf-8")
+            with mock.patch.object(self.host, "REPO", self.repo):
+                self.host.precheck_zero_cost_archived_requests([exec_id], allow_unknown_without_reply=True)
+        finally:
+            if orig_cfg is not None:
+                cfg_p.write_bytes(orig_cfg)
+            else:
+                cfg_p.unlink(missing_ok=True)
+        # R1-M1 negative guard: forged status='done'+zero_side_effect_archived=True BEFORE batch archival MUST reject!
+        bs_premature = copy.deepcopy(bs_marked)
+        bs_premature["by_request_key"][exec_id].update(status="done", zero_side_effect_archived=True)
+        bs_premature["jobs"][exec_mid].update(status="done", zero_side_effect_archived=True)
+        self.save(self.state_path, bs_premature)
+        with self.assertRaisesRegex(ValueError, "before controller batch archival"):
+            self.host.precheck_zero_cost_archived_requests([exec_id], allow_unknown_without_reply=True)
+        self.save(self.state_path, bs_marked)
+
+        # TOCTOU protection: workdir created after --apply MUST reject with detailed suffix!
         workdir_p.mkdir(parents=True, exist_ok=True)
         try:
             with mock.patch.dict(os.environ, mon_env):
-                with self.assertRaisesRegex(ValueError, "unknown actual_gpuh and no zero-cost proof"):
+                with self.assertRaisesRegex(ValueError, "isolated_workdir already exists"):
                     self.ctrl.ops_recover(self.topic, self.due, "toctou test", zero_side_effect_verified=True)
         finally:
             workdir_p.rmdir()
 
     def test_early_cli_crash_before_turn_started_and_cli_entrypoint(self):
-        """Allow prelaunch_retry pair + CLI crash before turn.started (rc=1, zero events) and test main() CLI subcommand."""
-        _, exec_id, _, att_id, log_p, mon_env = self._setup_unsubmitted_disconnect(budget_gpuh=0.6, log_override="placeholder")
+        """Allow prelaunch_retry pair + CRLF log + real _run_codex progress.json + R1-M1 reopen_tx crash replay + CLI entrypoint."""
+        area, exec_id, exec_mid, att_id, log_p, mon_env = self._setup_unsubmitted_disconnect(budget_gpuh=0.6, log_override="placeholder")
         h1 = _HDR_FMT.format(attempts=1, attempt_id=att_id, thread_mode="fresh")
         h2 = _HDR_FMT.format(attempts=1, attempt_id=att_id, thread_mode="fresh_prelaunch_retry")
+        # Windows CRLF (\r\n) log with prelaunch_retry pair
         early_log = (
-            f"\n{h1}\n"
-            "Error: transient process creation failure\n"
-            f"\n{h2}\n"
-            "Error: fatal TLS handshake failure before thread start\n"
+            f"\r\n{h1}\r\n"
+            "Error: transient process creation failure\r\n"
+            f"\r\n{h2}\r\n"
+            "Error: fatal TLS handshake failure before thread start\r\n"
         )
-        log_p.write_text(early_log, encoding="utf-8")
+        log_p.write_bytes(early_log.encode("utf-8"))
+
+        # Also exercise real host _run_codex writing progress.json on a non-zero failing subprocess!
+        bs_r = self.host._state()
+        req_p = Path(bs_r["jobs"][exec_mid]["request"])
+        att_dir = req_p.parent / "attempts" / att_id
+        (att_dir / "progress.json").unlink(missing_ok=True)
+        real_log_p = self.queue / self.host.LOGS / f"real-run-check-{exec_mid}.log"
+        with open(real_log_p, "wb") as lf:
+            rc_real = self.host._run_codex(
+                [sys.executable, "-c", "import sys; sys.stderr.write('TLS fail\\n'); sys.exit(1)"],
+                b"brief", lf, real_log_p, 0, dict(os.environ),
+                self.host.load_config_info()["config"], att_dir, req_p,
+            )
+        self.assertEqual(rc_real, 1)
+        self.assertTrue((att_dir / "progress.json").is_file())
+        self.assertEqual(json.loads((att_dir / "progress.json").read_text(encoding="utf-8"))["phase"], "exited")
+        real_log_p.unlink(missing_ok=True)
 
         with mock.patch.dict(os.environ, mon_env):
             buf = io.StringIO()
@@ -376,6 +507,35 @@ class VerifyUnsubmittedZeroGpuTests(test_general_local.LocalFlowTests):
             self.assertEqual(rc_app, 0)
             out_app = json.loads(buf2.getvalue())
             self.assertTrue(out_app["applied"])
+
+        # R1-M1 crash-replay regression: simulate crash AFTER reconcile_zero_cost_archived_requests wrote
+        # status='done' + zero_side_effect_archived=True, BEFORE reopen_tx.json was unlinked -> advance() replay MUST succeed!
+        tx_path = area / general_local.REOPEN_TX
+        orig_rz = self.host.reconcile_zero_cost_archived_requests
+        saved_tx_bytes: list[bytes] = []
+
+        def crash_after_bridge_write(*args, **kwargs):
+            res = orig_rz(*args, **kwargs)
+            if tx_path.is_file():
+                saved_tx_bytes.append(tx_path.read_bytes())
+            raise OSError("simulated Windows crash right before unlinking reopen_tx.json")
+
+        with mock.patch.dict(os.environ, mon_env):
+            with mock.patch.object(self.host, "reconcile_zero_cost_archived_requests", side_effect=crash_after_bridge_write):
+                with self.assertRaises(OSError):
+                    self.ctrl.ops_recover(self.topic, self.due, "crash replay test", zero_side_effect_verified=True)
+        # Confirm Bridge is already done+zero_side_effect_archived AND reopen_tx.json is still pending on disk!
+        self.assertTrue(tx_path.is_file())
+        bs_mid_crash = self.host._state()
+        self.assertEqual(bs_mid_crash["by_request_key"][exec_id]["status"], "done")
+        self.assertTrue(bs_mid_crash["by_request_key"][exec_id]["zero_side_effect_archived"])
+
+        # Replay via advance() -> _finalize_reopen_tx MUST succeed idempotently and clear reopen_tx.json!
+        self.host.tick(spawn=self.spawn)
+        self.assertFalse(tx_path.exists())
+        st_recovered = general_local.read_state(area)
+        self.assertTrue(st_recovered["pending_plan"])
+        self.assertIsNone(st_recovered["batch"])
 
 
 def load_tests(loader, tests, pattern):
