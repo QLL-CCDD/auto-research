@@ -1,0 +1,122 @@
+{
+  "version": "post_review44_v2",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 5090",
+  "strict_fp32": true,
+  "allow_tf32": false,
+  "all_6_assertions_passed": true,
+  "elapsed_s": 334.92,
+  "assertions": [
+    {
+      "name": "assert_exact_simplex_normalization_and_zero_cheat",
+      "passed": true,
+      "err_F": 2.384185791015625e-07,
+      "err_P_fp32": 1.3113021850585938e-06,
+      "err_P_fp64": 2.220446049250313e-15,
+      "shift_err_fp64_500": 1.1102230246251565e-16,
+      "mean_B_ema": 1.0,
+      "bregman_grad_at_inflated_B_plus2": 6.389036178588867,
+      "bregman_grad_at_shrunk_B_minus2": -0.8646523356437683
+    },
+    {
+      "name": "assert_exact_affine_reward_invariance_and_convex_hull",
+      "passed": true,
+      "M_inference_states": 50000,
+      "z_sphere_diff_fp32_1000x_5000": 1.430511474609375e-06,
+      "z_sphere_diff_fp64_1000x_5000": 2.6645352591003757e-15,
+      "z_mean_err": 1.1175870895385742e-08,
+      "z_norm_err": 9.5367431640625e-07,
+      "normalized_Q_hull_viol": 0.0,
+      "discounted_Q_hull_viol": 0.0
+    },
+    {
+      "name": "assert_low_value_state_ood_safety_and_antipodal_pessimism",
+      "passed": true,
+      "antipodal_pessimism": {
+        "beta_1.0": {
+          "max_Q_pos_ood": -0.716541051864624,
+          "mean_Q_pos_ood": -0.9615210890769958,
+          "max_Q_neg_ood": -0.7489950060844421,
+          "mean_Q_neg_ood": -0.9874668717384338,
+          "all_strictly_negative": true
+        },
+        "beta_2.0": {
+          "max_Q_pos_ood": -1.0596271753311157,
+          "mean_Q_pos_ood": -1.6630637645721436,
+          "max_Q_neg_ood": -1.1715939044952393,
+          "mean_Q_neg_ood": -1.7321802377700806,
+          "all_strictly_negative": true
+        }
+      },
+      "low_value_state_n_cases": 200,
+      "deprecated_barycenter_opt_rate": 0.0,
+      "deprecated_barycenter_return_ratio": 0.0,
+      "patched_pess_beta1_opt_rate": 1.0,
+      "patched_pess_beta2_opt_rate": 1.0,
+      "patched_pess_beta2_return_ratio": 1.0
+    },
+    {
+      "name": "assert_kl_bellman_gamma_contraction_and_bhattacharyya_nan_free",
+      "passed": true,
+      "max_sup_kl_contraction_excess": -2.985645412589147,
+      "tabular_tv_err_after_150_iters": 1.41095370054245e-07,
+      "bhattacharyya_diag_err_fp32": 1.1920928955078125e-06,
+      "bhattacharyya_diag_err_fp64": 3.3306690738754696e-15,
+      "eff_proto_per_state_random_init": 18.53,
+      "fp32_b_minus105_patched_grad_finite": true,
+      "fp32_b_minus105_naive_sqrt_triggered_nan": true
+    },
+    {
+      "name": "assert_rare_state_finite_batch_unbiasedness",
+      "passed": true,
+      "eps": 0.001,
+      "true_m_18_19": 155.22,
+      "true_m_19_19": 208.02,
+      "bregman_ema_N256": {
+        "m_hat_18_19": 186.76,
+        "m_hat_19_19": 237.96,
+        "rel_err_18_19": 0.2032,
+        "rel_err_19_19": 0.144,
+        "tv_mean": 0.02152,
+        "tv_rare_src": 0.04773
+      },
+      "bregman_ema_N1024": {
+        "m_hat_18_19": 173.74,
+        "m_hat_19_19": 230.92,
+        "rel_err_18_19": 0.1193,
+        "rel_err_19_19": 0.1101,
+        "tv_mean": 0.0265,
+        "tv_rare_src": 0.06593
+      },
+      "bregman_N_drift_18_19": 0.0839,
+      "bregman_N_drift_19_19": 0.0338,
+      "batch_softmax_N256": {
+        "m_hat_18_19": 169.88,
+        "m_hat_19_19": 197.74,
+        "rel_err_18_19": 0.0944,
+        "rel_err_19_19": 0.0494,
+        "tv_mean": 0.01215,
+        "tv_rare_src": 0.03198
+      },
+      "batch_softmax_N1024": {
+        "m_hat_18_19": 102.81,
+        "m_hat_19_19": 125.24,
+        "rel_err_18_19": 0.3377,
+        "rel_err_19_19": 0.398,
+        "tv_mean": 0.02839,
+        "tv_rare_src": 0.08452
+      },
+      "batch_softmax_N_drift_19_19": 0.3485
+    },
+    {
+      "name": "assert_arm_parity_and_strict_fp32",
+      "passed": true,
+      "allow_tf32_matmul": false,
+      "allow_tf32_cudnn": false,
+      "preprocess_two_stream_ntanh": true,
+      "forward_params": 4925696,
+      "backward_params": 351360,
+      "actor_params": 2331657
+    }
+  ]
+}
