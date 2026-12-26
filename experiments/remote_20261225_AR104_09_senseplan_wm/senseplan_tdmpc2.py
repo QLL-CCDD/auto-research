@@ -663,22 +663,32 @@ class SensePlanTDMPC2(nn.Module):
           2-Line Horizon-Max-VoO1 = max_{h in {0, 2, 4}} gamma^h * VoO_1(b_{t+h}^open)
         Rolls particles open-loop under mean-latent actor actions without learned Delta_cost.
         """
-        st0 = self.compute_voo1_and_stats(z_particles, sigma_accum, blind_age, single_q=True)
-        best = float(st0["voo1"].item())
-        z_m = z_particles.unsqueeze(1)  # [M, 1, D]
-        sig = float(sigma_accum.item())
+        out = self.compute_horizon_max_voo1_2line_batched(
+            z_particles.unsqueeze(0),
+            sigma_accum.view(1),
+            torch.tensor([float(blind_age)], dtype=torch.float32, device=z_particles.device),
+        )
+        return float(out[0].item())
+
+    @torch.no_grad()
+    def compute_horizon_max_voo1_2line_batched(
+        self, z_particles_b: torch.Tensor, sigma_accum_b: torch.Tensor, blind_age_b: torch.Tensor
+    ) -> torch.Tensor:
+        """Vectorized [B, M, D] version of Audit #53 P0-4 2-Line Horizon-Max-VoO1 (~20x faster)."""
+        B, M, D = z_particles_b.shape
+        age_f = blind_age_b.float()
+        st0 = self.compute_voo1_and_stats(z_particles_b, sigma_accum_b, age_f, single_q=True)
+        best = st0["voo1"].clone()  # [B]
+        z_m = z_particles_b.transpose(0, 1)  # [M, B, D]
+        sig = sigma_accum_b.clone()  # [B]
         for h in range(1, 5):
-            a_h = self.actor_mean_action(z_m.mean(dim=0))  # [1, A]
-            a_m = a_h.unsqueeze(0).expand(self.cfg.m_heads, 1, self.cfg.act_dim)
+            a_h = self.actor_mean_action(z_m.mean(dim=0))  # [B, A]
+            a_m = a_h.unsqueeze(0).expand(M, B, self.cfg.act_dim)
             z_m, _, std_m = self.step_dynamics_ensemble(z_m, a_m)
-            sig = sig + float(std_m.mean().item())
+            sig = sig + std_m.mean(dim=(0, 2))
             if h in (2, 4):
-                st_h = self.compute_voo1_and_stats(
-                    z_m.squeeze(1), torch.tensor([sig], device=z_particles.device), blind_age + h, single_q=True
-                )
-                val = (self.cfg.gamma**h) * float(st_h["voo1"].item())
-                if val > best:
-                    best = val
+                st_h = self.compute_voo1_and_stats(z_m.transpose(0, 1), sig, age_f + float(h), single_q=True)
+                best = torch.maximum(best, (self.cfg.gamma**h) * st_h["voo1"])
         return best
 
     @torch.no_grad()
@@ -1237,6 +1247,9 @@ class SensePlanTrainer:
             with torch.no_grad():
                 a_end_pi, _ = self.model.actor_sample(z_end_tgt)
                 v_end = self.model.q_scalar(z_end_tgt, a_end_pi, target=True)
+                # Keep N-step observed-endpoint target consistent with 1-step ACNO Q_obs cost offset
+                if self.acno_mode and c_obs > 0.0:
+                    v_end = v_end - float(c_obs)
             disc_vec = torch.tensor([cfg.gamma**k for k in range(max_gap)], dtype=torch.float32, device=self.device)
             step_idx = torch.arange(max_gap, device=self.device).unsqueeze(0)
             valid_steps = (step_idx < gaps.unsqueeze(1)).float()
@@ -1457,14 +1470,15 @@ def run_episode_with_arm(
             # Explicit G27 c_obs == 0 bypass (P0-1)
             if c_obs <= 0.0 and tau_override is None and dual is None:
                 return True, float(st["voo1"].item())
-            eff_c = max(float(c_obs), float(tau)) if (tau_override is not None or dual is not None) else float(c_obs)
+            # CRITICAL: eff_c is ALWAYS fixed c_obs (never polluted by threshold sweep tau_override!)
+            eff_c = float(c_obs)
             dc = float(model.delta_cost(st["z_bar"], st["psi"], st["best_a"], eff_c).item())
             voo_h = float(st["voo1"].item()) + dc
             return (voo_h > tau), voo_h
         if arm == "augmented_acno":
-            eff_c = max(float(c_obs), float(tau))
+            eff_c = float(c_obs)
             inp = torch.cat(
-                [st["z_bar"], st["psi"], torch.tensor([math.log1p(eff_c)], device=device)], dim=-1
+                [st["z_bar"], st["psi"], torch.tensor([math.log1p(max(eff_c, 0.0))], device=device)], dim=-1
             )
             q_bin = model.aug_sense_head(inp)
             sc = float((q_bin[1] - q_bin[0]).item())
@@ -1478,8 +1492,8 @@ def run_episode_with_arm(
             act = held_action.copy()
         else:
             if use_mppi:
-                sensing_frugal = (arm == "senseplan_wm") and (c_obs > 0.0 or (dual is not None) or (tau_override is not None))
-                eff_c = float(c_obs) if c_obs > 0.0 else (float(dual.tau) if dual is not None else float(tau_override or 0.0))
+                eff_c = float(c_obs)
+                sensing_frugal = (arm == "senseplan_wm") and (eff_c > 0.0)
                 a_t = model.plan_mppi(
                     z_particles, sigma_accum, float(blind_age), c_obs=eff_c, sensing_frugal=sensing_frugal
                 )
@@ -1577,6 +1591,8 @@ def run_batched_eval_episodes(
     c_obs: float = 0.0,
     tau_override: float | None = None,
     use_mppi: bool = True,
+    envs: list[ActiveSensingEnvWrapper] | None = None,
+    collect_scores: bool = False,
 ) -> dict[str, Any]:
     """
     Evaluate B = len(ep_seeds) paired CRN episodes SIMULTANEOUSLY in ONE batched GPU pass per step!
@@ -1586,18 +1602,20 @@ def run_batched_eval_episodes(
     device = model.device
     M = model.cfg.m_heads
     B = len(ep_seeds)
-    envs = [
-        ActiveSensingEnvWrapper(
-            suite_name=suite_name,
-            task_name=task_name,
-            action_repeat=action_repeat,
-            max_steps=max_steps,
-            impulse_prob=impulse_prob,
-            impulse_scale=impulse_scale,
-            seed=es,
-        )
-        for es in ep_seeds
-    ]
+    own_envs = envs is None
+    if envs is None:
+        envs = [
+            ActiveSensingEnvWrapper(
+                suite_name=suite_name,
+                task_name=task_name,
+                action_repeat=action_repeat,
+                max_steps=max_steps,
+                impulse_prob=impulse_prob,
+                impulse_scale=impulse_scale,
+                seed=es,
+            )
+            for es in ep_seeds
+        ]
     o0_list = []
     for env, es in zip(envs, ep_seeds):
         o0, _ = env.reset(es)
@@ -1615,10 +1633,12 @@ def run_batched_eval_episodes(
     active = np.ones(B, dtype=bool)
     impulses = np.zeros(B, dtype=np.int64)
     held_actions = np.zeros((B, model.cfg.act_dim), dtype=np.float32)
+    scores_trace: list[float] = []
 
     period_k = max(1, int(round(1.0 / max(target_budget, 1e-4))))
     tau = float(tau_override) if tau_override is not None else float(c_obs)
-    eff_c = max(float(c_obs), tau) if (tau_override is not None) else float(c_obs)
+    # CRITICAL: eff_c is ALWAYS fixed c_obs (never polluted by threshold sweep tau_override!)
+    eff_c = float(c_obs)
 
     for t in range(max_steps):
         if not np.any(active):
@@ -1652,6 +1672,7 @@ def run_batched_eval_episodes(
 
         # 3. Decide m_{t+1} purely from internal belief b_{t+1}^- (ZERO access to o_{t+1} or r_t!)
         if t + 1 < max_steps:
+            sc_np: np.ndarray | None = None
             if arm == "oracle_100pct":
                 do_obs_arr = np.ones(B, dtype=bool)
             elif arm == "open_loop_0pct":
@@ -1659,11 +1680,9 @@ def run_batched_eval_episodes(
             elif arm in ("periodic_k", "tacos_hold"):
                 do_obs_arr = np.full(B, ((t + 1) % period_k == 0), dtype=bool)
             elif arm == "horizon_max_voo1_2line":
-                sc_list = [
-                    model.compute_horizon_max_voo1_2line(z_pred[i], sig_pred[i : i + 1], float(age_pred[i].item()))
-                    for i in range(B)
-                ]
-                do_obs_arr = np.asarray(sc_list) > tau
+                sc_t = model.compute_horizon_max_voo1_2line_batched(z_pred, sig_pred, age_pred)
+                sc_np = sc_t.cpu().numpy()
+                do_obs_arr = sc_np > tau
             else:
                 st = model.compute_voo1_and_stats(z_pred, sig_pred, age_pred, single_q=True)
                 if arm == "pad_1line":
@@ -1686,7 +1705,10 @@ def run_batched_eval_episodes(
                     sc_t = q_bin[:, 1] - q_bin[:, 0]
                 else:
                     raise ValueError(f"Unknown arm: {arm}")
-                do_obs_arr = (sc_t > tau).cpu().numpy()
+                sc_np = sc_t.cpu().numpy()
+                do_obs_arr = sc_np > tau
+            if collect_scores and sc_np is not None:
+                scores_trace.extend(sc_np[active].tolist())
         else:
             do_obs_arr = np.zeros(B, dtype=bool)
 
@@ -1723,13 +1745,16 @@ def run_batched_eval_episodes(
             sigma_accum[idx_t] = 0.0
             blind_age[idx_t] = 0
 
-    for env in envs:
-        env.close()
+    if own_envs:
+        for env in envs:
+            env.close()
 
     rates = 100.0 * obs_counts / np.maximum(1, steps_taken - 1)
-    return {
+    net_returns = returns - float(c_obs) * obs_counts
+    out: dict[str, Any] = {
         "mean_return": float(np.mean(returns)),
         "se_return": float(np.std(returns, ddof=1) / math.sqrt(B)) if B > 1 else 0.0,
+        "mean_net_return": float(np.mean(net_returns)),
         "sr_pct": float(100.0 * np.mean(successes)),
         "mean_obs_rate_pct": float(np.mean(rates)),
         "n_episodes": int(B),
@@ -1737,3 +1762,6 @@ def run_batched_eval_episodes(
         "per_episode_returns": [round(float(x), 3) for x in returns],
         "per_episode_success": [bool(x) for x in successes],
     }
+    if collect_scores:
+        out["scores_trace"] = scores_trace
+    return out

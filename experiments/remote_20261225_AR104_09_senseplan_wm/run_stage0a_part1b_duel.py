@@ -69,6 +69,7 @@ def calibrate_threshold_for_budget(
     arm: str,
     target_budget: float,
     calib_seeds: list[int],
+    calib_envs: list[ActiveSensingEnvWrapper],
     action_repeat: int = 2,
     max_steps: int = 150,
     impulse_prob: float = 0.0,
@@ -76,48 +77,63 @@ def calibrate_threshold_for_budget(
     c_obs_hint: float = 1.0,
 ) -> float:
     """
-    Fast batched calibration of trigger threshold tau_B on disjoint calibration probe episodes
-    so EVERY threshold-based baseline runs at EXACT matched budget B!
+    Fast batched MPPI-matched calibration of trigger threshold tau_B on disjoint calibration probe
+    episodes reusing pre-created envs so EVERY threshold arm runs at EXACT matched budget B
+    under the exact MPPI state distribution!
     """
     if arm in ("oracle_100pct", "open_loop_0pct", "periodic_k", "tacos_hold"):
         return 0.0
 
-    # Collect score range quickly via 2 episodes (actor-only for fast score range)
-    env_tmp = ActiveSensingEnvWrapper(
+    # Collect score distribution under MPPI at high-obs (tau=-1e9) and blind (tau=1e9) extremes
+    r_hi = run_batched_eval_episodes(
         suite_name=suite_name,
         task_name=task_name,
+        model=model,
+        arm=arm,
+        ep_seeds=calib_seeds,
         action_repeat=action_repeat,
         max_steps=max_steps,
         impulse_prob=impulse_prob,
         impulse_scale=impulse_scale,
-        seed=calib_seeds[0],
+        target_budget=target_budget,
+        c_obs=c_obs_hint,
+        tau_override=-1e9,
+        use_mppi=True,
+        envs=calib_envs,
+        collect_scores=True,
     )
-    scores_all: list[float] = []
-    for es in calib_seeds[:3]:
-        r0 = run_episode_with_arm(
-            env_tmp, model, arm=arm, ep_seed=es, target_budget=target_budget, c_obs=c_obs_hint, tau_override=0.0, use_mppi=False
-        )
-        scores_all.extend(r0["scores_trace"])
-        r1 = run_episode_with_arm(
-            env_tmp, model, arm=arm, ep_seed=es, target_budget=target_budget, c_obs=c_obs_hint, tau_override=1e6, use_mppi=False
-        )
-        scores_all.extend(r1["scores_trace"])
-    env_tmp.close()
-
-    arr = np.asarray(scores_all, dtype=np.float64)
+    r_lo = run_batched_eval_episodes(
+        suite_name=suite_name,
+        task_name=task_name,
+        model=model,
+        arm=arm,
+        ep_seeds=calib_seeds,
+        action_repeat=action_repeat,
+        max_steps=max_steps,
+        impulse_prob=impulse_prob,
+        impulse_scale=impulse_scale,
+        target_budget=target_budget,
+        c_obs=c_obs_hint,
+        tau_override=1e9,
+        use_mppi=True,
+        envs=calib_envs,
+        collect_scores=True,
+    )
+    arr = np.asarray(r_hi.get("scores_trace", []) + r_lo.get("scores_trace", []), dtype=np.float64)
     arr = arr[np.isfinite(arr)]
     if arr.size == 0:
         return 0.0
 
-    lo = float(np.percentile(arr, 1.0))
-    hi = float(np.percentile(arr, 99.5))
+    lo = float(np.min(arr)) - 1e-4
+    hi = float(np.max(arr)) + 1e-4
     if hi <= lo + 1e-9:
         return lo
 
-    best_tau = 0.5 * (lo + hi)
+    # Warm-start at empirical (1 - B) quantile, then refine with up to 7 MPPI bisection steps
+    best_tau = float(np.percentile(arr, 100.0 * (1.0 - target_budget)))
     best_err = 1e9
-    for _ in range(7):
-        mid = 0.5 * (lo + hi)
+    for step_i in range(8):
+        mid = best_tau if step_i == 0 else 0.5 * (lo + hi)
         res_b = run_batched_eval_episodes(
             suite_name=suite_name,
             task_name=task_name,
@@ -131,17 +147,20 @@ def calibrate_threshold_for_budget(
             target_budget=target_budget,
             c_obs=c_obs_hint,
             tau_override=mid,
-            use_mppi=False,
+            use_mppi=True,
+            envs=calib_envs,
         )
         mean_rate = float(res_b["mean_obs_rate_pct"]) / 100.0
         err = abs(mean_rate - target_budget)
         if err < best_err:
             best_err = err
             best_tau = mid
+        if err <= 0.005:
+            break
         if mean_rate > target_budget:
-            lo = mid
+            lo = max(lo, mid)
         else:
-            hi = mid
+            hi = min(hi, mid)
     return float(best_tau)
 
 
@@ -203,9 +222,9 @@ def train_online_agent(
     is_dense = mode in ("oracle_100pct", "g27_c0_senseplan")
     cold_start_steps = 4500 if not is_dense else 0
     seed_steps = 2000
-    dual = DualBudgetController(target_budget=target_budget, init_tau=c_obs_train, eta=0.05)
+    dual = DualBudgetController(target_budget=target_budget, init_tau=c_obs_train, eta=0.03)
 
-    # 1. Seed episodes (strictly respecting budget B for sparse modes via P0-3 burst pairs!)
+    # 1. Seed episodes (strictly respecting budget B for sparse modes via mixed burst-pair + periodic cold start!)
     steps_done = 0
     ep_idx = 0
     burst_period = max(2, int(round(2.0 / max(target_budget, 1e-4))))
@@ -221,15 +240,17 @@ def train_online_agent(
         obs_b[0] = o0
         mask_b[0] = 1
         t_len = 0
+        use_burst_ep = (mode in ("senseplan_wm", "augmented_acno")) and (ep_idx % 2 == 1)
         for t in range(max_steps):
             a = rng.uniform(-1.0, 1.0, size=(env.act_dim,)).astype(np.float32)
             if is_dense:
                 do_obs = True
-            elif mode in ("senseplan_wm", "augmented_acno"):
-                # P0-3: burst-pair cold start at exact budget B
+            elif use_burst_ep:
+                # P0-3: burst-pair cold start at exact budget B (populates gap=1 anchors)
                 rem = (t + 1) % burst_period
                 do_obs = (rem == 0) or (rem == 1)
             else:
+                # Exact budget B periodic anchors (populates gap=10 <= max_gap=12 consistency anchors)
                 do_obs = ((t + 1) % period_k == 0)
             o_n, r_n, d_n, info = env.step_acno(a, observe_next=do_obs)
             if do_obs and o_n is not None:
@@ -245,9 +266,9 @@ def train_online_agent(
         steps_done += t_len
         ep_idx += 1
 
-    eff_c_init = 0.0 if is_dense else c_obs_train
+    eff_c_fixed = 0.0 if is_dense else float(c_obs_train)
     for _ in range(250):
-        trainer.update(buf, batch_size=128, c_obs=eff_c_init, rng=rng, train_delta_cost=(mode == "senseplan_wm"))
+        trainer.update(buf, batch_size=128, c_obs=eff_c_fixed, rng=rng, train_delta_cost=(mode == "senseplan_wm"))
 
     # 2. Online training loop (fast actor warmup first 45% then fast MPPI, batch=256 UTD=0.75)
     train_obs_rates: list[float] = []
@@ -255,29 +276,29 @@ def train_online_agent(
     mppi_start = int(0.45 * train_steps)
     while steps_done < train_steps:
         ep_seed = seed * 10000 + ep_idx
-        in_burst = (not is_dense) and (steps_done < cold_start_steps) and (mode in ("senseplan_wm", "augmented_acno"))
+        in_cold = (not is_dense) and (steps_done < cold_start_steps) and (mode in ("senseplan_wm", "augmented_acno"))
+        in_burst = in_cold and (ep_idx % 2 == 1)
         run_arm = {
             "oracle_100pct": "oracle_100pct",
             "g27_c0_senseplan": "senseplan_wm",
-            "senseplan_wm": "senseplan_wm",
+            "senseplan_wm": ("periodic_k" if (in_cold and not in_burst) else "senseplan_wm"),
             "gap_periodic": "periodic_k",
             "no_gap_consistency": "periodic_k",
-            "augmented_acno": "augmented_acno",
+            "augmented_acno": ("periodic_k" if (in_cold and not in_burst) else "augmented_acno"),
         }[mode]
 
         use_mppi_now = steps_done >= mppi_start
         if use_mppi_now:
             model.cfg.mppi_samples = 128
             model.cfg.mppi_iters = 4
-        eff_c = 0.0 if is_dense else (dual.tau if mode in ("senseplan_wm", "augmented_acno") else c_obs_train)
         res = run_episode_with_arm(
             env,
             model,
             arm=run_arm,
             ep_seed=ep_seed,
             target_budget=target_budget,
-            c_obs=eff_c,
-            dual=(dual if (mode in ("senseplan_wm", "augmented_acno") and not in_burst) else None),
+            c_obs=eff_c_fixed,
+            dual=(dual if (mode in ("senseplan_wm", "augmented_acno") and not in_cold) else None),
             burst_cold_start=in_burst,
             explore_noise=0.15 if not use_mppi_now else 0.08,
             rng=rng,
@@ -292,10 +313,11 @@ def train_online_agent(
 
         n_upd = max(1, int(res["steps"] * 0.75))
         for _ in range(n_upd):
+            # CRITICAL: train Q_obs & Delta_cost with STATIONARY fixed c_obs_train (never fluctuating dual.tau!)
             trainer.update(
                 buf,
                 batch_size=256,
-                c_obs=(0.0 if is_dense else max(eff_c, 0.05)),
+                c_obs=eff_c_fixed,
                 rng=rng,
                 train_delta_cost=(mode == "senseplan_wm"),
             )
@@ -310,10 +332,10 @@ def train_online_agent(
                     a_m = a_s.unsqueeze(0).expand(cfg.m_heads, o_s.shape[0], cfg.act_dim)
                     z_n, _, std_n = model.step_dynamics_ensemble(z_m, a_m)
                     st_n = model.compute_voo1_and_stats(z_n.transpose(0, 1), std_n.mean(dim=(0, 2)), blind_age=1.0, target_q=True)
-                    q_obs_tgt = st_n["v_obs_mean"] - max(eff_c, 0.05)
+                    q_obs_tgt = st_n["v_obs_mean"] - max(eff_c_fixed, 0.05)
                     q_bld_tgt = st_n["max_q_blind"]
                     tgt_bin = torch.stack([q_bld_tgt, q_obs_tgt], dim=-1)
-                    log_c = torch.full((o_s.shape[0], 1), math.log1p(max(eff_c, 0.05)), device=device)
+                    log_c = torch.full((o_s.shape[0], 1), math.log1p(max(eff_c_fixed, 0.05)), device=device)
                     inp_aug = torch.cat([st_n["z_bar"], st_n["psi"], log_c], dim=-1)
                 pred_bin = model.aug_sense_head(inp_aug)
                 aug_loss = F.smooth_l1_loss(pred_bin, tgt_bin)
@@ -405,11 +427,38 @@ def evaluate_task_seed_duel(
             models[mode] = m
             train_metas[mode] = meta
 
-    # Helper to evaluate one arm on a given model at exact matched budget B (10x faster batched!)
+    # Pre-create reusable calibration envs (6) and eval envs (eval_episodes) to eliminate ~29x env creation overhead!
+    calib_envs = [
+        ActiveSensingEnvWrapper(
+            suite_name=suite_name,
+            task_name=task_name,
+            action_repeat=action_repeat,
+            max_steps=max_steps,
+            impulse_prob=impulse_prob,
+            impulse_scale=impulse_scale,
+            seed=es,
+        )
+        for es in calib_seeds
+    ]
+    eval_envs = [
+        ActiveSensingEnvWrapper(
+            suite_name=suite_name,
+            task_name=task_name,
+            action_repeat=action_repeat,
+            max_steps=max_steps,
+            impulse_prob=impulse_prob,
+            impulse_scale=impulse_scale,
+            seed=es,
+        )
+        for es in eval_seeds
+    ]
+
+    # Helper to evaluate one arm on a given model at exact matched budget B (10x faster batched + reused envs!)
     def eval_arm(
         model: SensePlanTDMPC2, arm: str, budget_b: float, c_obs_hint: float = 0.0, matched_budget: bool = True
     ) -> dict[str, Any]:
         tau_b = None
+        eff_c_eval = 0.0 if not matched_budget else float(c_obs_hint)
         if matched_budget and arm not in ("oracle_100pct", "open_loop_0pct", "periodic_k", "tacos_hold"):
             tau_b = calibrate_threshold_for_budget(
                 suite_name=suite_name,
@@ -418,11 +467,12 @@ def evaluate_task_seed_duel(
                 arm=arm,
                 target_budget=budget_b,
                 calib_seeds=calib_seeds,
+                calib_envs=calib_envs,
                 action_repeat=action_repeat,
                 max_steps=max_steps,
                 impulse_prob=impulse_prob,
                 impulse_scale=impulse_scale,
-                c_obs_hint=max(c_obs_hint, 0.2),
+                c_obs_hint=eff_c_eval,
             )
         t_ev = time.perf_counter()
         out = run_batched_eval_episodes(
@@ -436,16 +486,17 @@ def evaluate_task_seed_duel(
             impulse_prob=impulse_prob,
             impulse_scale=impulse_scale,
             target_budget=budget_b,
-            c_obs=(0.0 if not matched_budget else max(c_obs_hint, 0.2)),
+            c_obs=eff_c_eval,
             tau_override=tau_b,
             use_mppi=True,
+            envs=eval_envs,
         )
         out["eval_wallclock_s"] = float(time.perf_counter() - t_ev)
         out["calibrated_tau"] = None if tau_b is None else float(tau_b)
         return out
 
-    # Table 1: Full Online Sparse-Sensing Duel at primary budget B (10%)
-    c_sp = max(train_metas["senseplan_wm"]["final_dual_tau"], c_obs_train)
+    # Table 1: Full Online Sparse-Sensing Duel at primary budget B (10%) using stationary fixed c_obs_train!
+    c_sp = float(c_obs_train)
     arms_online: dict[str, Any] = {
         "oracle_100pct": eval_arm(models["oracle_100pct"], "oracle_100pct", 1.0, c_obs_hint=0.0, matched_budget=False),
         "senseplan_wm": eval_arm(models["senseplan_wm"], "senseplan_wm", target_budget, c_obs_hint=c_sp, matched_budget=True),
@@ -491,6 +542,11 @@ def evaluate_task_seed_duel(
         "tacos_hold": eval_arm(models["senseplan_wm"], "tacos_hold", b_tight, c_obs_hint=0.0, matched_budget=True),
     }
 
+    for env in calib_envs:
+        env.close()
+    for env in eval_envs:
+        env.close()
+
     return {
         "suite": suite_name,
         "task": task_name,
@@ -535,11 +591,11 @@ def main() -> int:
 
     print(f"[Part 1B] device={device} gpu={fp32_info.get('gpu_name')} seeds={seeds} B={args.budget}", flush=True)
 
-    runs: dict[str, Any] = {}
-    for spec in task_specs:
-        tkey = f"{spec['suite']}:{spec['task']}"
-        runs[tkey] = {}
-        for s_idx, sd in enumerate(seeds):
+    runs: dict[str, Any] = {f"{spec['suite']}:{spec['task']}": {} for spec in task_specs}
+    # Seed-outer, task-inner order: completes BOTH suites on seed=101 first (~1.4 GPUh) before seed=102!
+    for s_idx, sd in enumerate(seeds):
+        for spec in task_specs:
+            tkey = f"{spec['suite']}:{spec['task']}"
             print(f"\n[Part 1B] === {tkey} | probe_seed={sd} ===", flush=True)
             res = evaluate_task_seed_duel(
                 suite_name=spec["suite"],
