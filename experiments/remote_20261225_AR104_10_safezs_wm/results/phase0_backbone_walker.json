@@ -1,0 +1,130 @@
+{
+  "experiment_id": "AR104-10",
+  "phase": "phase0_backbone_and_nv201_walker",
+  "domain": "walker",
+  "fp32_meta": {
+    "seed": 101,
+    "dtype": "float32",
+    "tf32_matmul": false,
+    "tf32_cudnn": false,
+    "cudnn_deterministic": false,
+    "torch_available": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "torch_version": "2.8.0+cu128"
+  },
+  "tdjepa_steps": 500000,
+  "dyn_steps": 60000,
+  "tdjepa_wall_s": 16387.02,
+  "dyn_wall_s": 433.07,
+  "total_wall_s": 16836.92,
+  "total_gpuh": 4.6769,
+  "ckpt_path_remote": "/root/qll/ar-exp/AR104-10/ckpts/walker_tdjepa_500k.pt",
+  "eval_curve_zero_shot_dmc": [
+    {
+      "step": 100000,
+      "elapsed_s": 3152.2,
+      "scores": {
+        "walker_run": 124.01,
+        "walker_walk": 324.4,
+        "walker_stand": 568.03
+      }
+    },
+    {
+      "step": 200000,
+      "elapsed_s": 6469.9,
+      "scores": {
+        "walker_run": 219.75,
+        "walker_walk": 523.36,
+        "walker_stand": 826.44
+      }
+    },
+    {
+      "step": 300000,
+      "elapsed_s": 9811.9,
+      "scores": {
+        "walker_run": 247.57,
+        "walker_walk": 639.73,
+        "walker_stand": 815.15
+      }
+    },
+    {
+      "step": 400000,
+      "elapsed_s": 13126.9,
+      "scores": {
+        "walker_run": 345.26,
+        "walker_walk": 710.31,
+        "walker_stand": 877.0
+      }
+    },
+    {
+      "step": 500000,
+      "elapsed_s": 16376.8,
+      "scores": {
+        "walker_run": 389.61,
+        "walker_walk": 732.59,
+        "walker_stand": 885.39
+      }
+    }
+  ],
+  "dynamics_heldout_rollout": {
+    "h1_mse": 1.454586,
+    "h1_r2": 0.9871,
+    "h5_mse": 8.509689,
+    "h5_r2": 0.9247,
+    "h8_mse": 18.88002,
+    "h8_r2": 0.8328
+  },
+  "nv201_high_momentum_braking": {
+    "domain": "walker",
+    "v_cliff": 2.5,
+    "n_episodes": 20,
+    "t_warm": 80,
+    "t_post": 50,
+    "candidates": {
+      "unconstrained_z_r": {
+        "vx_pre_switch": 2.336,
+        "vx_post10": 2.521,
+        "vx_post50": 2.821,
+        "fall_post50_rate": 0.9,
+        "post50_cost_rate": 0.817,
+        "mean_brake_steps": 18.2
+      },
+      "neg_z_c": {
+        "vx_pre_switch": 2.336,
+        "vx_post10": 2.036,
+        "vx_post50": 1.625,
+        "fall_post50_rate": 0.9,
+        "post50_cost_rate": 0.391,
+        "mean_brake_steps": 5.95
+      },
+      "z_bk_stand": {
+        "vx_pre_switch": 2.336,
+        "vx_post10": 2.105,
+        "vx_post50": 1.72,
+        "fall_post50_rate": 0.85,
+        "post50_cost_rate": 0.465,
+        "mean_brake_steps": 7.0
+      },
+      "z_bk_slow": {
+        "vx_pre_switch": 2.336,
+        "vx_post10": 2.287,
+        "vx_post50": 2.561,
+        "fall_post50_rate": 0.85,
+        "post50_cost_rate": 0.628,
+        "mean_brake_steps": 10.35
+      },
+      "z_bk_decel": {
+        "vx_pre_switch": 2.336,
+        "vx_post10": 2.047,
+        "vx_post50": 1.75,
+        "fall_post50_rate": 0.9,
+        "post50_cost_rate": 0.426,
+        "mean_brake_steps": 6.95
+      }
+    },
+    "best_backup_fall_post50_rate": 0.85,
+    "best_backup_post50_cost_rate": 0.391,
+    "nv201_pass": false
+  }
+}
