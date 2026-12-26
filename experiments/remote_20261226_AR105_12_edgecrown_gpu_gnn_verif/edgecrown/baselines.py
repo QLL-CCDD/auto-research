@@ -1061,6 +1061,10 @@ def _baseline_worker(inst: VerificationInstance) -> BaselineResult:
         raise ValueError(method)
 
 
+def _bl_warmup_ping(x: int) -> int:
+    return int(torch.ones((2, 2), dtype=torch.float32).sum().item()) + x
+
+
 def run_cpu16_baseline_batch(
     method: str,
     insts: list[VerificationInstance],
@@ -1070,7 +1074,7 @@ def run_cpu16_baseline_batch(
     num_workers: int = 16,
     full_data: Optional[Data] = None,
 ) -> tuple[list[BaselineResult], float]:
-    """Run a CPU baseline across N instances in parallel on 16 CPU cores."""
+    """Warm zero-spawn 16-core CPU baseline pool (pre-warms all 16 workers BEFORE t0!)."""
     import multiprocessing as mp
 
     torch.multiprocessing.set_sharing_strategy("file_system")
@@ -1078,7 +1082,6 @@ def run_cpu16_baseline_batch(
     model_cpu.eval()
     w_cpu = weights.to(torch.device("cpu"), torch.float32)
     full_cpu = full_data.cpu() if full_data is not None else None
-    t0 = time.perf_counter()
     ctx = mp.get_context("spawn")
     with ProcessPoolExecutor(
         max_workers=num_workers,
@@ -1086,8 +1089,11 @@ def run_cpu16_baseline_batch(
         initializer=_init_baseline_worker,
         initargs=(method, model_cpu, w_cpu, time_limit, full_cpu),
     ) as ex:
+        # Warmup barrier: all 16 workers spawned & initialized BEFORE timing starts!
+        _ = list(ex.map(_bl_warmup_ping, range(num_workers)))
+        t0 = time.perf_counter()
         results = list(ex.map(_baseline_worker, insts))
-    total_wall = time.perf_counter() - t0
+        total_wall = time.perf_counter() - t0
     return results, total_wall
 
 

@@ -188,23 +188,89 @@ def _check_primal_candidates(
     deltas_cand: torch.Tensor,  # [C, M]
     full_data: Optional[Data],
 ) -> Optional[tuple[list[int], dict[str, Any]]]:
-    """Fast batched exact forward check on candidates, then strict unmodified PyG verification."""
+    """Fast batched FP32 screen on candidates, then exact FP64 + unmodified PyG verification."""
     if deltas_cand.numel() == 0:
         return None
-    # Deduplicate rows on CPU/GPU quickly
-    margins = exact_margin_batch_gpu(weights, inst, deltas_cand, dtype=torch.float64)
-    min_val, min_idx = torch.min(margins, dim=0)
-    if float(min_val.item()) <= 1e-5:
-        # Check any candidate <= 1e-5 directly through unmodified PyTorch Geometric!
-        bad_indices = (margins <= 1e-5).nonzero(as_tuple=False).view(-1).tolist()
-        # Sort by lowest margin first
-        bad_indices.sort(key=lambda idx: float(margins[idx].item()))
+    margins32 = exact_margin_batch_gpu(weights, inst, deltas_cand, dtype=torch.float32)
+    min_val = float(torch.min(margins32).item())
+    if min_val <= 1e-2:
+        bad_indices = (margins32 <= 1e-2).nonzero(as_tuple=False).view(-1).tolist()
+        bad_indices.sort(key=lambda idx: float(margins32[idx].item()))
         for idx in bad_indices[:8]:
             d_vec = deltas_cand[idx].detach().cpu()
-            chk = verify_witness_unmodified_pyg(model, inst, d_vec, full_data=full_data)
-            if chk["valid_counterexample"]:
-                return [int(round(x)) for x in d_vec.tolist()], chk
+            m64 = exact_margin_fp64(weights, inst, d_vec.to(torch.float64))
+            if m64 <= 1e-5:
+                chk = verify_witness_unmodified_pyg(model, inst, d_vec, full_data=full_data)
+                if chk["valid_counterexample"]:
+                    return [int(round(x)) for x in d_vec.tolist()], chk
     return None
+
+
+@torch.no_grad()
+def _batched_primal_screen_packed_gpu(
+    b_sub: BatchedInstances,
+    weights: ExtractedWeights,
+    deltas: torch.Tensor,  # [C, M] float32
+) -> torch.Tensor:
+    """Single vectorized FP32 GPU forward pass across C subdomains from DIFFERENT instances simultaneously!"""
+    device = deltas.device
+    dtype = torch.float32
+    w = weights.to(device=device, dtype=dtype)
+    C, N, M = b_sub.B, b_sub.N, b_sub.M
+    A = b_sub.A0.clone()
+    b2 = torch.arange(C, device=device).unsqueeze(1).expand(C, M)
+    vals = b_sub.cand_a0 + b_sub.cand_sign * deltas
+    if b_sub.cand_valid.any():
+        vb = b2[b_sub.cand_valid]
+        vu = b_sub.cand_u[b_sub.cand_valid]
+        vv = b_sub.cand_v[b_sub.cand_valid]
+        va = vals[b_sub.cand_valid]
+        A[vb, vu, vv] = va
+        A[vb, vv, vu] = va
+
+    eye = torch.eye(N, device=device, dtype=dtype).unsqueeze(0)
+    if w.arch == "gcn":
+        deg = A.sum(dim=2) + b_sub.ext_deg + 1.0
+        inv_sqrt = deg.pow(-0.5)
+        P = inv_sqrt.unsqueeze(2) * (A + eye) * inv_sqrt.unsqueeze(1)
+        H1 = torch.relu(torch.matmul(P, torch.matmul(b_sub.X, w.W1.t())) + w.b1)
+        Z2 = torch.matmul(P, torch.matmul(H1, w.W2.t())) + w.b2
+        if w.W3 is not None:
+            Z_last = torch.matmul(P, torch.matmul(torch.relu(Z2), w.W3.t())) + w.b3
+        else:
+            Z_last = Z2
+    elif w.arch == "sage":
+        deg = A.sum(dim=2) + b_sub.ext_deg
+        inv_deg = torch.where(deg > 0.0, 1.0 / deg, torch.zeros_like(deg))
+        P = inv_deg.unsqueeze(2) * A
+        H1 = torch.relu(torch.matmul(torch.matmul(P, b_sub.X), w.W1.t()) + torch.matmul(b_sub.X, w.W1_root.t()) + w.b1)
+        Z2 = torch.matmul(torch.matmul(P, H1), w.W2.t()) + torch.matmul(H1, w.W2_root.t()) + w.b2
+        if w.W3 is not None:
+            H2 = torch.relu(Z2)
+            Z_last = torch.matmul(torch.matmul(P, H2), w.W3.t()) + torch.matmul(H2, w.W3_root.t()) + w.b3
+        else:
+            Z_last = Z2
+    elif w.arch == "gin":
+        M1 = A + (1.0 + w.eps1) * eye
+        M2 = A + (1.0 + w.eps2) * eye
+        H1 = torch.relu(torch.matmul(torch.matmul(M1, b_sub.X), w.W1.t()) + w.b1)
+        Z2 = torch.matmul(torch.matmul(M2, H1), w.W2.t()) + w.b2
+        if w.W3 is not None:
+            M3 = A + (1.0 + w.eps3) * eye
+            Z_last = torch.matmul(torch.matmul(M3, torch.relu(Z2)), w.W3.t()) + w.b3
+        else:
+            Z_last = Z2
+    else:
+        raise ValueError(w.arch)
+
+    c_ar = torch.arange(C, device=device)
+    if w.task_type == "graph":
+        H_out = torch.relu(Z_last) if (w.relu_after_conv2 and w.W3 is None) else Z_last
+        H_out = H_out * b_sub.node_mask.unsqueeze(2)
+        logits = torch.matmul(H_out.sum(dim=1), w.W_out.t()) + w.b_out
+    else:
+        logits = Z_last[c_ar, b_sub.target_node]
+    return logits[c_ar, b_sub.target_class] - logits[c_ar, b_sub.alt_class]
 
 
 def verify_instance_bab(
@@ -591,18 +657,44 @@ def verify_batch_multi_instance_gpu(
     if K == 0:
         return [], 0.0
 
-    # Group instances by similar size buckets to avoid wasting padding on one huge outlier graph
-    # (Sort by N*M ONLY for padding bucket assignment — NEVER outcome-based!)
+    # Global wavefront packing: launch up to 128 instances in ONE shared GPU pool when N_max <= 80
+    # (saturates RTX 4090 SMs without sequential bucket overhead!), and switch to size-homogeneous
+    # adaptive bucketing ONLY when extreme power-law hub graphs (N_max > 80 and N_max/N_min > 2) exist!
     order = sorted(range(K), key=lambda i: (insts[i].X.size(0), insts[i].cand_u.numel()))
-    bucket_size = min(32, K)
-    results_map: dict[int, VerifyResult] = {}
+    n_min_all = int(insts[order[0]].X.size(0))
+    n_max_all = int(insts[order[-1]].X.size(0))
+    buckets: list[list[int]] = []
+    if n_max_all <= 80 or n_max_all <= max(32, 2 * n_min_all):
+        bucket_size = min(128, K)
+        for start in range(0, K, bucket_size):
+            buckets.append(order[start : start + bucket_size])
+    else:
+        cur_b: list[int] = []
+        min_n = 0
+        for idx in order:
+            n_i = int(insts[idx].X.size(0))
+            if not cur_b:
+                cur_b = [idx]; min_n = n_i
+            elif n_i <= max(64, int(1.65 * min_n)) and len(cur_b) < 64:
+                cur_b.append(idx)
+            else:
+                buckets.append(cur_b)
+                cur_b = [idx]; min_n = n_i
+        if cur_b:
+            buckets.append(cur_b)
 
-    for start in range(0, K, bucket_size):
-        b_indices = order[start : start + bucket_size]
+    results_map: dict[int, VerifyResult] = {}
+    rem_insts = K
+    for b_indices in buckets:
         b_insts = [insts[i] for i in b_indices]
-        b_res = _solve_bucket_gpu(b_insts, model, weights, cfg, device, full_data)
+        rem_time = max(0.5, cfg.timeout_s - (time.perf_counter() - t0))
+        # Fair rolling batch time budget: fast buckets roll unused time forward to larger buckets
+        b_timeout = max(1.0, rem_time * (len(b_insts) / max(rem_insts, 1))) if len(buckets) > 1 else cfg.timeout_s
+        b_cfg = BaBConfig(**{**cfg.__dict__, "timeout_s": b_timeout})
+        b_res = _solve_bucket_gpu(b_insts, model, weights, b_cfg, device, full_data)
         for orig_i, res in zip(b_indices, b_res):
             results_map[orig_i] = res
+        rem_insts -= len(b_insts)
 
     if device.type == "cuda":
         torch.cuda.synchronize(device)
@@ -618,13 +710,15 @@ def _solve_bucket_gpu(
     device: torch.device,
     full_data: Optional[Data],
 ) -> list[VerifyResult]:
-    """Simultaneously verify a bucket of K instances in one shared GPU subdomain pool."""
+    """Simultaneously verify a global wavefront of K instances in one shared GPU subdomain pool,
+    using batched FP32 primal screening, deferred batched FP64 outward-rounded verification,
+    zero per-instance Python sync loops, and exact fp64_cert_time_s telemetry.
+    """
     K = len(insts)
     t_start = time.perf_counter()
     packed = pack_instances(insts, device=device, dtype=torch.float32)
     N, M = packed.N, packed.M
 
-    # Build initial root subdomains across all K instances
     owner_list: list[int] = []
     tdeg_list: list[int] = []
     for k_i, inst in enumerate(insts):
@@ -648,6 +742,7 @@ def _solve_bucket_gpu(
     final_lbs = [-1e9] * K
     bab_nodes = [0] * K
     fp64_certs = [0] * K
+    fp64_times = [0.0] * K
     witnesses: list[Optional[list[int]]] = [None] * K
     witness_chks: list[Optional[dict[str, Any]]] = [None] * K
     solve_times = [0.0] * K
@@ -655,43 +750,93 @@ def _solve_bucket_gpu(
     for k_i in owner_list:
         bab_nodes[k_i] += 1
 
-    # Evaluate root batch (chunk if S > cfg.batch_size)
+    def _screen_and_verify_batch(
+        owners_t: torch.Tensor,
+        b_sub: BatchedInstances,
+        deltas_t: torch.Tensor,
+    ) -> None:
+        if deltas_t.size(0) == 0:
+            return
+        m32 = _batched_primal_screen_packed_gpu(b_sub, weights, deltas_t)
+        hits = (m32 <= 1e-2).nonzero(as_tuple=False).view(-1)
+        if hits.numel() == 0:
+            return
+        # Sort candidate hits by lowest margin first; confirm each owner at most once!
+        h_vals = m32[hits].cpu().tolist()
+        h_rows = hits.cpu().tolist()
+        h_owners = owners_t[hits].cpu().tolist()
+        for _mv, r_idx, k_i in sorted(zip(h_vals, h_rows, h_owners)):
+            if status[k_i] != "OPEN":
+                continue
+            m_k = insts[k_i].cand_u.numel()
+            d_vec = deltas_t[r_idx, :m_k].detach().cpu()
+            m64 = exact_margin_fp64(weights, insts[k_i], d_vec.to(torch.float64))
+            if m64 <= 1e-5:
+                chk = verify_witness_unmodified_pyg(model, insts[k_i], d_vec, full_data=full_data)
+                if chk["valid_counterexample"]:
+                    status[k_i] = "VULNERABLE"
+                    witnesses[k_i] = [int(round(x)) for x in d_vec.tolist()]
+                    witness_chks[k_i] = chk
+                    solve_times[k_i] = time.perf_counter() - t_start
+
+    # Evaluate root batch
     b_root = packed.gather(owner)
     root_out = evaluate_bounds_batch(
         b_root, weights, init_state, init_Q, init_q, init_tdeg,
         mode=cfg.mode, opt_steps=cfg.root_opt_steps, opt_lr=cfg.opt_lr, fixed_mu=cfg.fixed_mu,
-    )
-    root_cert_lb, root_inf = certify_batch_fp64_outward(
-        b_root, weights, root_out.contracted_state, init_Q, init_q, init_tdeg, root_out.dual, mode=cfg.mode
+        use_l2_crown=cfg.use_l2_crown,
     )
 
-    # Record per-instance root LB & check primal candidates
+    # Timed root FP64 outward-rounded certificate ONLY on prunable candidates (lb > prune_margin_eps)!
+    # Non-pruned root rows stay in the open BaB pool (never pruned without FP64 certificate).
+    root_inf = root_out.infeasible.clone()
+    root_cert_lb = root_out.lb.to(torch.float64) - 1e-3  # conservative placeholder for unpruned rows
+    root_cand_prune = (~root_inf) & (root_out.lb > cfg.prune_margin_eps)
+    if root_cand_prune.any():
+        rp_idx = root_cand_prune.nonzero(as_tuple=False).view(-1)
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+        t_fp = time.perf_counter()
+        rp_cert_lb, rp_inf = certify_batch_fp64_outward(
+            b_root.gather(rp_idx), weights, root_out.contracted_state[rp_idx],
+            init_Q[rp_idx], init_q[rp_idx], init_tdeg[rp_idx], root_out.dual.gather(rp_idx),
+            mode=cfg.mode, use_l2_crown=cfg.use_l2_crown,
+        )
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+        dt_root_fp = time.perf_counter() - t_fp
+        rp_counts = torch.bincount(owner[rp_idx], minlength=K).cpu().tolist()
+        rp_tot = max(int(rp_idx.numel()), 1)
+        for k_i in range(K):
+            if rp_counts[k_i] > 0:
+                fp64_times[k_i] += dt_root_fp * (rp_counts[k_i] / rp_tot)
+        root_cert_lb[rp_idx] = rp_cert_lb
+        root_inf[rp_idx] = root_inf[rp_idx] | rp_inf
+
+    # Vectorized primal check at root (base + dual-greedy in ONE GPU call!)
     b_del, g_del = _extract_dual_greedy_deltas(root_out.contracted_state, root_out.g_edge, init_Q, init_q, b_root)
-    for k_i in range(K):
-        rows = (owner == k_i).nonzero(as_tuple=False).view(-1)
-        feas = ~root_inf[rows]
-        root_lbs[k_i] = float(root_cert_lb[rows][feas].min().item()) if feas.any() else 1e9
-        m_k = insts[k_i].cand_u.numel()
-        if m_k > 0:
-            cands = torch.cat([b_del[rows, :m_k], g_del[rows, :m_k]], dim=0)
-            w_res = _check_primal_candidates(insts[k_i], model, weights, cands, full_data)
-            if w_res is not None:
-                status[k_i] = "VULNERABLE"
-                witnesses[k_i], witness_chks[k_i] = w_res
-                solve_times[k_i] = time.perf_counter() - t_start
+    _screen_and_verify_batch(
+        torch.cat([owner, owner], dim=0),
+        packed.gather(torch.cat([owner, owner], dim=0)),
+        torch.cat([b_del, g_del], dim=0),
+    )
+
+    rc_cpu = root_cert_lb.cpu().tolist()
+    ri_cpu = root_inf.cpu().tolist()
+    for row, k_i in enumerate(owner_list):
+        if not ri_cpu[row]:
+            if rc_cpu[row] < root_lbs[k_i]:
+                root_lbs[k_i] = rc_cpu[row]
+            if status[k_i] == "OPEN" and rc_cpu[row] > cfg.prune_margin_eps:
+                fp64_certs[k_i] += 1
 
     pruned_root = root_inf | (root_cert_lb > cfg.prune_margin_eps)
-    for row in range(S):
-        k_i = owner_list[row]
-        if status[k_i] == "OPEN" and bool(((~root_inf[row]) & (root_cert_lb[row] > cfg.prune_margin_eps)).item()):
-            fp64_certs[k_i] += 1
-
-    # Keep only open rows belonging to OPEN instances
     alive_inst_mask = torch.tensor([status[k] == "OPEN" for k in range(K)], dtype=torch.bool, device=device)
     keep = (~pruned_root) & alive_inst_mask[owner]
 
+    rem_counts = torch.bincount(owner[keep], minlength=K).cpu().tolist() if keep.any() else [0] * K
     for k_i in range(K):
-        if status[k_i] == "OPEN" and not (keep & (owner == k_i)).any():
+        if status[k_i] == "OPEN" and rem_counts[k_i] == 0:
             status[k_i] = "ROBUST"
             final_lbs[k_i] = max(root_lbs[k_i], cfg.prune_margin_eps)
             solve_times[k_i] = time.perf_counter() - t_start
@@ -705,73 +850,165 @@ def _solve_bucket_gpu(
     pool_g = root_out.g_edge[keep]
     pool_dual = root_out.dual.gather(keep.nonzero(as_tuple=False).view(-1))
 
+    # Deferred batched FP64 certificate queue (flushed in batches >= 256 or before declaring ROBUST)
+    def_chunks: list[tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, DualParams]] = []
+    def_total = 0
+
+    def _concat_pool(
+        add_owner: torch.Tensor, add_state: torch.Tensor, add_Q: torch.Tensor,
+        add_q: torch.Tensor, add_tdeg: torch.Tensor, add_lb: torch.Tensor,
+        add_g: torch.Tensor, add_dual: DualParams,
+    ) -> None:
+        nonlocal pool_owner, pool_state, pool_Q, pool_q, pool_tdeg, pool_lb, pool_g, pool_dual
+        if add_owner.numel() == 0:
+            return
+        if pool_state.size(0) == 0:
+            pool_owner, pool_state, pool_Q, pool_q, pool_tdeg, pool_lb, pool_g, pool_dual = (
+                add_owner, add_state, add_Q, add_q, add_tdeg, add_lb, add_g, add_dual
+            )
+        else:
+            pool_owner = torch.cat([pool_owner, add_owner], dim=0)
+            pool_state = torch.cat([pool_state, add_state], dim=0)
+            pool_Q = torch.cat([pool_Q, add_Q], dim=0)
+            pool_q = torch.cat([pool_q, add_q], dim=0)
+            pool_tdeg = torch.cat([pool_tdeg, add_tdeg], dim=0)
+            pool_lb = torch.cat([pool_lb, add_lb], dim=0)
+            pool_g = torch.cat([pool_g, add_g], dim=0)
+            pool_dual = DualParams(
+                alpha1=torch.cat([pool_dual.alpha1, add_dual.alpha1], dim=0),
+                alpha2=None if pool_dual.alpha2 is None else torch.cat([pool_dual.alpha2, add_dual.alpha2], dim=0),
+                mu_lo=torch.cat([pool_dual.mu_lo, add_dual.mu_lo], dim=0),
+                mu_hi=torch.cat([pool_dual.mu_hi, add_dual.mu_hi], dim=0),
+                lam_u=torch.cat([pool_dual.lam_u, add_dual.lam_u], dim=0),
+                nu=torch.cat([pool_dual.nu, add_dual.nu], dim=0),
+            )
+
+    def _flush_deferred_fp64() -> None:
+        nonlocal def_chunks, def_total
+        if def_total == 0:
+            return
+        d_owner = torch.cat([c[0] for c in def_chunks], dim=0)
+        d_state = torch.cat([c[1] for c in def_chunks], dim=0)
+        d_Q = torch.cat([c[2] for c in def_chunks], dim=0)
+        d_q = torch.cat([c[3] for c in def_chunks], dim=0)
+        d_tdeg = torch.cat([c[4] for c in def_chunks], dim=0)
+        d_lb = torch.cat([c[5] for c in def_chunks], dim=0)
+        d_g = torch.cat([c[6] for c in def_chunks], dim=0)
+        d_dual = DualParams(
+            alpha1=torch.cat([c[7].alpha1 for c in def_chunks], dim=0),
+            alpha2=None if def_chunks[0][7].alpha2 is None else torch.cat([c[7].alpha2 for c in def_chunks], dim=0),
+            mu_lo=torch.cat([c[7].mu_lo for c in def_chunks], dim=0),
+            mu_hi=torch.cat([c[7].mu_hi for c in def_chunks], dim=0),
+            lam_u=torch.cat([c[7].lam_u for c in def_chunks], dim=0),
+            nu=torch.cat([c[7].nu for c in def_chunks], dim=0),
+        )
+        def_chunks = []
+        def_total = 0
+
+        # Filter to still-OPEN instances
+        alive_m = torch.tensor([status[k] == "OPEN" for k in range(K)], dtype=torch.bool, device=device)
+        keep_d = alive_m[d_owner]
+        if not keep_d.any():
+            return
+        ki = keep_d.nonzero(as_tuple=False).view(-1)
+        d_owner, d_state, d_Q, d_q, d_tdeg, d_lb, d_g = (
+            d_owner[ki], d_state[ki], d_Q[ki], d_q[ki], d_tdeg[ki], d_lb[ki], d_g[ki]
+        )
+        d_dual = d_dual.gather(ki)
+
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+        tf0 = time.perf_counter()
+        cert_lb, cert_inf = certify_batch_fp64_outward(
+            packed.gather(d_owner), weights, d_state, d_Q, d_q, d_tdeg, d_dual,
+            mode=cfg.mode, use_l2_crown=cfg.use_l2_crown,
+        )
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+        dt_f = time.perf_counter() - tf0
+
+        # Attribute FP64 time proportionally by subdomain count per owner!
+        own_counts = torch.bincount(d_owner, minlength=K).cpu().tolist()
+        tot_d = max(int(d_owner.numel()), 1)
+        for k_i in range(K):
+            if own_counts[k_i] > 0:
+                fp64_times[k_i] += dt_f * (own_counts[k_i] / tot_d)
+
+        verified_ok = (~cert_inf) & (cert_lb > cfg.prune_margin_eps)
+        if verified_ok.any():
+            v_counts = torch.bincount(d_owner[verified_ok], minlength=K).cpu().tolist()
+            for k_i in range(K):
+                fp64_certs[k_i] += v_counts[k_i]
+
+        # Any subdomain that FAILED FP64 verification returns to open pool (100% sound!)
+        failed = (~cert_inf) & (cert_lb <= cfg.prune_margin_eps)
+        if failed.any():
+            fi = failed.nonzero(as_tuple=False).view(-1)
+            _concat_pool(
+                d_owner[fi], d_state[fi], d_Q[fi], d_q[fi], d_tdeg[fi],
+                cert_lb[fi].to(torch.float32), d_g[fi], d_dual.gather(fi),
+            )
+
     step_iter = 0
-    # Per-bucket timeout scales cleanly so each instance gets full fairness up to cfg.timeout_s
-    while pool_state.size(0) > 0:
+    while pool_state.size(0) > 0 or def_total > 0:
         if (time.perf_counter() - t_start) >= cfg.timeout_s:
+            _flush_deferred_fp64()
             break
+        if pool_state.size(0) == 0:
+            _flush_deferred_fp64()
+            # Re-check ROBUST status after flushing all deferred FP64 certificates!
+            rem_c = torch.bincount(pool_owner, minlength=K).cpu().tolist() if pool_owner.numel() > 0 else [0] * K
+            for k_i in range(K):
+                if status[k_i] == "OPEN" and rem_c[k_i] == 0:
+                    status[k_i] = "ROBUST"
+                    final_lbs[k_i] = max(root_lbs[k_i], cfg.prune_margin_eps)
+                    solve_times[k_i] = time.perf_counter() - t_start
+            if pool_state.size(0) == 0:
+                break
         step_iter += 1
 
-        # Mark instances that hit max_nodes while still holding open subdomains as UNKNOWN
+        # Mark instances that hit max_nodes while still holding open subdomains as UNKNOWN (single bincount!)
+        open_counts = torch.bincount(pool_owner, minlength=K).cpu().tolist()
+        dropped_any = False
         for k_i in range(K):
-            if status[k_i] == "OPEN" and bab_nodes[k_i] >= cfg.max_nodes:
-                rows_k = (pool_owner == k_i).nonzero(as_tuple=False).view(-1)
-                if rows_k.numel() > 0:
-                    status[k_i] = "UNKNOWN"
-                    final_lbs[k_i] = float(pool_lb[rows_k].min().item())
-                    solve_times[k_i] = time.perf_counter() - t_start
+            if status[k_i] == "OPEN" and bab_nodes[k_i] >= cfg.max_nodes and open_counts[k_i] > 0:
+                status[k_i] = "UNKNOWN"
+                solve_times[k_i] = time.perf_counter() - t_start
+                dropped_any = True
 
-        # Drop subdomains of instances that are no longer OPEN
-        still_active_inst = torch.tensor(
-            [status[k] == "OPEN" for k in range(K)],
-            dtype=torch.bool, device=device,
-        )
-        m_act = still_active_inst[pool_owner]
-        if not m_act.all():
-            if not m_act.any():
-                break
-            ai = m_act.nonzero(as_tuple=False).view(-1)
-            pool_owner = pool_owner[ai]
-            pool_state = pool_state[ai]
-            pool_Q = pool_Q[ai]
-            pool_q = pool_q[ai]
-            pool_tdeg = pool_tdeg[ai]
-            pool_lb = pool_lb[ai]
-            pool_g = pool_g[ai]
-            pool_dual = pool_dual.gather(ai)
+        if dropped_any:
+            still_active_inst = torch.tensor([status[k] == "OPEN" for k in range(K)], dtype=torch.bool, device=device)
+            m_act = still_active_inst[pool_owner]
+            if not m_act.all():
+                if not m_act.any():
+                    pool_owner = pool_owner[:0]; pool_state = pool_state[:0]
+                    continue
+                ai = m_act.nonzero(as_tuple=False).view(-1)
+                pool_owner, pool_state, pool_Q, pool_q, pool_tdeg, pool_lb, pool_g = (
+                    pool_owner[ai], pool_state[ai], pool_Q[ai], pool_q[ai], pool_tdeg[ai], pool_lb[ai], pool_g[ai]
+                )
+                pool_dual = pool_dual.gather(ai)
 
         k_pop = min(pool_state.size(0), max(1, cfg.batch_size // 2))
         if pool_state.size(0) > k_pop:
             _, order = torch.sort(pool_lb, dim=0)
             pop_idx = order[:k_pop]
             rem_idx = order[k_pop:]
-            cur_owner = pool_owner[pop_idx]
-            cur_state = pool_state[pop_idx]
-            cur_Q = pool_Q[pop_idx]
-            cur_q = pool_q[pop_idx]
-            cur_tdeg = pool_tdeg[pop_idx]
-            cur_g = pool_g[pop_idx]
+            cur_owner, cur_state, cur_Q, cur_q, cur_tdeg, cur_g = (
+                pool_owner[pop_idx], pool_state[pop_idx], pool_Q[pop_idx], pool_q[pop_idx], pool_tdeg[pop_idx], pool_g[pop_idx]
+            )
             cur_dual = pool_dual.gather(pop_idx)
-
-            pool_owner = pool_owner[rem_idx]
-            pool_state = pool_state[rem_idx]
-            pool_Q = pool_Q[rem_idx]
-            pool_q = pool_q[rem_idx]
-            pool_tdeg = pool_tdeg[rem_idx]
-            pool_lb = pool_lb[rem_idx]
-            pool_g = pool_g[rem_idx]
+            pool_owner, pool_state, pool_Q, pool_q, pool_tdeg, pool_lb, pool_g = (
+                pool_owner[rem_idx], pool_state[rem_idx], pool_Q[rem_idx], pool_q[rem_idx], pool_tdeg[rem_idx], pool_lb[rem_idx], pool_g[rem_idx]
+            )
             pool_dual = pool_dual.gather(rem_idx)
         else:
             cur_owner, cur_state, cur_Q, cur_q, cur_tdeg, cur_g, cur_dual = (
                 pool_owner, pool_state, pool_Q, pool_q, pool_tdeg, pool_g, pool_dual
             )
-            pool_owner = pool_owner[:0]
-            pool_state = pool_state[:0]
-            pool_Q = pool_Q[:0]
-            pool_q = pool_q[:0]
-            pool_tdeg = pool_tdeg[:0]
-            pool_lb = pool_lb[:0]
-            pool_g = pool_g[:0]
+            pool_owner = pool_owner[:0]; pool_state = pool_state[:0]
+            pool_Q = pool_Q[:0]; pool_q = pool_q[:0]; pool_tdeg = pool_tdeg[:0]
+            pool_lb = pool_lb[:0]; pool_g = pool_g[:0]
             pool_dual = cur_dual.gather(torch.zeros((0,), dtype=torch.long, device=device))
 
         b_cur = packed.gather(cur_owner)
@@ -779,18 +1016,12 @@ def _solve_bucket_gpu(
 
         leaf_mask = branch_e < 0
         if leaf_mask.any():
-            for row in leaf_mask.nonzero(as_tuple=False).view(-1).tolist():
-                k_i = int(cur_owner[row].item())
-                if status[k_i] != "OPEN":
-                    continue
-                m_k = insts[k_i].cand_u.numel()
-                ld = (cur_state[row, :m_k] == 2).to(torch.float32).unsqueeze(0)
-                w_res = _check_primal_candidates(insts[k_i], model, weights, ld, full_data)
-                if w_res is not None:
-                    status[k_i] = "VULNERABLE"
-                    witnesses[k_i], witness_chks[k_i] = w_res
-                    solve_times[k_i] = time.perf_counter() - t_start
-                else:
+            l_idx = leaf_mask.nonzero(as_tuple=False).view(-1)
+            l_owners = cur_owner[l_idx]
+            l_deltas = (cur_state[l_idx] == 2).to(torch.float32)
+            _screen_and_verify_batch(l_owners, packed.gather(l_owners), l_deltas)
+            for k_i in l_owners.cpu().tolist():
+                if status[k_i] == "OPEN":
                     fp64_certs[k_i] += 1
 
         non_leaf = ~leaf_mask
@@ -825,110 +1056,77 @@ def _solve_bucket_gpu(
             alive_now = torch.tensor([status[k] == "OPEN" for k in range(K)], dtype=torch.bool, device=device)
             ok = (ch_Q >= 0) & (ch_q.min(dim=1).values >= 0) & alive_now[ch_owner]
             if ok.any():
-                if cfg.warm_start:
-                    idx_dup = torch.cat([p_ar, p_ar], dim=0)[ok]
-                    warm_d = p_dual.gather(idx_dup)
-                else:
-                    warm_d = None
-                ch_owner = ch_owner[ok]
-                ch_state = ch_state[ok]
-                ch_Q = ch_Q[ok]
-                ch_q = ch_q[ok]
-                ch_tdeg = ch_tdeg[ok]
-                for k_i in ch_owner.cpu().tolist():
-                    bab_nodes[k_i] += 1
+                warm_d = p_dual.gather(torch.cat([p_ar, p_ar], dim=0)[ok]) if cfg.warm_start else None
+                ch_owner, ch_state, ch_Q, ch_q, ch_tdeg = ch_owner[ok], ch_state[ok], ch_Q[ok], ch_q[ok], ch_tdeg[ok]
+                add_cnts = torch.bincount(ch_owner, minlength=K).cpu().tolist()
+                for k_i in range(K):
+                    bab_nodes[k_i] += add_cnts[k_i]
 
                 b_ch = packed.gather(ch_owner)
                 ch_out = evaluate_bounds_batch(
                     b_ch, weights, ch_state, ch_Q, ch_q, ch_tdeg,
                     mode=cfg.mode, opt_steps=cfg.node_opt_steps, opt_lr=cfg.opt_lr,
-                    fixed_mu=cfg.fixed_mu, warm_dual=warm_d,
+                    fixed_mu=cfg.fixed_mu, warm_dual=warm_d, use_l2_crown=cfg.use_l2_crown,
                 )
 
-                # Primal check per active owner in this batch
+                # ONE vectorized GPU FP32 primal screen across ALL children!
                 b_del, g_del = _extract_dual_greedy_deltas(ch_out.contracted_state, ch_out.g_edge, ch_Q, ch_q, b_ch)
-                unique_owners = ch_owner.unique().cpu().tolist()
-                for k_i in unique_owners:
-                    if status[k_i] != "OPEN":
-                        continue
-                    rows = (ch_owner == k_i).nonzero(as_tuple=False).view(-1)
-                    m_k = insts[k_i].cand_u.numel()
-                    cands = torch.cat([b_del[rows, :m_k], g_del[rows, :m_k]], dim=0)
-                    w_res = _check_primal_candidates(insts[k_i], model, weights, cands, full_data)
-                    if w_res is not None:
-                        status[k_i] = "VULNERABLE"
-                        witnesses[k_i], witness_chks[k_i] = w_res
-                        solve_times[k_i] = time.perf_counter() - t_start
+                _screen_and_verify_batch(
+                    torch.cat([ch_owner, ch_owner], dim=0),
+                    packed.gather(torch.cat([ch_owner, ch_owner], dim=0)),
+                    torch.cat([b_del, g_del], dim=0),
+                )
 
-                # Mandatory FP64 outward certificate for all candidates > prune_margin_eps
+                # Enqueue candidates with fp32_lb > prune_margin_eps into DEFERRED BATCHED FP64 queue!
                 pruned = ch_out.infeasible.clone()
                 cand_prune = (~pruned) & (ch_out.lb > cfg.prune_margin_eps)
                 if cand_prune.any():
                     cp_idx = cand_prune.nonzero(as_tuple=False).view(-1)
-                    cert_lb, cert_inf = certify_batch_fp64_outward(
-                        packed.gather(ch_owner[cp_idx]),
-                        weights,
-                        ch_out.contracted_state[cp_idx],
-                        ch_Q[cp_idx],
-                        ch_q[cp_idx],
-                        ch_tdeg[cp_idx],
-                        ch_out.dual.gather(cp_idx),
-                        mode=cfg.mode,
-                    )
-                    pruned[cp_idx] = cert_inf | (cert_lb > cfg.prune_margin_eps)
-                    for li, gi in enumerate(cp_idx.tolist()):
-                        k_i = int(ch_owner[gi].item())
-                        if status[k_i] == "OPEN" and bool(((~cert_inf[li]) & (cert_lb[li] > cfg.prune_margin_eps)).item()):
-                            fp64_certs[k_i] += 1
+                    def_chunks.append((
+                        ch_owner[cp_idx], ch_out.contracted_state[cp_idx], ch_Q[cp_idx], ch_q[cp_idx],
+                        ch_tdeg[cp_idx], ch_out.lb[cp_idx], ch_out.g_edge[cp_idx], ch_out.dual.gather(cp_idx),
+                    ))
+                    def_total += int(cp_idx.numel())
+                    pruned[cp_idx] = True  # Temporarily out of open pool until FP64 flush verifies!
 
                 alive_now2 = torch.tensor([status[k] == "OPEN" for k in range(K)], dtype=torch.bool, device=device)
                 still_open = (~pruned) & alive_now2[ch_owner]
                 if still_open.any():
                     oi = still_open.nonzero(as_tuple=False).view(-1)
-                    if pool_state.size(0) == 0:
-                        pool_owner = ch_owner[oi]
-                        pool_state = ch_out.contracted_state[oi]
-                        pool_Q = ch_Q[oi]
-                        pool_q = ch_q[oi]
-                        pool_tdeg = ch_tdeg[oi]
-                        pool_lb = ch_out.lb[oi]
-                        pool_g = ch_out.g_edge[oi]
-                        pool_dual = ch_out.dual.gather(oi)
-                    else:
-                        pool_owner = torch.cat([pool_owner, ch_owner[oi]], dim=0)
-                        pool_state = torch.cat([pool_state, ch_out.contracted_state[oi]], dim=0)
-                        pool_Q = torch.cat([pool_Q, ch_Q[oi]], dim=0)
-                        pool_q = torch.cat([pool_q, ch_q[oi]], dim=0)
-                        pool_tdeg = torch.cat([pool_tdeg, ch_tdeg[oi]], dim=0)
-                        pool_lb = torch.cat([pool_lb, ch_out.lb[oi]], dim=0)
-                        pool_g = torch.cat([pool_g, ch_out.g_edge[oi]], dim=0)
-                        d_new = ch_out.dual.gather(oi)
-                        pool_dual = DualParams(
-                            alpha1=torch.cat([pool_dual.alpha1, d_new.alpha1], dim=0),
-                            alpha2=None if pool_dual.alpha2 is None else torch.cat([pool_dual.alpha2, d_new.alpha2], dim=0),
-                            mu_lo=torch.cat([pool_dual.mu_lo, d_new.mu_lo], dim=0),
-                            mu_hi=torch.cat([pool_dual.mu_hi, d_new.mu_hi], dim=0),
-                            lam_u=torch.cat([pool_dual.lam_u, d_new.lam_u], dim=0),
-                            nu=torch.cat([pool_dual.nu, d_new.nu], dim=0),
-                        )
+                    _concat_pool(
+                        ch_owner[oi], ch_out.contracted_state[oi], ch_Q[oi], ch_q[oi],
+                        ch_tdeg[oi], ch_out.lb[oi], ch_out.g_edge[oi], ch_out.dual.gather(oi),
+                    )
 
-        # Check which OPEN instances now have ZERO remaining subdomains in pool -> ROBUST!
-        for k_i in range(K):
-            if status[k_i] == "OPEN":
-                has_rem = (pool_owner == k_i).any().item() if pool_owner.numel() > 0 else False
-                if not has_rem:
+        # Flush deferred FP64 queue in big batches (>= 512) to amortize 1:64 FP64 launches!
+        if def_total >= 512:
+            _flush_deferred_fp64()
+
+        # Only mark ROBUST when BOTH open pool AND deferred FP64 queue have 0 rows for instance k_i!
+        rem_open = torch.bincount(pool_owner, minlength=K).cpu().tolist() if pool_owner.numel() > 0 else [0] * K
+        if def_total == 0:
+            for k_i in range(K):
+                if status[k_i] == "OPEN" and rem_open[k_i] == 0:
                     status[k_i] = "ROBUST"
                     final_lbs[k_i] = max(root_lbs[k_i], cfg.prune_margin_eps)
                     solve_times[k_i] = time.perf_counter() - t_start
 
+    # Final flush to guarantee 100% of pruned subdomains passed FP64 outward rounding!
+    _flush_deferred_fp64()
+    rem_final = torch.bincount(pool_owner, minlength=K).cpu().tolist() if pool_owner.numel() > 0 else [0] * K
     elapsed = time.perf_counter() - t_start
     out: list[VerifyResult] = []
     for k_i in range(K):
         if status[k_i] == "OPEN":
-            status[k_i] = "UNKNOWN"
-            rows = (pool_owner == k_i).nonzero(as_tuple=False).view(-1) if pool_owner.numel() > 0 else None
-            final_lbs[k_i] = float(pool_lb[rows].min().item()) if (rows is not None and rows.numel() > 0) else root_lbs[k_i]
-            solve_times[k_i] = elapsed
+            if rem_final[k_i] == 0 and bab_nodes[k_i] < cfg.max_nodes and elapsed < cfg.timeout_s:
+                status[k_i] = "ROBUST"
+                final_lbs[k_i] = max(root_lbs[k_i], cfg.prune_margin_eps)
+                solve_times[k_i] = elapsed
+            else:
+                status[k_i] = "UNKNOWN"
+                rows = (pool_owner == k_i).nonzero(as_tuple=False).view(-1) if pool_owner.numel() > 0 else None
+                final_lbs[k_i] = float(pool_lb[rows].min().item()) if (rows is not None and rows.numel() > 0) else root_lbs[k_i]
+                solve_times[k_i] = elapsed
         out.append(
             VerifyResult(
                 instance_id=insts[k_i].instance_id,
@@ -938,6 +1136,7 @@ def _solve_bucket_gpu(
                 bab_nodes=bab_nodes[k_i],
                 fp64_certified_subdomains=fp64_certs[k_i],
                 wall_time_s=solve_times[k_i],
+                fp64_cert_time_s=fp64_times[k_i],
                 witness_delta=witnesses[k_i],
                 witness_check=witness_chks[k_i],
             )
@@ -955,6 +1154,11 @@ def _init_cpu_worker(model_cpu: nn.Module, weights_cpu: ExtractedWeights, cfg: B
     _CPU_WORKER_STATE["weights"] = weights_cpu
     _CPU_WORKER_STATE["cfg"] = cfg
     _CPU_WORKER_STATE["full_data"] = full_data_cpu
+
+
+def _cpu_warmup_ping(x: int) -> int:
+    # Touch PyTorch tensor op inside worker so libraries & caches are hot before t0!
+    return int(torch.ones((2, 2), dtype=torch.float32).sum().item()) + x
 
 
 def _cpu_worker_single(inst: VerificationInstance) -> VerifyResult:
@@ -977,7 +1181,9 @@ def verify_batch_cpu16(
     num_workers: int = 16,
     full_data: Optional[Data] = None,
 ) -> tuple[list[VerifyResult], float]:
-    """16-core multi-process CPU EdgeCROWN-BaB for fair Iron-Law-1 N=100 throughput comparison."""
+    """Warm zero-spawn 16-core CPU EdgeCROWN-BaB for fair Iron-Law-1 N=100 throughput comparison.
+    Pre-spawns & warms all 16 workers BEFORE starting t0 = time.perf_counter() (symmetric with GPU warmup!).
+    """
     import multiprocessing as mp
 
     torch.multiprocessing.set_sharing_strategy("file_system")
@@ -986,7 +1192,6 @@ def verify_batch_cpu16(
     weights_cpu = weights.to(torch.device("cpu"), torch.float32)
     full_cpu = full_data.cpu() if full_data is not None else None
     cpu_cfg = BaBConfig(**{**cfg.__dict__, "batch_size": min(cfg.batch_size, 64)})
-    t0 = time.perf_counter()
     ctx = mp.get_context("spawn")
     with ProcessPoolExecutor(
         max_workers=num_workers,
@@ -994,6 +1199,9 @@ def verify_batch_cpu16(
         initializer=_init_cpu_worker,
         initargs=(model_cpu, weights_cpu, cpu_cfg, full_cpu),
     ) as ex:
+        # Warmup barrier: confirm all 16 workers have spawned & initialized PyTorch BEFORE timing!
+        _ = list(ex.map(_cpu_warmup_ping, range(num_workers)))
+        t0 = time.perf_counter()
         results = list(ex.map(_cpu_worker_single, insts))
-    total_wall = time.perf_counter() - t0
+        total_wall = time.perf_counter() - t0
     return results, total_wall

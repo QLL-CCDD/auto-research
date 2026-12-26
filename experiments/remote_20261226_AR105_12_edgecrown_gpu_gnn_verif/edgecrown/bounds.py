@@ -651,6 +651,7 @@ def _knapsack_min_sum(
     box_only: bool = False,
 ) -> torch.Tensor:
     """Exact minimum of sum_{e free} g_e * delta_e s.t. sum delta_e <= Q_rem, delta_e in {0,1}.
+    Uses O(M * Q_max) topk instead of O(M log M) full sort when Q_max is small.
     When box_only=True (Veto-1a Box-LiRPA), ignores Q_rem and sums all negative g_e.
     Supports g of shape [B, M] or [B, K, M].
     """
@@ -660,22 +661,59 @@ def _knapsack_min_sum(
         if box_only:
             return neg.sum(dim=1)
         M = g.size(1)
-        s, _ = torch.sort(neg, dim=1)  # ascending (most negative first)
-        idx = torch.arange(M, device=g.device).unsqueeze(0)
-        mask = idx < Q_rem.clamp(min=0, max=M).unsqueeze(1)
-        return (s * mask.to(g.dtype)).sum(dim=1)
+        q_clamped = Q_rem.clamp(min=0, max=M)
+        q_max = int(q_clamped.max().item()) if g.size(0) > 0 else 0
+        if q_max <= 0:
+            return torch.zeros((g.size(0),), dtype=g.dtype, device=g.device)
+        if q_max < M:
+            s, _ = torch.topk(neg, k=q_max, dim=1, largest=False, sorted=True)
+            idx = torch.arange(q_max, device=g.device).unsqueeze(0)
+            mask = idx < q_clamped.unsqueeze(1)
+            return (s * mask.to(g.dtype)).sum(dim=1)
+        return neg.sum(dim=1)
     elif g.dim() == 3:
         # [B, K, M]
         neg = torch.where(is_free.unsqueeze(1), neg, torch.zeros_like(neg))
         if box_only:
             return neg.sum(dim=2)
         M = g.size(2)
-        s, _ = torch.sort(neg, dim=2)
-        idx = torch.arange(M, device=g.device).view(1, 1, M)
-        mask = idx < Q_rem.clamp(min=0, max=M).view(-1, 1, 1)
-        return (s * mask.to(g.dtype)).sum(dim=2)
+        q_clamped = Q_rem.clamp(min=0, max=M)
+        q_max = int(q_clamped.max().item()) if g.size(0) > 0 else 0
+        if q_max <= 0:
+            return torch.zeros((g.size(0), g.size(1)), dtype=g.dtype, device=g.device)
+        if q_max < M:
+            s, _ = torch.topk(neg, k=q_max, dim=2, largest=False, sorted=True)
+            idx = torch.arange(q_max, device=g.device).view(1, 1, q_max)
+            mask = idx < q_clamped.view(-1, 1, 1)
+            return (s * mask.to(g.dtype)).sum(dim=2)
+        return neg.sum(dim=2)
     else:
         raise ValueError(f"Unsupported dim: {g.dim()}")
+
+
+def _knapsack_min_sum_with_argmax(
+    g: torch.Tensor,  # [B, M]
+    is_free: torch.Tensor,  # [B, M] bool
+    Q_rem: torch.Tensor,  # [B] long
+    q_max_hint: int,
+    box_only: bool = False,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Return (min_sum [B], delta_star [B, M] in {0,1}) with ZERO host syncs."""
+    B, M = g.shape
+    neg = torch.where(is_free, torch.clamp(g, max=0.0), torch.zeros_like(g))
+    if box_only:
+        d_star = (is_free & (g < 0.0)).to(g.dtype)
+        return neg.sum(dim=1), d_star
+    k = min(max(q_max_hint, 0), M)
+    if k <= 0:
+        return torch.zeros((B,), dtype=g.dtype, device=g.device), torch.zeros_like(g)
+    vals, top_idx = torch.topk(neg, k=k, dim=1, largest=False, sorted=True)
+    ar_k = torch.arange(k, device=g.device).unsqueeze(0)
+    take = (ar_k < Q_rem.clamp(min=0, max=k).unsqueeze(1)) & (vals < 0.0)
+    min_sum = (vals * take.to(g.dtype)).sum(dim=1)
+    d_star = torch.zeros_like(g)
+    d_star.scatter_(1, top_idx, take.to(g.dtype))
+    return min_sum, d_star
 
 
 def _slice_geom(geom: dict[str, torch.Tensor], s: int, e: int) -> dict[str, torch.Tensor]:
@@ -697,20 +735,23 @@ def _compute_layer1_preact_bounds(
     """
     B, N, M = batch.B, batch.N, batch.M
     H = w.W1.size(0)
-    elem_limit = 20_000_000 if outward_fp64 else 40_000_000
-    if B > 1 and (B * N * H * M) > elem_limit:
-        chunk_b = max(1, elem_limit // max(N * H * M, 1))
-        L1s, U1s, T1s, R1s = [], [], [], []
-        dev = batch.X.device
-        for s in range(0, B, chunk_b):
-            e = min(B, s + chunk_b)
-            idx = torch.arange(s, e, device=dev)
-            l1, u1, t1, r1 = _compute_layer1_preact_bounds_core(
-                batch.gather(idx), w, _slice_geom(geom, s, e), Q_rem[s:e],
-                box_only=box_only, ibp_mode=ibp_mode, outward_fp64=outward_fp64,
-            )
-            L1s.append(l1); U1s.append(u1); T1s.append(t1); R1s.append(r1)
-        return torch.cat(L1s, 0), torch.cat(U1s, 0), torch.cat(T1s, 0), torch.cat(R1s, 0)
+    # Note: non-IBP path computes sparse 2-endpoint active-node gathers and chunks along K_act internally!
+    # Only chunk along B for ibp_mode where [B, N, M, H] is allocated directly.
+    if ibp_mode:
+        elem_limit = 20_000_000 if outward_fp64 else 40_000_000
+        if B > 1 and (B * N * H * M) > elem_limit:
+            chunk_b = max(1, elem_limit // max(N * H * M, 1))
+            L1s, U1s, T1s, R1s = [], [], [], []
+            dev = batch.X.device
+            for s in range(0, B, chunk_b):
+                e = min(B, s + chunk_b)
+                idx = torch.arange(s, e, device=dev)
+                l1, u1, t1, r1 = _compute_layer1_preact_bounds_core(
+                    batch.gather(idx), w, _slice_geom(geom, s, e), Q_rem[s:e],
+                    box_only=box_only, ibp_mode=ibp_mode, outward_fp64=outward_fp64,
+                )
+                L1s.append(l1); U1s.append(u1); T1s.append(t1); R1s.append(r1)
+            return torch.cat(L1s, 0), torch.cat(U1s, 0), torch.cat(T1s, 0), torch.cat(R1s, 0)
     return _compute_layer1_preact_bounds_core(
         batch, w, geom, Q_rem, box_only=box_only, ibp_mode=ibp_mode, outward_fp64=outward_fp64
     )
@@ -817,66 +858,98 @@ def _compute_layer1_preact_bounds_core(
 
         is_free = geom["is_free"]
         if is_free.any():
-            # Node-degree coefficients for each (b, u, h):
-            # From p_lo_sx[u, v] * Delta d_u and p_lo_sy[u, v] * Delta d_v!
-            # Direct d_u term: sum_v (p_lo_sx[u,v]*T1_pos[v,h] + p_hi_sx[u,v]*T1_neg[v,h]) -> [B, N, H]
+            # Sparse 2-endpoint active-node Layer-1 bound kernel (100% mathematically identical to dense GEMM,
+            # exploits that each candidate edge e=(eu,ev) touches ONLY 2 endpoints & 2L node-clf only reads 1-hop active_u!):
             deg_self_L = torch.matmul(geom["p_lo_sx"], T1_pos) + torch.matmul(geom["p_hi_sx"], T1_neg)
             deg_self_U = torch.matmul(geom["p_hi_sx"], T1_pos) + torch.matmul(geom["p_lo_sx"], T1_neg)
 
-            # Neighbor d_v term: for each (u, v, h), coeff on Delta d_v is:
-            #   p_lo_sy[u,v]*T1_pos[v,h] + p_hi_sy[u,v]*T1_neg[v,h]
-            # Wait: Delta d_v = sum_{e=(a,b) free} s_act[e] * (1[a==v] + 1[b==v]) * delta_e!
-            # Let S_inc[b, v, e] = s_act[b, e] if v in e else 0 -> [B, N, M]!
-            S_inc = torch.zeros((B, N, M), dtype=dtype, device=device)
-            m_idx = torch.arange(M, device=device).unsqueeze(0).expand(B, M)
-            s_masked = torch.where(is_free, geom["s_act"], torch.zeros_like(geom["s_act"]))
-            S_inc[b_idx, batch.cand_u, m_idx] = s_masked
-            S_inc[b_idx, batch.cand_v, m_idx] = s_masked
-
-            # 1) Direct self-degree contribution: deg_self_L[b, u, h] * S_inc[b, u, e] -> [B, N, H, M]
-            gL = deg_self_L.unsqueeze(3) * S_inc.unsqueeze(2)
-            gU = deg_self_U.unsqueeze(3) * S_inc.unsqueeze(2)
-
-            # 2) Neighbor-degree contribution (only nonzero for GCN where p_lo_sy/p_hi_sy != 0):
-            if w.arch == "gcn":
-                # Fast cuBLAS GEMM: [B, N, N] @ [B, N, H*M] -> [B, N, H, M] (no 5D intermediate!)
-                ts_pos = (T1_pos.unsqueeze(3) * S_inc.unsqueeze(2)).reshape(B, N, H * M)
-                ts_neg = (T1_neg.unsqueeze(3) * S_inc.unsqueeze(2)).reshape(B, N, H * M)
-                gL = gL + torch.matmul(geom["p_lo_sy"], ts_pos).view(B, N, H, M)
-                gL = gL + torch.matmul(geom["p_hi_sy"], ts_neg).view(B, N, H, M)
-                gU = gU + torch.matmul(geom["p_hi_sy"], ts_pos).view(B, N, H, M)
-                gU = gU + torch.matmul(geom["p_lo_sy"], ts_neg).view(B, N, H, M)
-
-            # 3) Direct free-edge contribution: p_lo_e[u, v] * T1_pos[v, h] + p_hi_e[u, v] * T1_neg[v, h]
-            eu = batch.cand_u
-            ev = batch.cand_v
-            Tv_pos = T1_pos[b_idx, ev]
+            eu = batch.cand_u  # [B, M]
+            ev = batch.cand_v  # [B, M]
+            s_masked = torch.where(is_free, geom["s_act"], torch.zeros_like(geom["s_act"]))  # [B, M]
+            Tv_pos = T1_pos[b_idx, ev]  # [B, M, H]
             Tv_neg = T1_neg[b_idx, ev]
             Tu_pos = T1_pos[b_idx, eu]
             Tu_neg = T1_neg[b_idx, eu]
+
             plo_uv = geom["p_lo_e"][b_idx, eu, ev].unsqueeze(2)
             phi_uv = geom["p_hi_e"][b_idx, eu, ev].unsqueeze(2)
             plo_vu = geom["p_lo_e"][b_idx, ev, eu].unsqueeze(2)
             phi_vu = geom["p_hi_e"][b_idx, ev, eu].unsqueeze(2)
-
             mask_f = is_free.unsqueeze(2)
             dL_uv = torch.where(mask_f, plo_uv * Tv_pos + phi_uv * Tv_neg, torch.zeros_like(Tv_pos))
             dU_uv = torch.where(mask_f, phi_uv * Tv_pos + plo_uv * Tv_neg, torch.zeros_like(Tv_pos))
             dL_vu = torch.where(mask_f, plo_vu * Tu_pos + phi_vu * Tu_neg, torch.zeros_like(Tu_pos))
             dU_vu = torch.where(mask_f, phi_vu * Tu_pos + plo_vu * Tu_neg, torch.zeros_like(Tu_pos))
 
-            # Add into gL[b, u, :, e] and gL[b, v, :, e]
-            gL_perm = gL.permute(0, 1, 3, 2).contiguous()  # [B, N, M, H]
-            gU_perm = gU.permute(0, 1, 3, 2).contiguous()
-            gL_perm[b_idx, eu, m_idx] = gL_perm[b_idx, eu, m_idx] + dL_uv
-            gL_perm[b_idx, ev, m_idx] = gL_perm[b_idx, ev, m_idx] + dL_vu
-            gU_perm[b_idx, eu, m_idx] = gU_perm[b_idx, eu, m_idx] + dU_uv
-            gU_perm[b_idx, ev, m_idx] = gU_perm[b_idx, ev, m_idx] + dU_vu
+            # Select active (b, u) rows: for 2L node classification, Z2[v0] ONLY reads H1[u] where P_U[v0,u]>0 or u==v0!
+            nm_bool = batch.node_mask > 0.5
+            if (w.task_type == "node") and (w.W3 is None):
+                b_ar = torch.arange(B, device=device)
+                active_u = (geom["P_U"][b_ar, batch.target_node] > 0.0) & nm_bool
+                active_u[b_ar, batch.target_node] = True
+            else:
+                active_u = nm_bool
 
-            gL_flat = gL_perm.permute(0, 1, 3, 2).reshape(B, N * H, M)
-            gU_flat = gU_perm.permute(0, 1, 3, 2).reshape(B, N * H, M)
-            L1 = L1_c0 + _knapsack_min_sum(gL_flat, is_free, Q_rem, box_only=box_only).view(B, N, H)
-            U1 = U1_c0 - _knapsack_min_sum(-gU_flat, is_free, Q_rem, box_only=box_only).view(B, N, H)
+            au_b, au_u = active_u.nonzero(as_tuple=True)
+            K_act = int(au_b.numel())
+            if K_act > 0:
+                L1 = L1_c0.clone()
+                U1 = U1_c0.clone()
+                # Chunk along K_act to guarantee bounded peak VRAM (< 1.5 GiB even at M=500 in FP64!)
+                elem_lim = 12_000_000 if outward_fp64 else 28_000_000
+                k_chunk = max(64, elem_lim // max(M * H, 1))
+                is_gcn = (w.arch == "gcn")
+                for ks in range(0, K_act, k_chunk):
+                    ke = min(K_act, ks + k_chunk)
+                    kb = au_b[ks:ke]
+                    ku = au_u[ks:ke]
+                    eu_k = eu[kb]  # [Kc, M]
+                    ev_k = ev[kb]  # [Kc, M]
+                    s_k = s_masked[kb]  # [Kc, M]
+                    is_f_k = is_free[kb]  # [Kc, M]
+                    ku_col = ku.unsqueeze(1)
+                    hit_u = (eu_k == ku_col) & is_f_k
+                    hit_v = (ev_k == ku_col) & is_f_k
+                    s_self = torch.where(hit_u | hit_v, s_k, torch.zeros_like(s_k))  # [Kc, M]
+
+                    # 1) Self-degree contribution
+                    gL_k = deg_self_L[kb, ku].unsqueeze(1) * s_self.unsqueeze(2)  # [Kc, M, H]
+                    gU_k = deg_self_U[kb, ku].unsqueeze(1) * s_self.unsqueeze(2)
+
+                    # 2) Neighbor-degree contribution (GCN only): exact 2-endpoint sparse gather (replaces O(N^2 H M) GEMM!)
+                    if is_gcn:
+                        plo_sy_row = geom["p_lo_sy"][kb, ku]  # [Kc, N]
+                        phi_sy_row = geom["p_hi_sy"][kb, ku]  # [Kc, N]
+                        plo_eu = (plo_sy_row.gather(1, eu_k) * s_k).unsqueeze(2)  # [Kc, M, 1]
+                        plo_ev = (plo_sy_row.gather(1, ev_k) * s_k).unsqueeze(2)
+                        phi_eu = (phi_sy_row.gather(1, eu_k) * s_k).unsqueeze(2)
+                        phi_ev = (phi_sy_row.gather(1, ev_k) * s_k).unsqueeze(2)
+                        gL_k = (
+                            gL_k
+                            + plo_eu * Tu_pos[kb] + phi_eu * Tu_neg[kb]
+                            + plo_ev * Tv_pos[kb] + phi_ev * Tv_neg[kb]
+                        )
+                        gU_k = (
+                            gU_k
+                            + phi_eu * Tu_pos[kb] + plo_eu * Tu_neg[kb]
+                            + phi_ev * Tv_pos[kb] + plo_ev * Tv_neg[kb]
+                        )
+
+                    # 3) Direct free-edge contribution
+                    hu_f = hit_u.to(dtype).unsqueeze(2)
+                    hv_f = hit_v.to(dtype).unsqueeze(2)
+                    gL_k = gL_k + hu_f * dL_uv[kb] + hv_f * dL_vu[kb]
+                    gU_k = gU_k + hu_f * dU_uv[kb] + hv_f * dU_vu[kb]
+
+                    # Knapsack over M for [Kc, H, M]
+                    gL_hm = gL_k.transpose(1, 2).contiguous()
+                    gU_hm = gU_k.transpose(1, 2).contiguous()
+                    Q_k = Q_rem[kb]
+                    L1[kb, ku] = L1_c0[kb, ku] + _knapsack_min_sum(gL_hm, is_f_k, Q_k, box_only=box_only)
+                    U1[kb, ku] = U1_c0[kb, ku] - _knapsack_min_sum(-gU_hm, is_f_k, Q_k, box_only=box_only)
+            else:
+                L1 = L1_c0
+                U1 = U1_c0
         else:
             L1 = L1_c0
             U1 = U1_c0
@@ -1535,88 +1608,10 @@ def evaluate_bounds_batch(
                 box_only=box_only, outward_fp64=False,
             )
     else:
-        # Projected Adam ascent on (alpha, mu, lam_u, nu) to tighten the valid dual lower bound!
-        a1 = dual.alpha1.detach().clone().requires_grad_(True)
-        a2 = None if dual.alpha2 is None else dual.alpha2.detach().clone().requires_grad_(True)
-        params = [a1]
-        if a2 is not None:
-            params.append(a2)
-        if fixed_mu is None:
-            mlo = dual.mu_lo.detach().clone().requires_grad_(True)
-            mhi = dual.mu_hi.detach().clone().requires_grad_(True)
-            params.extend([mlo, mhi])
-        else:
-            mlo = dual.mu_lo.detach()
-            mhi = dual.mu_hi.detach()
-        if not box_only:
-            lu = dual.lam_u.detach().clone().requires_grad_(True)
-            nu_p = dual.nu.detach().clone().requires_grad_(True)
-            params.extend([lu, nu_p])
-        else:
-            lu = dual.lam_u.detach()
-            nu_p = dual.nu.detach()
-
-        opt = torch.optim.Adam(params, lr=opt_lr)
-        best_lb = torch.full((batch.B,), -1e30, dtype=dtype, device=device)
-        best_g = torch.zeros((batch.B, batch.M), dtype=dtype, device=device)
-        best_a1 = a1.detach().clone()
-        best_a2 = None if a2 is None else a2.detach().clone()
-        best_mlo = mlo.detach().clone()
-        best_mhi = mhi.detach().clone()
-        best_lu = lu.detach().clone()
-        best_nu = nu_p.detach().clone()
-
-        for _step in range(opt_steps):
-            opt.zero_grad()
-            cur_dual = DualParams(alpha1=a1, alpha2=a2, mu_lo=mlo, mu_hi=mhi, lam_u=lu, nu=nu_p)
-            cur_lb, cur_g = _edgecrown_backward_pass(
-                batch, w, geom, L1, U1, T1, R1, L2, U2, cur_dual, Q_rem, q_rem,
-                box_only=box_only, outward_fp64=False,
-            )
-            with torch.no_grad():
-                imp = cur_lb > best_lb
-                if imp.any():
-                    best_lb = torch.where(imp, cur_lb.detach(), best_lb)
-                    best_g = torch.where(imp.unsqueeze(1), cur_g.detach(), best_g)
-                    best_a1 = torch.where(imp.view(-1, 1, 1), a1.detach(), best_a1)
-                    if a2 is not None and best_a2 is not None:
-                        best_a2 = torch.where(imp.view(-1, 1, 1), a2.detach(), best_a2)
-                    best_mlo = torch.where(imp.view(-1, 1, 1), mlo.detach(), best_mlo)
-                    best_mhi = torch.where(imp.view(-1, 1, 1), mhi.detach(), best_mhi)
-                    best_lu = torch.where(imp.view(-1, 1), lu.detach(), best_lu)
-                    best_nu = torch.where(imp, nu_p.detach(), best_nu)
-                # Early exit if all feasible subdomains already look clearly positive
-                if ((~geom["infeasible"]) & (best_lb <= 1e-3)).sum().item() == 0:
-                    break
-
-            # Maximize sum of dual lower bounds for still-negative feasible subdomains
-            active_opt = (~geom["infeasible"]) & (cur_lb.detach() <= 1e-3)
-            if not active_opt.any():
-                break
-            loss = -cur_lb[active_opt].sum()
-            loss.backward()
-            opt.step()
-            with torch.no_grad():
-                a1.clamp_(0.0, 1.0)
-                if a2 is not None:
-                    a2.clamp_(0.0, 1.0)
-                if fixed_mu is None:
-                    mlo.clamp_(0.0, 1.0)
-                    mhi.clamp_(0.0, 1.0)
-                if not box_only:
-                    lu.clamp_(min=0.0)
-
-        # Final evaluation at best point
-        dual = DualParams(
-            alpha1=best_a1.clamp(0.0, 1.0),
-            alpha2=None if best_a2 is None else best_a2.clamp(0.0, 1.0),
-            mu_lo=best_mlo.clamp(0.0, 1.0),
-            mu_hi=best_mhi.clamp(0.0, 1.0),
-            lam_u=best_lu.clamp(min=0.0),
-            nu=best_nu,
+        lb, g_edge, dual = _dispatch_dual_opt(
+            batch, w, geom, L1, U1, T1, R1, L2, U2, dual, Q_rem, q_rem,
+            opt_steps=opt_steps, opt_lr=opt_lr, fixed_mu=fixed_mu, box_only=box_only,
         )
-        lb = best_lb
-        g_edge = best_g
 
     lb = torch.where(geom["infeasible"], torch.full_like(lb, 1e9), lb)
     return BoundOutput(
@@ -1625,6 +1620,370 @@ def evaluate_bounds_batch(
         infeasible=geom["infeasible"],
         dual=dual,
         contracted_state=geom["c_state"],
+    )
+
+
+@torch.no_grad()
+def _optimize_dual_analytic_2l(
+    batch: BatchedInstances,
+    w: ExtractedWeights,
+    geom: dict[str, torch.Tensor],
+    L1: torch.Tensor,
+    U1: torch.Tensor,
+    T1: torch.Tensor,
+    R1: torch.Tensor,
+    dual: DualParams,
+    Q_rem: torch.Tensor,
+    q_rem: torch.Tensor,
+    opt_steps: int,
+    opt_lr: float,
+    fixed_mu: Optional[float],
+    box_only: bool,
+) -> tuple[torch.Tensor, torch.Tensor, DualParams]:
+    """Zero-autograd, zero-host-sync exact Danskin analytic subgradient dual ascent
+    for 2-layer GNNs (GCN / GraphSAGE-Mean / GIN). Runs identically on GPU & CPU16.
+    """
+    device = batch.X.device
+    dtype = batch.X.dtype
+    B, N, M = batch.B, batch.N, batch.M
+    H = w.W1.size(0)
+    H2 = w.W2.size(0)
+    b_idx = torch.arange(B, device=device)
+    b2 = b_idx.unsqueeze(1).expand(B, M)
+    eu = batch.cand_u
+    ev = batch.cand_v
+    is_free = geom["is_free"]
+    s_act = geom["s_act"]
+    strat_mask = geom["strat_mask"]
+    delta_star_v0 = geom["delta_star_v0"]
+    q_rem_f = q_rem.clamp(min=0).to(dtype)
+    q_max_hint = int(Q_rem.clamp(min=0, max=M).max().item()) if B > 0 else 0
+
+    # --- Precompute ALL step-invariant Layer-2 & ReLU-1 tensors ONCE ---
+    const_base = torch.zeros((B,), dtype=dtype, device=device)
+    if w.task_type == "node":
+        C_Z2 = torch.zeros((B, N, H2), dtype=dtype, device=device)
+        C_Z2[b_idx, batch.target_node, batch.target_class] = 1.0
+        C_Z2[b_idx, batch.target_node, batch.alt_class] = -1.0
+    else:
+        w_diff = w.W_out[batch.target_class] - w.W_out[batch.alt_class]
+        const_base = const_base + (w.b_out[batch.target_class] - w.b_out[batch.alt_class])
+        C_Z2 = w_diff.unsqueeze(1) * batch.node_mask.unsqueeze(2)
+
+    const_base = const_base + (C_Z2 * w.b2.view(1, 1, H2)).sum(dim=(1, 2))
+    C_msg = torch.matmul(C_Z2, w.W2)  # [B, N, H]
+    C_H1_base = (
+        torch.matmul(C_Z2, w.W2_root)
+        if (w.arch == "sage" and w.W2_root is not None)
+        else torch.zeros((B, N, H), dtype=dtype, device=device)
+    )
+
+    P_L2 = geom["P_L"]
+    P_U2 = geom["P_U"]
+    if w.arch == "gin" and abs(w.eps2 - w.eps1) > 0.0:
+        P_L2 = P_L2.clone()
+        P_U2 = P_U2.clone()
+        d_i = torch.arange(N, device=device)
+        P_L2[:, d_i, d_i] = 1.0 + w.eps2
+        P_U2[:, d_i, d_i] = 1.0 + w.eps2
+
+    varying = (P_U2 - P_L2) > 1e-12
+    has_var = bool(varying.any().item())
+    P_const = torch.where(varying, torch.zeros_like(P_L2), P_L2)
+    C_H1_base = C_H1_base + torch.matmul(P_const.transpose(1, 2), C_msg)
+
+    H1_L = torch.clamp(L1, min=0.0)
+    H1_U = torch.clamp(U1, min=0.0)
+    if has_var:
+        PL_v = torch.where(varying, P_L2, torch.zeros_like(P_L2))
+        PU_v = torch.where(varying, P_U2, torch.zeros_like(P_U2))
+        v_mask = varying.to(dtype)
+        c_pos = torch.clamp(C_msg, min=0.0)
+        c_neg = torch.clamp(C_msg, max=0.0)
+        cL_pos = torch.matmul(c_pos, H1_L.transpose(1, 2))
+        cU_pos = torch.matmul(c_pos, H1_U.transpose(1, 2))
+        cL_neg = torch.matmul(c_neg, H1_L.transpose(1, 2))
+        cU_neg = torch.matmul(c_neg, H1_U.transpose(1, 2))
+        dP_v = PU_v - PL_v
+        dc_pos = cU_pos - cL_pos
+        dc_neg = cU_neg - cL_neg
+        dPc_pos = PU_v * cU_pos - PL_v * cL_pos
+        dPc_neg = PL_v * cU_neg - PU_v * cL_neg
+    else:
+        PL_v = PU_v = v_mask = c_pos = c_neg = cL_pos = cU_pos = cL_neg = cU_neg = None
+        dP_v = dc_pos = dc_neg = dPc_pos = dPc_neg = None
+
+    active1 = L1 >= 0.0
+    inactive1 = U1 <= 0.0
+    cross1 = (~active1) & (~inactive1)
+    slope1 = torch.where(cross1, U1 / (U1 - L1).clamp(min=1e-12), torch.zeros_like(U1))
+    neg_slope1_L1 = torch.where(cross1, -slope1 * L1, torch.zeros_like(L1))
+    R1_b1 = R1 + w.b1.view(1, 1, H)
+    T1_T = T1.transpose(1, 2).contiguous()  # [B, H, N]
+
+    p_lo_c0, p_lo_sx, p_lo_sy = geom["p_lo_c0"], geom["p_lo_sx"], geom["p_lo_sy"]
+    p_hi_c0, p_hi_sx, p_hi_sy = geom["p_hi_c0"], geom["p_hi_sx"], geom["p_hi_sy"]
+    plo_e_uv = geom["p_lo_e"][b2, eu, ev]
+    phi_e_uv = geom["p_hi_e"][b2, eu, ev]
+    plo_e_vu = geom["p_lo_e"][b2, ev, eu]
+    phi_e_vu = geom["p_hi_e"][b2, ev, eu]
+
+    touches_v0 = ((eu == batch.target_node.unsqueeze(1)) | (ev == batch.target_node.unsqueeze(1))) & strat_mask.unsqueeze(1)
+    v0_sact = torch.where(touches_v0 & is_free, s_act, torch.zeros_like(s_act))
+
+    # Optimizable dual state + fused Adam moments (zero torch.optim overhead!)
+    a1 = dual.alpha1.clamp(0.0, 1.0).clone()
+    mlo = dual.mu_lo.clamp(0.0, 1.0).clone()
+    mhi = dual.mu_hi.clamp(0.0, 1.0).clone()
+    lu = dual.lam_u.clamp(min=0.0).clone()
+    nu = torch.where(strat_mask, dual.nu, torch.zeros_like(dual.nu)).clone()
+
+    opt_mu = (fixed_mu is None) and has_var
+    opt_lam = (not box_only)
+    m_a1 = torch.zeros_like(a1); v_a1 = torch.zeros_like(a1)
+    m_mlo = torch.zeros_like(mlo) if opt_mu else None; v_mlo = torch.zeros_like(mlo) if opt_mu else None
+    m_mhi = torch.zeros_like(mhi) if opt_mu else None; v_mhi = torch.zeros_like(mhi) if opt_mu else None
+    m_lu = torch.zeros_like(lu) if opt_lam else None; v_lu = torch.zeros_like(lu) if opt_lam else None
+    m_nu = torch.zeros_like(nu) if opt_lam else None; v_nu = torch.zeros_like(nu) if opt_lam else None
+
+    best_lb = torch.full((B,), -1e30, dtype=dtype, device=device)
+    best_g = torch.zeros((B, M), dtype=dtype, device=device)
+    best_a1 = a1.clone()
+    best_mlo = mlo.clone()
+    best_mhi = mhi.clone()
+    best_lu = lu.clone()
+    best_nu = nu.clone()
+
+    beta1, beta2, eps_adam = 0.9, 0.999, 1e-8
+    not_inf = ~geom["infeasible"]
+
+    for step in range(opt_steps):
+        # 1. Layer 2 -> C_H1 & L2 edge/degree contributions
+        const = const_base.clone()
+        if has_var:
+            om_mlo = (1.0 - mlo) * v_mask
+            mlo_m = mlo * v_mask
+            om_mhi = (1.0 - mhi) * v_mask
+            mhi_m = mhi * v_mask
+
+            kappa_h_pos = om_mlo * PL_v + mlo_m * PU_v
+            kappa_h_neg = om_mhi * PU_v + mhi_m * PL_v
+            C_H1 = C_H1_base + torch.matmul(kappa_h_pos.transpose(1, 2), c_pos) + torch.matmul(kappa_h_neg.transpose(1, 2), c_neg)
+
+            omega_pos_L2 = om_mlo * cL_pos + mlo_m * cU_pos
+            omega_neg_L2 = om_mhi * cL_neg + mhi_m * cU_neg
+            const = const - (om_mlo * PL_v * cL_pos + mlo_m * PU_v * cU_pos + om_mhi * PU_v * cL_neg + mhi_m * PL_v * cU_neg).sum(dim=(1, 2))
+        else:
+            C_H1 = C_H1_base
+            omega_pos_L2 = None
+            omega_neg_L2 = None
+
+        # 2. ReLU 1 -> C_Z1
+        ch_pos = torch.clamp(C_H1, min=0.0)
+        ch_neg = torch.clamp(C_H1, max=0.0)
+        C_Z1 = torch.where(active1, C_H1, torch.zeros_like(C_H1))
+        C_Z1 = torch.where(cross1, ch_pos * a1 + ch_neg * slope1, C_Z1)
+        const = const + (ch_neg * neg_slope1_L1).sum(dim=(1, 2))
+
+        # 3. Layer 1 -> W_L1 = C_Z1 @ T1^T
+        const = const + (C_Z1 * R1_b1).sum(dim=(1, 2))
+        W_L1 = torch.matmul(C_Z1, T1_T)
+        omega_pos = torch.clamp(W_L1, min=0.0)
+        omega_neg = torch.clamp(W_L1, max=0.0)
+        if omega_pos_L2 is not None:
+            omega_pos = omega_pos + omega_pos_L2
+            omega_neg = omega_neg + omega_neg_L2
+
+        # 4. Accumulate combined Layer 1 + Layer 2 affine P bounds in ONE pass!
+        const = const + (omega_pos * p_lo_c0 + omega_neg * p_hi_c0).sum(dim=(1, 2))
+        g_deg = (omega_pos * p_lo_sx + omega_neg * p_hi_sx).sum(dim=2) + (omega_pos * p_lo_sy + omega_neg * p_hi_sy).sum(dim=1)
+        t_uv = omega_pos[b2, eu, ev] * plo_e_uv + omega_neg[b2, eu, ev] * phi_e_uv
+        t_vu = omega_pos[b2, ev, eu] * plo_e_vu + omega_neg[b2, ev, eu] * phi_e_vu
+        deg_c = (g_deg[b2, eu] + g_deg[b2, ev]) * s_act
+        g_total = torch.where(is_free, t_uv + t_vu + deg_c, torch.zeros_like(t_uv))
+
+        # 5. Exact closed-form 0-1 knapsack + argmax delta_star (ZERO host sync!)
+        if box_only:
+            knap, d_star = _knapsack_min_sum_with_argmax(g_total, is_free, Q_rem, q_max_hint, box_only=True)
+            cur_lb = const + knap
+        else:
+            g_eff = torch.where(is_free, g_total + lu[b2, eu] + lu[b2, ev] + nu.unsqueeze(1) * v0_sact, torch.zeros_like(g_total))
+            knap, d_star = _knapsack_min_sum_with_argmax(g_eff, is_free, Q_rem, q_max_hint, box_only=False)
+            cur_lb = const - (lu * q_rem_f).sum(dim=1) - nu * delta_star_v0 + knap
+
+        # Track per-row best dual (pure masked torch.where, zero host sync!)
+        imp = cur_lb > best_lb
+        best_lb = torch.where(imp, cur_lb, best_lb)
+        best_g = torch.where(imp.unsqueeze(1), g_total, best_g)
+        best_a1 = torch.where(imp.view(B, 1, 1), a1, best_a1)
+        if opt_mu:
+            best_mlo = torch.where(imp.view(B, 1, 1), mlo, best_mlo)
+            best_mhi = torch.where(imp.view(B, 1, 1), mhi, best_mhi)
+        if opt_lam:
+            best_lu = torch.where(imp.view(B, 1), lu, best_lu)
+            best_nu = torch.where(imp, nu, best_nu)
+
+        if step == opt_steps - 1:
+            break
+
+        # Only update rows that are feasible and still <= 1e-3 (check early-exit every 4 steps)
+        act_bool = not_inf & (best_lb <= 1e-3)
+        if (step & 3) == 3 and not bool(act_bool.any().item()):
+            break
+        act_mask = act_bool.to(dtype)
+
+        # 6. EXACT Danskin Analytic Subgradients at delta_star (NO AUTOGRAD!)
+        # Reconstruct P_lo(delta_star) and P_hi(delta_star)
+        sd = s_act * d_star
+        d_deg_star = torch.zeros((B, N), dtype=dtype, device=device)
+        d_deg_star.scatter_add_(1, eu, sd)
+        d_deg_star.scatter_add_(1, ev, sd)
+
+        P_lo_star = p_lo_c0 + p_lo_sx * d_deg_star.unsqueeze(2) + p_lo_sy * d_deg_star.unsqueeze(1)
+        P_hi_star = p_hi_c0 + p_hi_sx * d_deg_star.unsqueeze(2) + p_hi_sy * d_deg_star.unsqueeze(1)
+        # Add direct free-edge delta_star contributions (fresh tensors above, no clone needed!)
+        P_lo_star[b2, eu, ev] = P_lo_star[b2, eu, ev] + plo_e_uv * d_star
+        P_lo_star[b2, ev, eu] = P_lo_star[b2, ev, eu] + plo_e_vu * d_star
+        P_hi_star[b2, eu, ev] = P_hi_star[b2, eu, ev] + phi_e_uv * d_star
+        P_hi_star[b2, ev, eu] = P_hi_star[b2, ev, eu] + phi_e_vu * d_star
+
+        P1_eff = torch.where(W_L1 >= 0.0, P_lo_star, P_hi_star)
+        Z1_star = torch.matmul(P1_eff, T1) + R1_b1  # [B, N, H]
+
+        # Exact dL / d(alpha1)
+        g_a1 = torch.where(cross1 & (C_H1 > 0.0), C_H1 * Z1_star, torch.zeros_like(Z1_star)) * act_mask.view(B, 1, 1)
+
+        # Fused Adam ascent step (maximize L => param += lr_t * m / (sqrt(v) + eps))
+        t_step = step + 1
+        bc1 = 1.0 - (beta1 ** t_step)
+        bc2 = 1.0 - (beta2 ** t_step)
+        lr_t = opt_lr * ((bc2 ** 0.5) / bc1)
+
+        m_a1.mul_(beta1).add_(g_a1, alpha=1.0 - beta1)
+        v_a1.mul_(beta2).addcmul_(g_a1, g_a1, value=1.0 - beta2)
+        a1.addcdiv_(m_a1, v_a1.sqrt().add_(eps_adam), value=lr_t).clamp_(0.0, 1.0)
+
+        if opt_mu:
+            H1_eff = torch.where(active1, Z1_star, torch.zeros_like(Z1_star))
+            H1_eff = torch.where(cross1 & (C_H1 >= 0.0), a1 * Z1_star, H1_eff)
+            H1_eff = torch.where(cross1 & (C_H1 < 0.0), slope1 * (Z1_star - L1), H1_eff)
+            cH_pos = torch.matmul(c_pos, H1_eff.transpose(1, 2))
+            cH_neg = torch.matmul(c_neg, H1_eff.transpose(1, 2))
+            g_mlo = v_mask * (dP_v * cH_pos + dc_pos * P_lo_star - dPc_pos) * act_mask.view(B, 1, 1)
+            g_mhi = v_mask * ((-dP_v) * cH_neg + dc_neg * P_hi_star - dPc_neg) * act_mask.view(B, 1, 1)
+            m_mlo.mul_(beta1).add_(g_mlo, alpha=1.0 - beta1)
+            v_mlo.mul_(beta2).addcmul_(g_mlo, g_mlo, value=1.0 - beta2)
+            mlo.addcdiv_(m_mlo, v_mlo.sqrt().add_(eps_adam), value=lr_t).clamp_(0.0, 1.0)
+            m_mhi.mul_(beta1).add_(g_mhi, alpha=1.0 - beta1)
+            v_mhi.mul_(beta2).addcmul_(g_mhi, g_mhi, value=1.0 - beta2)
+            mhi.addcdiv_(m_mhi, v_mhi.sqrt().add_(eps_adam), value=lr_t).clamp_(0.0, 1.0)
+
+        if opt_lam:
+            used_u = torch.zeros((B, N), dtype=dtype, device=device)
+            used_u.scatter_add_(1, eu, d_star)
+            used_u.scatter_add_(1, ev, d_star)
+            g_lu = (used_u - q_rem_f) * act_mask.view(B, 1)
+            m_lu.mul_(beta1).add_(g_lu, alpha=1.0 - beta1)
+            v_lu.mul_(beta2).addcmul_(g_lu, g_lu, value=1.0 - beta2)
+            lu.addcdiv_(m_lu, v_lu.sqrt().add_(eps_adam), value=lr_t).clamp_(min=0.0)
+
+            g_nu = torch.where(strat_mask, (v0_sact * d_star).sum(dim=1) - delta_star_v0, torch.zeros_like(nu)) * act_mask
+            m_nu.mul_(beta1).add_(g_nu, alpha=1.0 - beta1)
+            v_nu.mul_(beta2).addcmul_(g_nu, g_nu, value=1.0 - beta2)
+            nu.addcdiv_(m_nu, v_nu.sqrt().add_(eps_adam), value=lr_t)
+            nu = torch.where(strat_mask, nu, torch.zeros_like(nu))
+
+    out_dual = DualParams(
+        alpha1=best_a1.clamp(0.0, 1.0),
+        alpha2=None,
+        mu_lo=best_mlo.clamp(0.0, 1.0),
+        mu_hi=best_mhi.clamp(0.0, 1.0),
+        lam_u=best_lu.clamp(min=0.0),
+        nu=best_nu,
+    )
+    return best_lb, best_g, out_dual
+
+
+def _dispatch_dual_opt(
+    batch: BatchedInstances,
+    w: ExtractedWeights,
+    geom: dict[str, torch.Tensor],
+    L1: torch.Tensor,
+    U1: torch.Tensor,
+    T1: torch.Tensor,
+    R1: torch.Tensor,
+    L2: Optional[torch.Tensor],
+    U2: Optional[torch.Tensor],
+    dual: DualParams,
+    Q_rem: torch.Tensor,
+    q_rem: torch.Tensor,
+    opt_steps: int,
+    opt_lr: float,
+    fixed_mu: Optional[float],
+    box_only: bool,
+) -> tuple[torch.Tensor, torch.Tensor, DualParams]:
+    """Use zero-autograd analytic dual ascent for 2-layer models; autograd fallback for 3L / 2-ReLU."""
+    if w.W3 is None and not (w.task_type == "graph" and w.relu_after_conv2):
+        return _optimize_dual_analytic_2l(
+            batch, w, geom, L1, U1, T1, R1, dual, Q_rem, q_rem,
+            opt_steps=opt_steps, opt_lr=opt_lr, fixed_mu=fixed_mu, box_only=box_only,
+        )
+    device, dtype = batch.X.device, batch.X.dtype
+    a1 = dual.alpha1.detach().clone().requires_grad_(True)
+    a2 = None if dual.alpha2 is None else dual.alpha2.detach().clone().requires_grad_(True)
+    params = [a1] + ([a2] if a2 is not None else [])
+    mlo = dual.mu_lo.detach().clone().requires_grad_(True) if fixed_mu is None else dual.mu_lo.detach()
+    mhi = dual.mu_hi.detach().clone().requires_grad_(True) if fixed_mu is None else dual.mu_hi.detach()
+    if fixed_mu is None:
+        params.extend([mlo, mhi])
+    lu = dual.lam_u.detach().clone().requires_grad_(True) if not box_only else dual.lam_u.detach()
+    nu_p = dual.nu.detach().clone().requires_grad_(True) if not box_only else dual.nu.detach()
+    if not box_only:
+        params.extend([lu, nu_p])
+    opt = torch.optim.Adam(params, lr=opt_lr)
+    best_lb = torch.full((batch.B,), -1e30, dtype=dtype, device=device)
+    best_g = torch.zeros((batch.B, batch.M), dtype=dtype, device=device)
+    best_a1, best_a2 = a1.detach().clone(), (None if a2 is None else a2.detach().clone())
+    best_mlo, best_mhi = mlo.detach().clone(), mhi.detach().clone()
+    best_lu, best_nu = lu.detach().clone(), nu_p.detach().clone()
+    for _step in range(opt_steps):
+        opt.zero_grad()
+        cur_dual = DualParams(alpha1=a1, alpha2=a2, mu_lo=mlo, mu_hi=mhi, lam_u=lu, nu=nu_p)
+        cur_lb, cur_g = _edgecrown_backward_pass(
+            batch, w, geom, L1, U1, T1, R1, L2, U2, cur_dual, Q_rem, q_rem,
+            box_only=box_only, outward_fp64=False,
+        )
+        with torch.no_grad():
+            imp = cur_lb > best_lb
+            best_lb = torch.where(imp, cur_lb.detach(), best_lb)
+            best_g = torch.where(imp.unsqueeze(1), cur_g.detach(), best_g)
+            best_a1 = torch.where(imp.view(-1, 1, 1), a1.detach(), best_a1)
+            if a2 is not None and best_a2 is not None:
+                best_a2 = torch.where(imp.view(-1, 1, 1), a2.detach(), best_a2)
+            best_mlo = torch.where(imp.view(-1, 1, 1), mlo.detach(), best_mlo)
+            best_mhi = torch.where(imp.view(-1, 1, 1), mhi.detach(), best_mhi)
+            best_lu = torch.where(imp.view(-1, 1), lu.detach(), best_lu)
+            best_nu = torch.where(imp, nu_p.detach(), best_nu)
+        active_opt = (~geom["infeasible"]) & (cur_lb.detach() <= 1e-3)
+        if not active_opt.any():
+            break
+        (-cur_lb[active_opt].sum()).backward()
+        opt.step()
+        with torch.no_grad():
+            a1.clamp_(0.0, 1.0)
+            if a2 is not None:
+                a2.clamp_(0.0, 1.0)
+            if fixed_mu is None:
+                mlo.clamp_(0.0, 1.0); mhi.clamp_(0.0, 1.0)
+            if not box_only:
+                lu.clamp_(min=0.0)
+    return best_lb, best_g, DualParams(
+        alpha1=best_a1.clamp(0.0, 1.0),
+        alpha2=None if best_a2 is None else best_a2.clamp(0.0, 1.0),
+        mu_lo=best_mlo.clamp(0.0, 1.0),
+        mu_hi=best_mhi.clamp(0.0, 1.0),
+        lam_u=best_lu.clamp(min=0.0),
+        nu=best_nu,
     )
 
 
