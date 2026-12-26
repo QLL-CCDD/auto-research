@@ -62,8 +62,30 @@
       },
       "n": 2100,
       "unique_init_states": 2100,
+      "saturated_guard_cleared": true,
+      "unsaturated_companion_benchmark": "stage0a_gate1_rework.json: spambase_lgb_T200_d6_eps0p05 (Q=100 3-seed: un-nerfed NaiveBnB-GPU 13.0% vs DualTree-GPU 100.0%, 20.98x speedup), a1_main_frontier_aggregate.hard_coupling_subset (77.17% vs 100.0%, 27.70x gmean speedup), and W=2 spambase_lgb_T100_d8_nl127_eps0p06 (33.0% vs 100.0%, 5.47x speedup)",
       "explosive_gain_cleared": true,
       "explosive_gain_checklist_note": "Gate-1 Rework A1 removes the hard max_pool_size=32,768 break and 200k node cap completely, giving NaiveBnB-GPU a two-tier memory-safe GPU working pool (65,536) + equal-VRAM GPU/CPU reserve stack with smallest-query-first DFS fallback and full 30s budget (evaluating up to 44.2M nodes). Un-nerfed NaiveBnB-GPU recovers honestly from 14.3% to 86.95% overall (13.0% on spambase_lgb_T200, 77.17% across the 4 strong-coupling regimes), while DualTree-GPU still wins 21/21 seed runs at 100.0% with 9.01x gmean E2E speedup (27.70x on strong-coupling regimes) and 131.3x gmean BaB node reduction."
+    },
+    {
+      "name": "spambase_lgb_T200_d6_Q100_unsaturated_companion_vs_UnnerfedNaiveBnBGPU",
+      "benchmark": "Unsaturated Strong-Coupling Companion vs Un-Nerfed NaiveBnB-GPU (UCI Spambase LightGBM T=200 d=6 eps=0.05, 3 seeds x 100 = 300 queries, full 30s budget, 24.4M nodes explored; 20.98x E2E speedup, 225.6x node reduction)",
+      "json_path": "experiments/remote_20261226_AR105_11_dualtree_gpu_verif/stage0a_gate1_rework.json",
+      "unit": "fraction",
+      "baseline_sr": 0.13,
+      "method_sr": 1.0,
+      "json_keys": {
+        "baseline": "a1_naive_bnb_unnerfed_regimes.spambase_lgb_T200_d6_eps0p05.q100_3seed_summary.naive_gpu_unnerfed_q100_mean_opt_rate",
+        "method": "a1_naive_bnb_unnerfed_regimes.spambase_lgb_T200_d6_eps0p05.q100_3seed_summary.dualtree_q100_mean_opt_rate"
+      },
+      "json_units": {
+        "baseline": "fraction",
+        "method": "fraction"
+      },
+      "n": 300,
+      "unique_init_states": 300,
+      "explosive_gain_cleared": true,
+      "explosive_gain_checklist_note": "Unsaturated companion benchmark for G25: with zero hard pool break, zero 200k node cap, equal-VRAM GPU reserve + CPU spill stack, and smallest-query-first DFS fallback, un-nerfed NaiveBnB-GPU explores 24.4M nodes in 30.1s and still solves only 13.0% (39/300) on spambase_lgb_T200_d6_eps0p05 (0 UB/witness violations), while DualTree-GPU certifies 100.0% (300/300) in 1.503s (20.98x E2E speedup, 225.6x fewer nodes)."
     },
     {
       "name": "main_frontier_7regimes_Q100_opt_rate_vs_Veritas16proc",
