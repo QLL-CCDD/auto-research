@@ -1,0 +1,228 @@
+{
+  "experiment_id": "AR103-11",
+  "title": "pLap-GPU: Matrix-Free GPU Solvers for Exact Large-Scale Nonlinear Graph p-Laplacian Optimization and lq-Network Flow",
+  "stage": "stage0a_tier1_round2_rework",
+  "date_utc": "2026-12-26",
+  "kl_reduction_mode": "not_applicable",
+  "deterministic_seed_invariance_verified": true,
+  "allow_tf32": false,
+  "zero_roadnet_verified": true,
+  "symmetric_wall_cap_enforced": true,
+  "neumaier_compensated_sum": true,
+  "mwst_rel_gap_denom_floor": 1e-300,
+  "frozen_prior_artifacts": [
+    "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/phase0_plap_checks.json",
+    "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/phase05_k4_gate.json",
+    "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json"
+  ],
+  "headlines": [
+    {
+      "name": "round2_main_method_symmetric_cap_conv_pct",
+      "benchmark": "8_real_nonroad_graphs_20_cases_symmetric_wall_cap",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 100.0,
+      "unit": "pct",
+      "json_keys": {
+        "method": "rework_summary.a3_main_conv_pct"
+      },
+      "json_units": {
+        "method": "pct"
+      }
+    },
+    {
+      "name": "round2_symmetric_jacobi_conv_pct",
+      "benchmark": "8_real_nonroad_graphs_20_cases_symmetric_wall_cap",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 62.22,
+      "unit": "pct",
+      "json_keys": {
+        "method": "rework_summary.a3_jacobi_conv_pct"
+      },
+      "json_units": {
+        "method": "pct"
+      }
+    },
+    {
+      "name": "round2_repaired_static_cusparse_ic0_v2_conv_pct",
+      "benchmark": "8_real_nonroad_graphs_20_cases_symmetric_wall_cap",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 13.33,
+      "unit": "pct",
+      "json_keys": {
+        "method": "rework_summary.a3_ic0_v2_conv_pct"
+      },
+      "json_units": {
+        "method": "pct"
+      }
+    },
+    {
+      "name": "round2_external_julia_approxchol_conv_pct",
+      "benchmark": "7_real_nonroad_graphs_prewarmed_Laplacians_jl_v1p4p1",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 28.57,
+      "unit": "pct",
+      "json_keys": {
+        "method": "rework_summary.a3_approxchol_julia_conv_pct"
+      },
+      "json_units": {
+        "method": "pct"
+      }
+    },
+    {
+      "name": "a1_unconfounded_hub_domstar_vs_clean_mis_geomean",
+      "benchmark": "com_Youtube_and_com_LiveJournal_clean_Veto1F_MIS_Only",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 7.144,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "rework_summary.a1_hub_domstar_vs_clean_mis_geomean"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "a1_unconfounded_nonhub_domstar_vs_clean_mis_geomean",
+      "benchmark": "ecology2_and_MNIST10NN_clean_Veto1F_MIS_Only",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 1.664,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "rework_summary.a1_nonhub_domstar_vs_clean_mis_geomean"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "a2_all20_adaptive_v2_vs_vcycle_geomean",
+      "benchmark": "all_20_real_nonroad_graph_cases_bounded_depth_kcycle",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 1.201,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "rework_summary.a2_all_adaptive_v2_vs_vcycle_geomean"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "a2_hd14_adaptive_v2_vs_vcycle_geomean",
+      "benchmark": "14_high_diameter_physics_mesh_cases_bounded_depth_kcycle",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 1.298,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "rework_summary.a2_hd_adaptive_v2_vs_vcycle_geomean"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "a2_worst_case_adaptive_v2_vs_vcycle_ratio",
+      "benchmark": "worst_case_across_all_20_cases_no_gt_1p25x_regression",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 0.883,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "rework_summary.a2_worst_adaptive_v2_vs_vcycle"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "a3_hd14_adaptive_v2_vs_symmetric_jacobi_geomean",
+      "benchmark": "14_high_diameter_cases_strict_symmetric_wall_cap",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 4.996,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "rework_summary.a3_hd_adaptive_v2_vs_jacobi_geomean"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "a3_hd14_adaptive_v2_vs_repaired_ic0_v2_geomean",
+      "benchmark": "14_high_diameter_cases_static_pattern_cusparse_ic0_v2",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 7.79,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "rework_summary.a3_hd_adaptive_v2_vs_ic0_v2_geomean"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "a3_all7_adaptive_v2_vs_julia_approxchol_geomean",
+      "benchmark": "7_real_nonroad_graphs_prewarmed_Laplacians_jl_ApproxChol",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 6.571,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "rework_summary.a3_all_adaptive_v2_vs_approxchol_julia_geomean"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "a4_delaunay_n22_p20_s137_reduced_cert_ms",
+      "benchmark": "delaunay_n22_R1_p20_s137_final_cert_throttled",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 6603.21,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "rework_summary.a4_delaunay_p20_s137_cert_ms"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "large_graph_fp32_vs_fp64_inner_gpu_geomean_speedup",
+      "benchmark": "ge_1M_edge_real_graphs_allow_tf32_false",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 1.313,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "headline_summary.large_graph_fp32_vs_fp64_geomean"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "com_livejournal_34m_peak_hbm_vram_gb",
+      "benchmark": "com_LiveJournal_34p68M_edges_single_gpu_24gb_class",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_plap_full.json",
+      "method_sr": 12.362,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "headline_summary.com_livejournal_34m_peak_vram_gb"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    },
+    {
+      "name": "round2_rework_total_gpuh",
+      "benchmark": "RTX_4090_allow_tf32_false_gate1_round2_rework_A1_A4",
+      "json_path": "experiments/remote_20261226_AR103_11_plap_gpu_nonlinear_graph_laplacian_flow/results/stage0a_gate1_rework.json",
+      "method_sr": 1.13015,
+      "unit": "scalar",
+      "json_keys": {
+        "method": "meta.total_gpuh"
+      },
+      "json_units": {
+        "method": "scalar"
+      }
+    }
+  ]
+}
