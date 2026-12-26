@@ -202,15 +202,76 @@ if HAS_TRITON:
         return tl.where(all_close, val_close, val_far)
 
     @triton.jit
+    def _f1_fast(a, la, b, lb):
+        s = a + b
+        diff = b - a
+        r = diff / s
+        r2 = r * r
+        poly = 1.0 + r2 * (1.0 / 3.0 + r2 * (1.0 / 5.0 + r2 * (1.0 / 7.0 + r2 * (1.0 / 9.0 + r2 / 11.0))))
+        t_val = (2.0 / s) * poly
+        close = tl.abs(r) < 0.02
+        safe_d = tl.where(close, 1.0, diff)
+        d_val = (lb - la) / safe_d
+        return tl.where(close, t_val, d_val)
+
+    @triton.jit
+    def _neg_f2_fast_guarded(a, la, b, lb, c, lc):
+        """Branchless Triton-3.4-safe confluent guard (tight spread<0.015 -> 10-term Taylor < 6e-17)."""
+        c1 = a <= b
+        t1 = tl.where(c1, a, b)
+        lt1 = tl.where(c1, la, lb)
+        t2 = tl.where(c1, b, a)
+        lt2 = tl.where(c1, lb, la)
+
+        c2 = t1 <= c
+        x = tl.where(c2, t1, c)
+        lx = tl.where(c2, lt1, lc)
+        t3 = tl.where(c2, c, t1)
+        lt3 = tl.where(c2, lc, lt1)
+
+        c3 = t2 <= t3
+        y = tl.where(c3, t2, t3)
+        ly = tl.where(c3, lt2, lt3)
+        z = tl.where(c3, t3, t2)
+        lz = tl.where(c3, lt3, lt2)
+
+        spread = (z - x) / (z + x)
+        all_close = spread < 0.015
+
+        inv_y = 1.0 / y
+        p = (x - y) * inv_y
+        q = (z - y) * inv_y
+        s = tl.zeros_like(p) + 1.0
+        p_pow = tl.zeros_like(p) + 1.0
+        acc = 0.5 * s
+        p_pow = p_pow * p; s = s * q + p_pow; acc = acc - (1.0 / 3.0) * s
+        p_pow = p_pow * p; s = s * q + p_pow; acc = acc + (1.0 / 4.0) * s
+        p_pow = p_pow * p; s = s * q + p_pow; acc = acc - (1.0 / 5.0) * s
+        p_pow = p_pow * p; s = s * q + p_pow; acc = acc + (1.0 / 6.0) * s
+        p_pow = p_pow * p; s = s * q + p_pow; acc = acc - (1.0 / 7.0) * s
+        p_pow = p_pow * p; s = s * q + p_pow; acc = acc + (1.0 / 8.0) * s
+        p_pow = p_pow * p; s = s * q + p_pow; acc = acc - (1.0 / 9.0) * s
+        p_pow = p_pow * p; s = s * q + p_pow; acc = acc + (1.0 / 10.0) * s
+        p_pow = p_pow * p; s = s * q + p_pow; acc = acc - (1.0 / 11.0) * s
+        p_pow = p_pow * p; s = s * q + p_pow; acc = acc + (1.0 / 12.0) * s
+        val_close = acc * (inv_y * inv_y)
+
+        f1_xy = _f1_fast(x, lx, y, ly)
+        f1_yz = _f1_fast(y, ly, z, lz)
+        safe_zx = tl.where(all_close, 1.0, z - x)
+        val_far = (f1_xy - f1_yz) / safe_zx
+        return tl.where(all_close, val_close, val_far)
+
+    @triton.jit
     def _dk_half_real_kernel(
-        X_ptr,
+        XT_ptr,
         V_ptr,
         Z_ptr,
         lam_ptr,
         log_lam_ptr,
         D,
-        stride_xm,
-        stride_xn,
+        stride_xtm,
+        stride_xtn,
         stride_vm,
         stride_vn,
         stride_zm,
@@ -218,7 +279,7 @@ if HAS_TRITON:
         BM: tl.constexpr,
         BN: tl.constexpr,
     ):
-        """P0-4 Half-Sum kernel: computes Z[i, j] = sum_k (-log^[2](i, j, k)) X[i, k] V[k, j]; caller returns Z + Z^T."""
+        """P0-4 Half-Sum kernel with coalesced X^T[k, i] & V[k, j] unit-stride loads; caller returns Z + Z^T."""
         pid_m = tl.program_id(0)
         pid_n = tl.program_id(1)
         offs_m = pid_m * BM + tl.arange(0, BM)
@@ -242,8 +303,8 @@ if HAS_TRITON:
             llk = tl.load(log_lam_ptr + k).to(tl.float64)
             c = tl.zeros((BM, BN), dtype=tl.float64) + lk
             lc = tl.zeros((BM, BN), dtype=tl.float64) + llk
-            w = _neg_f2_guarded(a, la, b, lb, c, lc)
-            x_ik = tl.load(X_ptr + offs_m * stride_xm + k * stride_xn, mask=mask_m, other=0.0).to(tl.float64)
+            w = _neg_f2_fast_guarded(a, la, b, lb, c, lc)
+            x_ik = tl.load(XT_ptr + k * stride_xtm + offs_m * stride_xtn, mask=mask_m, other=0.0).to(tl.float64)
             v_kj = tl.load(V_ptr + k * stride_vm + offs_n * stride_vn, mask=mask_n, other=0.0).to(tl.float64)
             acc += w * (x_ik[:, None] * v_kj[None, :])
 
@@ -252,8 +313,8 @@ if HAS_TRITON:
 
     @triton.jit
     def _dk_half_complex_kernel(
-        Xr_ptr,
-        Xi_ptr,
+        XrT_ptr,
+        XiT_ptr,
         Vr_ptr,
         Vi_ptr,
         Zr_ptr,
@@ -266,7 +327,7 @@ if HAS_TRITON:
         BM: tl.constexpr,
         BN: tl.constexpr,
     ):
-        """P0-4 Half-Sum complex128 kernel: computes Z[i,j] = sum_k (-log^[2]) X[i,k] V[k,j]; caller returns Z + Z^*."""
+        """P0-4 Half-Sum complex128 kernel with coalesced X^T[k, i] & V[k, j] unit-stride loads."""
         pid_m = tl.program_id(0)
         pid_n = tl.program_id(1)
         offs_m = pid_m * BM + tl.arange(0, BM)
@@ -291,10 +352,10 @@ if HAS_TRITON:
             llk = tl.load(log_lam_ptr + k).to(tl.float64)
             c = tl.zeros((BM, BN), dtype=tl.float64) + lk
             lc = tl.zeros((BM, BN), dtype=tl.float64) + llk
-            w = _neg_f2_guarded(a, la, b, lb, c, lc)
+            w = _neg_f2_fast_guarded(a, la, b, lb, c, lc)
 
-            xr_ik = tl.load(Xr_ptr + offs_m * stride_m + k * stride_n, mask=mask_m, other=0.0).to(tl.float64)
-            xi_ik = tl.load(Xi_ptr + offs_m * stride_m + k * stride_n, mask=mask_m, other=0.0).to(tl.float64)
+            xr_ik = tl.load(XrT_ptr + k * stride_m + offs_m * stride_n, mask=mask_m, other=0.0).to(tl.float64)
+            xi_ik = tl.load(XiT_ptr + k * stride_m + offs_m * stride_n, mask=mask_m, other=0.0).to(tl.float64)
             vr_kj = tl.load(Vr_ptr + k * stride_m + offs_n * stride_n, mask=mask_n, other=0.0).to(tl.float64)
             vi_kj = tl.load(Vi_ptr + k * stride_m + offs_n * stride_n, mask=mask_n, other=0.0).to(tl.float64)
 
@@ -328,26 +389,27 @@ def dk_hvp_eigenbasis_triton(
 
     BM = 16 if d < 64 else 32
     BN = 16 if d < 64 else 32
+    nw = 4 if d < 128 else 8
     grid = (triton.cdiv(d, BM), triton.cdiv(d, BN))
 
     if torch.is_complex(X_tilde):
-        Xr = X_tilde.real.contiguous()
-        Xi = X_tilde.imag.contiguous()
+        XrT = X_tilde.real.T.contiguous()
+        XiT = X_tilde.imag.T.contiguous()
         Vr = V_tilde.real.contiguous()
         Vi = V_tilde.imag.contiguous()
-        Zr = torch.empty_like(Xr)
-        Zi = torch.empty_like(Xi)
+        Zr = torch.empty_like(Vr)
+        Zi = torch.empty_like(Vi)
         _dk_half_complex_kernel[grid](
-            Xr, Xi, Vr, Vi, Zr, Zi, lam_c, log_c, d, Xr.stride(0), Xr.stride(1), BM=BM, BN=BN, num_warps=4
+            XrT, XiT, Vr, Vi, Zr, Zi, lam_c, log_c, d, XrT.stride(0), XrT.stride(1), BM=BM, BN=BN, num_warps=nw
         )
         Z = torch.complex(Zr, Zi)
         return Z + Z.conj().T
     else:
-        Xc = X_tilde.contiguous()
+        XTc = X_tilde.T.contiguous()
         Vc = V_tilde.contiguous()
-        Z = torch.empty_like(Xc)
+        Z = torch.empty_like(Vc)
         _dk_half_real_kernel[grid](
-            Xc, Vc, Z, lam_c, log_c, d, Xc.stride(0), Xc.stride(1), Vc.stride(0), Vc.stride(1), Z.stride(0), Z.stride(1), BM=BM, BN=BN, num_warps=4
+            XTc, Vc, Z, lam_c, log_c, d, XTc.stride(0), XTc.stride(1), Vc.stride(0), Vc.stride(1), Z.stride(0), Z.stride(1), BM=BM, BN=BN, num_warps=nw
         )
         return Z + Z.T
 
@@ -692,7 +754,7 @@ class QREBarrierState:
         Y: torch.Tensor,
         alpha_floor: float = 0.05,
         k_active: int = 0,
-        include_ij_blocks: bool = True,
+        include_ij_blocks: bool = False,
     ):
         self.t = float(t)
         self.X = sym_part(X)
