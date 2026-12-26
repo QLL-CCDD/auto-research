@@ -1,0 +1,9 @@
+\begin{abstract}
+Exact verification of deployed gradient-boosted decision trees and random forests underpins adversarial robustness certification, optimal counterfactual recourse, multi-class margin analysis, and individual fairness auditing.
+Whereas neural network verification accelerated dramatically through batched GPU dual bound propagation, exact tree-ensemble verifiers remain CPU-bound across mixed-integer linear programming, clique heuristics, and heuristic search, stalling on deep hundred-tree ensembles.
+We present \textbf{DualTree-GPU}, a matrix-free GPU branch-and-bound verifier built on three coupled primitives.
+First, a Compact Local-Bin Tree-Factor Dual compresses per-edge multipliers to each tree's local split bins with provably zero relaxation loss while strictly tightening canonical threshold-split linear relaxations on repeated-feature splits.
+Second, fast FP32 batch-parallel Gauss-Seidel coordinate ascent is certified at every node by a non-incremental FP64 hardware directed-rounding pass guaranteeing zero false-positive certificates.
+Third, multi-word 64-bit leaf bitmasks, parent dual warm-starting, and dual-disagreement branching enable simultaneous GPU verification across thousands of subdomains.
+Across unmodified XGBoost, LightGBM, and Random Forest benchmarks spanning $24{,}786$ audited queries with zero soundness violations, \textbf{DualTree-GPU} delivers $18.35{\times}$ same-hardware end-to-end speedup over an un-nerfed GPU branch-and-bound baseline (\textbf{NaiveBnB-GPU}) and $23.04{\times}$ over 16-process \textbf{HiGHS} on five-seed holdout confirmation, while delineating exact crossover regimes on shallow single-query and sparse high-dimensional vision ensembles.
+\end{abstract}

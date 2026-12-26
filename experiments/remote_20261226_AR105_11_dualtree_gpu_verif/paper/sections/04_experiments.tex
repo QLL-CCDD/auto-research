@@ -1,0 +1,177 @@
+\section{Experiments}
+\label{sec:experiments}
+
+We organize our empirical study around three questions:
+\textbf{RQ1:} Does compact dual decomposition deliver genuine algorithmic speedups over multi-core CPU verifiers and an un-nerfed GPU steelman on strongly coupled ensembles?
+\textbf{RQ2:} How does \textbf{DualTree-GPU} scale to deep multi-word ensembles ($T{\le}500$, $d{=}8$, $W{=}2$), high-dimensional vision pairs ($D{=}784$), and downstream counterfactual and fairness tasks---and where are its exact boundaries?
+\textbf{RQ3:} Which components drive pruning, how do mixed-precision certificates behave across GPU tiers, and what dispatch rule governs deployment?
+
+\subsection{Experimental Setup and Fair Accounting}
+\label{sec:setup}
+
+\textbf{Hardware Framing and Baselines.}
+Primary benchmarks run on a single workstation GPU (NVIDIA RTX PRO 6000 Blackwell, 96\,GiB VRAM, $1{:}64$ FP64 rate) paired with 16 CPU worker processes; precision parity is additionally audited on a datacenter GPU with native $1{:}2$ FP64 throughput (NVIDIA A100-SXM4-80GB).
+Comparisons against 16-process CPU \textbf{HiGHS-16p} \citep{huangfu2018highs}, official C++ \textbf{Veritas-16p} \citep{devos2021veritas}, and official C++ \textbf{Chen'19} \citep{chen2019robustness} are framed as \emph{single-GPU versus 16-core CPU end-to-end deployment comparisons}.
+All \emph{same-hardware algorithmic attribution} is anchored strictly on \textbf{NaiveBnB-GPU}, an un-nerfed GPU branch-and-bound steelman sharing our exact C++17/OpenMP compiler, $W$-word bitmasks, branching logic, equal-VRAM reserve pool, DFS overflow stack, and symmetric budget, differing only by replacing our compact dual with Veritas's independent-tree upper bound.
+We also evaluate a 20k-step batched block-diagonal \textbf{GPU-PDHG} baseline solving the explicit sparse Kantchelian/Mi\v{s}i\'{c} root LP \citep{lu2025cupdlpx}.
+
+\textbf{Locked Configuration and Unbiased Metrics.}
+After initial calibration on primary tabular datasets (UCI WDBC, Spambase, LIBSVM ijcnn1, covtype), we lock one solver configuration (30 root sweeps, 4 child sweeps, parent warm-start, dual-disagreement branching, $\tau{=}10^{-6}$, \texttt{allow\_tf32=False}, \texttt{--fmad=false}) with zero retuning across all held-out datasets (OpenML HIGGS, MNIST-10, Fashion-MNIST-10, UCI Adult), frameworks (XGBoost 3.5.0, LightGBM 4.7.0, scikit-learn RF), and disjoint holdout seeds.
+All timings measure full end-to-end wall time ($\mathrm{e2e} = t_{\text{compile}} + t_{\text{h2d}} + t_{\text{solve}}$).
+To eliminate AM-GM bias, every table reports \emph{unbiased dual speedup ratios} directly from raw per-seed runtimes---primary geometric mean of paired ratios ($\mathrm{gm}$) alongside ratio of arithmetic means ($\mathrm{rom}$)---plus both one-sided and two-sided paired Wilcoxon $p$-values.
+All suites combined consumed $5.983$ GPU-hours ($0.9384$ GPU-hours for the independent-model confirmation rerun under shared MPS against a $0.90$ nominal cap; \Cref{app:soundness}).
+
+\subsection{RQ1: Main Frontier and Five-Seed Holdout Confirmation}
+\label{sec:rq1}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Five-seed holdout confirmation ($Q{=}100$, symmetric $30.0\,$s GPU / $4.0\,$s HiGHS / $2.5\,$s Veritas caps, $\tau{=}10^{-6}$).}
+Each row spans 5 distinct 85\%-subsampled models on 5 disjoint 100-query slices ($2{,}000$ total) with unbiased dual ratios ($\mathrm{gm}$/$\mathrm{rom}$) and (one-sided/two-sided) Wilcoxon $p$-values; $\dagger$ marks the sole tail run (\texttt{spambase\_lgb} s104: $99/100$ at $30.155\,$s vs.\ un-nerfed Naive $12/100$ at $30.140\,$s).}
+\label{tab:5seed_confirm}
+\setlength{\tabcolsep}{1.4pt}
+\scriptsize
+\begin{tabular}{l cc cccc ccc ccc c}
+\toprule
+ & \multicolumn{2}{c}{\textbf{DualTree-GPU}} & \multicolumn{4}{c}{\textbf{NaiveBnB-GPU}} & \multicolumn{3}{c}{\textbf{HiGHS-16p}} & \multicolumn{3}{c}{\textbf{Veritas-16p}} & \textbf{Wilcoxon (1s/2s)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}\cmidrule(lr){14-14}
+\textbf{Regime (5m, 500q)} & Opt\% & E2E (s) & Opt\% & gm & rom & Nodes$\downarrow$ & Opt\% & gm & rom & Opt\% & gm & rom & vs.\ Naive \\
+\midrule
+Spam XGB $T{=}200$ & \textbf{100.0} & $0.70{\pm}0.47$ & 100.0 & $\mathbf{27.89\times}$ & 26.55$\times$ & 397.2$\times$ & 13.4 & $\mathbf{42.70\times}$ & 37.47$\times$ & 0.0 & $\mathbf{32.70\times}$ & 28.70$\times$ & 0.03125/0.0625 \\
+Spam LGB $T{=}200^\dagger$ & \textbf{99.8} & $8.22{\pm}12.31$ & 9.2 & $\mathbf{7.31\times}$ & 3.67$\times$ & 47.5$\times$ & 0.8 & $\mathbf{7.54\times}$ & 3.79$\times$ & 0.0 & $\mathbf{5.72\times}$ & 2.87$\times$ & 0.0625/0.125 \\
+ijcnn1 LGB $T{=}200$ & \textbf{100.0} & $2.16{\pm}0.88$ & 100.0 & $\mathbf{5.43\times}$ & 5.08$\times$ & 99.9$\times$ & 17.8 & $\mathbf{13.80\times}$ & 12.34$\times$ & 1.4 & $\mathbf{12.01\times}$ & 10.74$\times$ & 0.03125/0.0625 \\
+covtype LGB $T{=}200$ & \textbf{100.0} & $0.35{\pm}0.34$ & 94.2 & $\mathbf{102.37\times}$ & 79.96$\times$ & 1181.3$\times$ & 75.4 & $\mathbf{63.38\times}$ & 49.10$\times$ & 0.0 & $\mathbf{81.25\times}$ & 62.86$\times$ & 0.03125/0.0625 \\
+\midrule
+\textbf{Agg.\ (20 runs)} & \textbf{99.95} & --- & 75.85 & $\mathbf{18.35\times}$ & $\mathbf{14.11\times}$ & --- & 26.85 & $\mathbf{23.04\times}$ & $\mathbf{17.12\times}$ & 0.35 & $\mathbf{20.67\times}$ & $\mathbf{15.36\times}$ & $\mathbf{1.91{\times}10^{-6}}$/$\mathbf{3.81{\times}10^{-6}}$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\Cref{tab:5seed_confirm} and \Cref{fig:mechanism_5seed}(b) summarize five-seed holdout confirmation across twenty distinct subsampled models and disjoint query batches under symmetric budgets.
+On strongly coupled boosted trees, compact dual bounding prunes one to three orders of magnitude more branch-and-bound nodes than un-nerfed \textbf{NaiveBnB-GPU}, converting severe timeouts into sub-second exact certifications and reaching highly significant global paired Wilcoxon improvements against all three baselines (including vs.\ \textbf{HiGHS-16p} at $p{=}9.54{\times}10^{-7}$ one-sided / $1.91{\times}10^{-6}$ two-sided).
+The sole uncertified query across the entire confirmation suite occurs on the single \texttt{spambase\_lgb} tail seed noted in \Cref{tab:5seed_confirm} (per-seed breakdown in \Cref{app:soundness}), where \textbf{DualTree-GPU} still dominates the uncoupled GPU and CPU baselines in solved fraction despite a non-significant single-regime Wilcoxon test.
+
+These results align closely with the broader seven-regime primary tabular frontier (full breakdown and isolated WDBC zero-harm guardrail in \Cref{app:stage0a}), where \textbf{DualTree-GPU} certifies every query with unbiased dual speedups of $8.53{\times}$ / $8.77{\times}$ over un-nerfed \textbf{NaiveBnB-GPU}, $42.86{\times}$ / $42.31{\times}$ over \textbf{HiGHS-16p}, and $39.34{\times}$ / $38.79{\times}$ over \textbf{Veritas-16p} (all paired Wilcoxon $p{=}4.77{\times}10^{-7}$ / $9.54{\times}10^{-7}$).
+On the easy WDBC zero-harm guardrail, \textbf{DualTree-GPU} maintains sub-tenth-second batch latency with no overhead regression.
+
+\subsection{RQ2: Scaling Walls, Multi-Word $W{=}2$, Vision, and Downstream Tasks}
+\label{sec:rq2}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_scaling_and_pdhg.pdf}
+  \caption{\textbf{Large-scale depth/tree scaling and explicit sparse-LP wall.}
+  (a) Exact solved rate on held-out HIGGS ($T{=}300\text{--}500$, $d{=}6\text{--}8$) and $W{=}2$ Random Forests: $96\%\text{--}100\%$ solved across HIGGS vs.\ the $42.7\%$ / $15{,}187\,\mathrm{MiB}$ ($14.83\,\mathrm{GiB}$) Spambase RF ceiling.
+  (b) Across all 7 primary regimes, 20k-step \textbf{GPU-PDHG} (root LP + CSR build) fails \texttt{tol=1e-4} on $7/7$ regimes and exceeds \textbf{DualTree-GPU}'s full integer solve time.}
+  \label{fig:scaling_pdhg}
+\end{figure*}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Large-scale HIGGS ($T{=}300\text{--}500$, $d{=}6\text{--}8$) and $W{=}2$ Random Forest scaling (3 seeds $\times$ 100 = 300 queries/row).}
+Comp.\ is VRAM compression ($M_{\max}/R_{\max}$); $Q{=}100$ speedups report unbiased dual ratios ($\mathrm{gm}$/$\mathrm{rom}$); rightmost column gives $N{=}1$ ($n{=}10$) gm speedup vs.\ un-nerfed \textbf{NaiveBnB-GPU} (noting $0.57{\times}$ on HIGGS RF vs.\ $5.87{\times}$/$5.72{\times}$ at $Q{=}100$).}
+\label{tab:scaling_rf}
+\setlength{\tabcolsep}{2.3pt}
+\scriptsize
+\begin{tabular}{l ccc ccc ccc ccc ccc c}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Structure}} & \multicolumn{3}{c}{\textbf{DualTree-GPU}} & \multicolumn{3}{c}{\textbf{NaiveBnB-GPU}} & \multicolumn{3}{c}{\textbf{HiGHS-16p}} & \multicolumn{3}{c}{\textbf{Veritas-16p}} & \textbf{$N{=}1$} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}\cmidrule(lr){14-16}\cmidrule(lr){17-17}
+\textbf{Regime ($Q{=}100$)} & $W$ & $L_{\max}$ & Comp. & Opt\% & E2E & VRAM & Opt\% & gm & rom & Opt\% & gm & rom & Opt\% & gm & rom & vs.\ Nb \\
+\midrule
+HIGGS XGB $T{=}300,d{=}6$ & 1 & 46 & 31.8$\times$ & \textbf{100.0} & 1.36s & 893 & 63.0 & 28.00$\times$ & 22.10$\times$ & 11.0 & 27.42$\times$ & 21.67$\times$ & 0.0 & 23.00$\times$ & 18.16$\times$ & 3.55$\times$ \\
+HIGGS XGB $T{=}500,d{=}6$ & 1 & 46 & 40.1$\times$ & \textbf{100.0} & 5.85s & 4065 & 3.7 & 5.18$\times$ & 5.16$\times$ & 2.3 & 6.15$\times$ & 6.13$\times$ & 0.0 & 4.33$\times$ & 4.31$\times$ & 13.60$\times$ \\
+HIGGS XGB $T{=}300,d{=}8$ & \textbf{2} & 104 & 36.9$\times$ & \textbf{96.0} & 30.47s & 9349 & 4.3 & 1.00$\times$ & 1.00$\times$ & 1.3 & 1.43$\times$ & 1.43$\times$ & 0.0 & 0.87$\times$ & 0.87$\times$ & 6.40$\times$ \\
+HIGGS LGB $T{=}300,d{=}8$ & \textbf{2} & 83 & 37.3$\times$ & \textbf{100.0} & 18.15s & 6376 & 5.3 & 1.68$\times$ & 1.67$\times$ & 1.7 & 2.34$\times$ & 2.33$\times$ & 0.0 & 1.48$\times$ & 1.47$\times$ & 7.76$\times$ \\
+HIGGS LGB $T{=}500,d{=}6$ & 1 & 43 & 39.5$\times$ & \textbf{100.0} & 4.89s & 4026 & 5.0 & 6.28$\times$ & 6.19$\times$ & 3.3 & 7.15$\times$ & 7.06$\times$ & 0.0 & 5.32$\times$ & 5.25$\times$ & 11.91$\times$ \\
+HIGGS RF $T{=}200,d{=}8$ & \textbf{2} & 84 & \textbf{135.6$\times$} & \textbf{100.0} & 5.53s & 3515 & 94.7 & 5.87$\times$ & 5.72$\times$ & 11.7 & 14.01$\times$ & 13.68$\times$ & 0.0 & 3.92$\times$ & 3.82$\times$ & 0.57$\times$ \\
+Spambase RF $T{=}200,d{=}8$ & \textbf{2} & 75 & 49.3$\times$ & \textbf{42.7} & 31.31s & 15187 & 2.3 & 1.00$\times$ & 1.00$\times$ & 0.7 & 2.21$\times$ & 2.21$\times$ & 0.0 & 0.79$\times$ & 0.80$\times$ & 2.03$\times$ \\
+\midrule
+\textbf{Aggregate (21 runs)} & --- & --- & --- & \textbf{91.24} & --- & MiB & 25.48 & $\mathbf{3.67\times}$ & $\mathbf{3.52\times}$ & 4.57 & $\mathbf{5.35\times}$ & $\mathbf{5.14\times}$ & 0.00 & $\mathbf{2.99\times}$ & $\mathbf{2.87\times}$ & --- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Depth/Ensemble Scaling and Multi-Word $W{=}2$ Ceiling.}
+\Cref{tab:scaling_rf} and \Cref{fig:scaling_pdhg}(a) evaluate held-out HIGGS ensembles up to five hundred trees and depth-eight models exercising multi-word $W{=}2$ bitmasks, together with held-out Random Forests.
+High local-bin compression enables near-complete certification across all six HIGGS regimes where uncoupled GPU branching, \textbf{HiGHS-16p}, and \textbf{Veritas-16p} collapse (paired Wilcoxon $p{=}3.34{\times}10^{-5}$ / $6.68{\times}10^{-5}$ vs.\ Naive).
+Two explicit boundaries emerge directly in \Cref{tab:scaling_rf}: on HIGGS RF, single-query latency favors \textbf{NaiveBnB-GPU} even though batched throughput strongly favors \textbf{DualTree-GPU}; and on ultra-dense Spambase RF, peak VRAM reaches $15{,}187\,\mathrm{MiB}$ ($14.83\,\mathrm{GiB}$) with a partial solve ceiling inside the symmetric budget while still substantially outperforming every baseline with zero violations.
+
+\textbf{Why Sparse GPU-PDHG and Clique Hierarchies Stall.}
+\Cref{fig:scaling_pdhg}(b) explains why general GPU LP solvers cannot substitute for our matrix-free dual: running batched block-diagonal \textbf{GPU-PDHG} yields slightly tighter root LP values than 30-sweep GS-MPLP ($5.62\text{--}19.17$ vs.\ $6.02\text{--}20.21$; \Cref{app:pdhg_chen}), yet fails \texttt{tol=1e-4} feasibility across every primary regime and spends longer on the root relaxation alone than \textbf{DualTree-GPU} takes to prove global integer optimality.
+Likewise, official C++ \textbf{Chen'19} clique bounding leaves substantial slack across shallow levels before timing out completely at depth four (\Cref{fig:chen19_wall} and \Cref{tab:chen19_full} in \Cref{app:pdhg_chen}).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_vision_and_downstream.pdf}
+  \caption{\textbf{High-dimensional vision boundary and downstream UCI Adult tasks.}
+  (a) 10-class MNIST/FMNIST ($D{=}784$, $T_{\text{pair}}{=}40\text{--}60$, 18 models, $1{,}800$ queries): $10.2{\times}\text{--}63.6{\times}$ node pruning yields $0.84{\times}$/$1.06{\times}$ E2E parity vs.\ Naive, $2.26{\times}$/$2.12{\times}$ vs.\ HiGHS-16p, and $123.89{\times}$/$113.24{\times}$ vs.\ Veritas-16p.
+  (b) UCI Adult (6 dynamic models): $100\%$ OCEAN ($95.91{\times}$/$91.67{\times}$ vs.\ MILP, $1.24{\times}$/$1.31{\times}$ vs.\ Naive) and SensPB $2T$ ($5.07{\times}$/$4.21{\times}$ vs.\ Naive, $13.74{\times}$/$10.96{\times}$ vs.\ HiGHS-16p).}
+  \label{fig:vision_downstream}
+\end{figure*}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Multi-class vision boundary ($D{=}784$) and downstream UCI Adult tasks (OCEAN counterfactuals \& SensPB $2T$ fairness).}
+Vision: 18 models ($1{,}800$ $Q{=}100$ queries + $2{,}700$ all-9 pairs; undefended models have $0.0\%$ certified robust acc.\ and $80\%\text{--}100\%$ verified adversarial counterexamples).
+OCEAN: 12-round batched feasibility binary search ($\le 2^{-12} = 2.44{\times}10^{-4}$) vs.\ full-domain \textbf{OCEAN-HiGHS16p} MILP ($269/269 = 100\%$ exact agreement).}
+\label{tab:vision_downstream}
+\setlength{\tabcolsep}{1.85pt}
+\scriptsize
+\begin{tabular}{l c cc cccc ccc ccc c}
+\toprule
+ & & \multicolumn{2}{c}{\textbf{DualTree-GPU}} & \multicolumn{4}{c}{\textbf{NaiveBnB-GPU}} & \multicolumn{3}{c}{\textbf{HiGHS/MILP}} & \multicolumn{3}{c}{\textbf{Veritas-16p}} & \textbf{Extra} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-8}\cmidrule(lr){9-11}\cmidrule(lr){12-14}\cmidrule(lr){15-15}
+\textbf{(a) 10-Class Vision ($D{=}784$)} & $T/T_{\text{p}}$ & Opt\% & E2E & Opt\% & gm & rom & Nodes$\downarrow$ & Opt\% & gm & rom & Opt\% & gm & rom & All-9 (ms) \\
+\midrule
+MNIST10 XGB $T{=}200$ & 200/40 & 100.0 & 0.66s & 100.0 & 0.42$\times$ & 0.70$\times$ & 12.2$\times$ & 100.0 & 0.91$\times$ & 0.93$\times$ & 1.7 & 30.37$\times$ & 28.63$\times$ & 110.9 (98\% adv) \\
+MNIST10 XGB $T{=}300$ & 300/60 & 100.0 & 0.11s & 100.0 & 0.94$\times$ & 0.93$\times$ & 63.6$\times$ & 100.0 & 5.70$\times$ & 5.95$\times$ & 0.3 & 179.48$\times$ & 174.54$\times$ & 79.3 (98\% adv) \\
+MNIST10 LGB $T{=}200$ & 200/40 & 100.0 & 0.19s & 100.0 & 0.65$\times$ & 1.29$\times$ & 43.7$\times$ & 100.0 & 1.33$\times$ & 1.19$\times$ & 0.0 & 114.47$\times$ & 102.16$\times$ & 95.5 (100\% adv) \\
+FMNIST10 XGB $T{=}200$ & 200/40 & 100.0 & 0.06s & 100.0 & 0.80$\times$ & 1.19$\times$ & 13.1$\times$ & 100.0 & 2.74$\times$ & 2.34$\times$ & 69.3 & 142.71$\times$ & 120.35$\times$ & 67.1 (80\% adv) \\
+FMNIST10 XGB $T{=}300$ & 300/60 & 100.0 & 0.04s & 100.0 & 0.67$\times$ & 0.64$\times$ & 31.1$\times$ & 100.0 & 4.33$\times$ & 4.25$\times$ & 42.3 & 316.17$\times$ & 303.91$\times$ & 99.0 (80\% adv) \\
+FMNIST10 LGB $T{=}200$ & 200/40 & 100.0 & 0.06s & 100.0 & 2.53$\times$ & 2.28$\times$ & 10.2$\times$ & 100.0 & 1.61$\times$ & 1.39$\times$ & 72.3 & 128.47$\times$ & 112.91$\times$ & 23.4 (80\% adv) \\
+\textbf{Vision Agg.\ (18 runs)} & --- & \textbf{100.0} & --- & 100.0 & 0.84$\times$ & 1.06$\times$ & --- & 100.0 & $\mathbf{2.26\times}$ & $\mathbf{2.12\times}$ & 31.0 & $\mathbf{123.89\times}$ & $\mathbf{113.24\times}$ & 100\% / 0\% rob \\
+\midrule
+\textbf{(b) UCI Adult Downstream} & $T_{\text{eff}}$ & Cert\% & E2E & Cert\% & gm & rom & --- & Opt\% & gm & rom & Opt\% & gm & rom & Exact Agree \\
+\midrule
+OCEAN CF (XGB $T{=}150$) & 150 & \textbf{100.0} & 0.49s & 100.0 & 1.66$\times$ & 1.85$\times$ & --- & 64.3 & 63.72$\times$ & 58.27$\times$ & --- & --- & --- & 193/193 (100\%) \\
+OCEAN CF (LGB $T{=}150$) & 150 & \textbf{100.0} & 0.23s & 100.0 & 0.92$\times$ & 0.92$\times$ & --- & 25.3 & 144.37$\times$ & 144.19$\times$ & --- & --- & --- & 76/76 (100\%) \\
+\textbf{OCEAN Agg.\ (6 runs)} & 150 & \textbf{100.0} & --- & 100.0 & 1.24$\times$ & 1.31$\times$ & --- & 44.83 & $\mathbf{95.91\times}$ & $\mathbf{91.67\times}$ & --- & --- & --- & \textbf{269/269 (100\%)} \\
+\cmidrule(lr){1-15}
+SensPB $2T$ (XGB $T{=}150$) & 300 & \textbf{100.0} & 7.88s & 77.3 & 4.62$\times$ & 3.68$\times$ & --- & 49.0 & 6.94$\times$ & 5.53$\times$ & 7.7 & 6.40$\times$ & 5.10$\times$ & 0/600 viol. \\
+SensPB $2T$ (LGB $T{=}150$) & 300 & \textbf{100.0} & 1.80s & 100.0 & 5.56$\times$ & 4.82$\times$ & --- & 58.5 & 27.17$\times$ & 21.72$\times$ & 60.3 & 17.22$\times$ & 14.28$\times$ & 0/600 viol. \\
+\textbf{SensPB Agg.\ (6 runs)} & 300 & \textbf{100.0} & --- & 88.67 & $\mathbf{5.07\times}$ & $\mathbf{4.21\times}$ & --- & 53.75 & $\mathbf{13.74\times}$ & $\mathbf{10.96\times}$ & 34.00 & $\mathbf{10.50\times}$ & $\mathbf{8.54\times}$ & \textbf{0/1{,}200 viol.} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{High-Dimensional Sparse-Coupling Vision Boundary.}
+\Cref{tab:vision_downstream}(a) and \Cref{fig:vision_downstream}(a) test multi-class margin verification across eighteen distinct 10-class MNIST and Fashion-MNIST ensembles where pixel dimensionality vastly exceeds pairwise tree count ($T_{\text{pair}} \ll D$).
+Because cross-tree feature overlap is sparse, per-node dual sweeping across active pixels cancels the substantial node pruning, yielding wall-clock parity with un-nerfed \textbf{NaiveBnB-GPU} (Wilcoxon $p{=}0.601$ / $0.832$) and slight slowdown against \textbf{HiGHS-16p} on the smallest MNIST XGBoost tier while still accelerating the six-regime aggregate over both CPU verifiers ($p{=}0.0080$ / $0.0159$ vs.\ HiGHS-16p; $p{=}3.81{\times}10^{-6}$ / $7.63{\times}10^{-6}$ vs.\ Veritas-16p).
+Across all-rival-class certification, undefended 10-class GBDTs exhibit zero certified robust accuracy at the tested $\ell_\infty$ radii, and \textbf{DualTree-GPU} returns verified adversarial counterexamples for nearly every cleanly classified image.
+
+\textbf{Downstream Counterfactuals and Individual Fairness.}
+\Cref{tab:vision_downstream}(b) and \Cref{fig:vision_downstream}(b) evaluate actionable \textbf{OCEAN} recourse (enforcing immutable \texttt{age}, \texttt{race}, \texttt{sex}, \texttt{native-country} and monotone \texttt{education-num}) and \textbf{SensPB} twin-tree individual fairness ($\max |F(x_{\mathrm{ns}},1) - F(x_{\mathrm{ns}},0)|$) across six distinct dynamic-split UCI Adult models.
+Strong $2T$-tree coupling on \textbf{SensPB} yields full certification and consistent multi-fold same-hardware speedups over \textbf{NaiveBnB-GPU} and both CPU baselines.
+On \textbf{OCEAN}, we explicitly note a formulation distinction: \textbf{OCEAN-HiGHS16p} solves a single full-domain MILP directly minimizing $\delta$, whereas \textbf{DualTree-GPU} and \textbf{NaiveBnB-GPU} run twelve vectorized batch feasibility binary-search rounds (binary-search-wrapped HiGHS was not benchmarked).
+Both paradigms agree on every commonly solved query with zero constraint violations, while the same-architecture GPU comparison remains close to parity on LightGBM.
+
+\subsection{RQ3: Ablations, Precision Parity, and Practical Guidance}
+\label{sec:rq3}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_ablations_and_crossover.pdf}
+  \caption{\textbf{Paired component ablations and single-query ($N{=}1$) crossover map.}
+  (a) Strictly paired Spambase queries: removing dual-disagreement branching or parent warm-start explodes nodes (up to $9{\times}$ slower); \textbf{Soft-MPLP} adds ${\sim}5{\times}$ overhead.
+  (b) Across 14 $N{=}1$ regimes, \textbf{DualTree-GPU} crosses above parity past ${\sim}11\mathrm{k}$ Naive nodes, reaching $13.6{\times}$ on deep ensembles.}
+  \label{fig:ablations_crossover}
+\end{figure*}
+
+\textbf{Component Ablations and Hardware Precision Parity.}
+\Cref{fig:ablations_crossover}(a) isolates each ingredient on strictly paired Spambase queries (\Cref{app:ablations}): replacing dual-disagreement branching with max-degree branching inflates nodes by two orders of magnitude and induces timeouts; disabling parent warm-starting multiplies node counts several-fold; removing root fanout slows single queries; and annealed \textbf{Soft-MPLP} adds heavy smooth-update overhead over Hard GS-MPLP.
+Across hardware precision tiers (\Cref{app:a100}), our mixed FP32-inner / FP64-\texttt{\_\_dadd\_ru} engine avoids the workstation FP64 cliff while matching pure FP64 solve speed on native FP64 A100 silicon with identical single-query nodes, lower peak VRAM, and negligible bound discrepancy.
+
+\textbf{Soundness Audit and Dispatch Guidance.}
+Across all $24{,}786$ audited queries (XGBoost, LightGBM, RF; $W{\in}\{1,2\}$), \texttt{\_\_dadd\_ru} certification recorded \textbf{zero} UB, witness, or constraint violations in unmodified libraries (max FP64 error $\le 3.91{\times}10^{-14}$; \Cref{app:soundness}).
+Combining \Cref{fig:ablations_crossover}(b) and \Cref{tab:vision_downstream}(a) yields a crisp dispatch rule: deploy \textbf{DualTree-GPU} on batched queries and strongly coupled or twin-tree ensembles; on shallow single queries below $11\mathrm{k}$ nodes ($0.44{\times}\text{--}0.63{\times}$ primary shallow XGB; $0.57{\times}$ HIGGS RF $N{=}1$) or sparse high-dimensional pairs ($T_{\text{pair}} \ll D$), zero-sweep \textbf{NaiveBnB-GPU} stays competitive or faster.
