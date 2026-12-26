@@ -1092,9 +1092,540 @@ __global__ void kt_mul_hub_kernel(
 }
 
 // ============================================================================
+// Single-Sort Exact Semismooth Newton-PAVA Kernels for True QDSFM (p=2)
+// Solves prox_{sigma_r * phi_r^*}(v) where phi_r(z) = (w_r / 2) * [hat_f_r(z)]_+^2:
+//   min_{t >= 0, y in t B(f_r)} 0.5*||y - v||^2 + (1 / (2*alpha_r)) * t^2
+// with alpha_r = w_r / sigma_r > 0.
+// Single descending sort of v -> 2-8 exact monotone Newton-PAVA steps -> outputs (y_out, t_out).
+// ============================================================================
+
+template <typename T>
+__global__ void newton_pava_tier1_kernel(
+    int num_edges,
+    const int64_t* __restrict__ ptr,
+    const int32_t* __restrict__ node_idx,
+    const T* __restrict__ y_in,
+    const T* __restrict__ x_bar,
+    const T* __restrict__ a_y,
+    const T* __restrict__ a_x,
+    const T* __restrict__ alpha_r,
+    const T* __restrict__ delta_csr,
+    int cut_type,
+    T* __restrict__ y_out,
+    T* __restrict__ t_out
+) {
+    int r = blockIdx.x * blockDim.x + threadIdx.x;
+    if (r >= num_edges) return;
+    int64_t start = ptr[r];
+    int k = (int)(ptr[r + 1] - start);
+    if (k <= 0 || k > 8) return;
+
+    T ay = a_y ? a_y[r] : (T)1.0;
+    T ax = a_x ? a_x[r] : (T)0.0;
+    T alph = alpha_r[r];
+
+    T u[8];
+    int idxs[8];
+    #pragma unroll
+    for (int i = 0; i < 8; ++i) {
+        if (i < k) {
+            int64_t e = start + i;
+            T v = ay * y_in[e];
+            if (x_bar) v += ax * x_bar[node_idx[e]];
+            u[i] = v;
+            idxs[i] = i;
+        }
+    }
+    // Single insertion sort descending
+    for (int i = 1; i < k; ++i) {
+        T kv = u[i];
+        int ki = idxs[i];
+        int j = i - 1;
+        while (j >= 0 && (u[j] < kv || (u[j] == kv && idxs[j] > ki))) {
+            u[j + 1] = u[j];
+            idxs[j + 1] = idxs[j];
+            j--;
+        }
+        u[j + 1] = kv;
+        idxs[j + 1] = ki;
+    }
+
+    T d[8];
+    double A0 = 0.0, C0 = 0.0;
+    for (int j = 0; j < k; ++j) {
+        T dj = cut_delta<T>(k, j + 1, cut_type, (T)1.0, delta_csr, start);
+        d[j] = dj;
+        A0 += (double)dj * (double)u[j];
+        C0 += (double)dj * (double)dj;
+    }
+    if (A0 <= 0.0 || (double)alph <= 0.0) {
+        for (int j = 0; j < k; ++j) y_out[start + j] = (T)0.0;
+        if (t_out) t_out[r] = (T)0.0;
+        return;
+    }
+
+    double t = ((double)alph * A0) / (1.0 + (double)alph * C0);
+    double t_lo = 0.0;
+    double su[8], sd[8];
+    int sc[8];
+    int top = 0;
+
+    for (int it = 0; it < 16; ++it) {
+        top = 0;
+        for (int j = 0; j < k; ++j) {
+            double cu = (double)u[j];
+            double cd = (double)d[j];
+            int cc = 1;
+            while (top > 0 && ((su[top - 1] - t * sd[top - 1]) / (double)sc[top - 1]) < ((cu - t * cd) / (double)cc)) {
+                top--;
+                cu += su[top];
+                cd += sd[top];
+                cc += sc[top];
+            }
+            su[top] = cu;
+            sd[top] = cd;
+            sc[top] = cc;
+            top++;
+        }
+        double A = 0.0, C = 0.0;
+        for (int b = 0; b < top; ++b) {
+            double inv_c = 1.0 / (double)sc[b];
+            A += sd[b] * su[b] * inv_c;
+            C += sd[b] * sd[b] * inv_c;
+        }
+        double t_new = ((double)alph * A) / (1.0 + (double)alph * C);
+        if (t_new < t_lo) {
+            t = 0.5 * (t_lo + t);
+            continue;
+        }
+        if (fabs(t_new - t) <= 1e-14 * (1.0 + t)) {
+            t = t_new;
+            break;
+        }
+        if (t_new > t) t_lo = t;
+        t = t_new;
+    }
+
+    int pos = 0;
+    for (int b = 0; b < top; ++b) {
+        double mean = (su[b] - t * sd[b]) / (double)sc[b];
+        for (int q = 0; q < sc[b]; ++q) {
+            int orig = idxs[pos];
+            y_out[start + orig] = (T)((double)u[pos] - mean);
+            pos++;
+        }
+    }
+    if (t_out) t_out[r] = (T)t;
+}
+
+template <typename T>
+__global__ void newton_pava_tier2_kernel(
+    int num_edges,
+    const int64_t* __restrict__ ptr,
+    const int32_t* __restrict__ node_idx,
+    const T* __restrict__ y_in,
+    const T* __restrict__ x_bar,
+    const T* __restrict__ a_y,
+    const T* __restrict__ a_x,
+    const T* __restrict__ alpha_r,
+    const T* __restrict__ delta_csr,
+    int cut_type,
+    T* __restrict__ y_out,
+    T* __restrict__ t_out
+) {
+    int warp_id = threadIdx.x >> 5;
+    int lane = threadIdx.x & 31;
+    int r = blockIdx.x * (blockDim.x >> 5) + warp_id;
+    if (r >= num_edges) return;
+    int64_t start = ptr[r];
+    int k = (int)(ptr[r + 1] - start);
+    if (k <= 0 || k > 32) return;
+
+    T ay = a_y ? a_y[r] : (T)1.0;
+    T ax = a_x ? a_x[r] : (T)0.0;
+    double alph = (double)alpha_r[r];
+
+    T val = neg_inf<T>();
+    int idx = lane;
+    if (lane < k) {
+        int64_t e = start + lane;
+        T v = ay * y_in[e];
+        if (x_bar) v += ax * x_bar[node_idx[e]];
+        val = v;
+    }
+
+    // Single 32-lane warp bitonic sort descending
+    #pragma unroll
+    for (int size = 2; size <= 32; size <<= 1) {
+        bool dir_desc = ((lane & size) == 0);
+        #pragma unroll
+        for (int stride = size >> 1; stride > 0; stride >>= 1) {
+            T ov = __shfl_xor_sync(0xffffffff, val, stride);
+            int oi = __shfl_xor_sync(0xffffffff, idx, stride);
+            bool is_upper = (lane & stride) != 0;
+            bool gt = (ov > val) || (ov == val && oi < idx);
+            bool lt = (ov < val) || (ov == val && oi > idx);
+            bool swap = dir_desc ? (is_upper ? lt : gt) : (is_upper ? gt : lt);
+            if (swap) { val = ov; idx = oi; }
+        }
+    }
+
+    __shared__ double s_u[4][32];
+    __shared__ double s_d[4][32];
+    __shared__ double s_x[4][32];
+
+    if (lane < k) {
+        s_u[warp_id][lane] = (double)val;
+        s_d[warp_id][lane] = (double)cut_delta<T>(k, lane + 1, cut_type, (T)1.0, delta_csr, start);
+    }
+    __syncwarp();
+
+    if (lane == 0) {
+        double A0 = 0.0, C0 = 0.0;
+        for (int j = 0; j < k; ++j) {
+            A0 += s_d[warp_id][j] * s_u[warp_id][j];
+            C0 += s_d[warp_id][j] * s_d[warp_id][j];
+        }
+        if (A0 <= 0.0 || alph <= 0.0) {
+            for (int j = 0; j < k; ++j) s_x[warp_id][j] = s_u[warp_id][j];
+            if (t_out) t_out[r] = (T)0.0;
+        } else {
+            double t = (alph * A0) / (1.0 + alph * C0);
+            double t_lo = 0.0;
+            double su[32], sd[32];
+            int sc[32];
+            int top = 0;
+            for (int it = 0; it < 20; ++it) {
+                top = 0;
+                for (int j = 0; j < k; ++j) {
+                    double cu = s_u[warp_id][j];
+                    double cd = s_d[warp_id][j];
+                    int cc = 1;
+                    while (top > 0 && ((su[top - 1] - t * sd[top - 1]) / (double)sc[top - 1]) < ((cu - t * cd) / (double)cc)) {
+                        top--;
+                        cu += su[top];
+                        cd += sd[top];
+                        cc += sc[top];
+                    }
+                    su[top] = cu;
+                    sd[top] = cd;
+                    sc[top] = cc;
+                    top++;
+                }
+                double A = 0.0, C = 0.0;
+                for (int b = 0; b < top; ++b) {
+                    double inv_c = 1.0 / (double)sc[b];
+                    A += sd[b] * su[b] * inv_c;
+                    C += sd[b] * sd[b] * inv_c;
+                }
+                double t_new = (alph * A) / (1.0 + alph * C);
+                if (t_new < t_lo) { t = 0.5 * (t_lo + t); continue; }
+                if (fabs(t_new - t) <= 1e-14 * (1.0 + t)) { t = t_new; break; }
+                if (t_new > t) t_lo = t;
+                t = t_new;
+            }
+            int pos = 0;
+            for (int b = 0; b < top; ++b) {
+                double mean = (su[b] - t * sd[b]) / (double)sc[b];
+                for (int q = 0; q < sc[b]; ++q) s_x[warp_id][pos++] = mean;
+            }
+            if (t_out) t_out[r] = (T)t;
+        }
+    }
+    __syncwarp();
+
+    if (lane < k) {
+        y_out[start + idx] = (T)((double)val - s_x[warp_id][lane]);
+    }
+}
+
+template <typename T>
+__global__ void newton_pava_tier3_kernel(
+    int num_edges,
+    const int64_t* __restrict__ ptr,
+    const int32_t* __restrict__ node_idx,
+    const T* __restrict__ y_in,
+    const T* __restrict__ x_bar,
+    const T* __restrict__ a_y,
+    const T* __restrict__ a_x,
+    const T* __restrict__ alpha_r,
+    const T* __restrict__ delta_csr,
+    int cut_type,
+    T* __restrict__ y_out,
+    T* __restrict__ t_out
+) {
+    int r = blockIdx.x;
+    if (r >= num_edges) return;
+    int64_t start = ptr[r];
+    int k = (int)(ptr[r + 1] - start);
+    if (k <= 0 || k > 1024) return;
+
+    T ay = a_y ? a_y[r] : (T)1.0;
+    T ax = a_x ? a_x[r] : (T)0.0;
+    double alph = (double)alpha_r[r];
+
+    using BlockSort = cub::BlockRadixSort<T, 256, 4, int>;
+    __shared__ union {
+        typename BlockSort::TempStorage sort_storage;
+        struct {
+            double su[1024];
+            double sd[1024];
+            int sc[1024];
+        } pava;
+    } temp;
+
+    __shared__ double s_u[1024];
+    __shared__ int s_idxs[1024];
+    __shared__ double s_x[1024];
+
+    T keys[4];
+    int vals[4];
+    int base = threadIdx.x * 4;
+    #pragma unroll
+    for (int i = 0; i < 4; ++i) {
+        int idx = base + i;
+        if (idx < k) {
+            int64_t e = start + idx;
+            T v = ay * y_in[e];
+            if (x_bar) v += ax * x_bar[node_idx[e]];
+            keys[i] = v;
+            vals[i] = idx;
+        } else {
+            keys[i] = neg_inf<T>();
+            vals[i] = -1;
+        }
+    }
+    BlockSort(temp.sort_storage).SortDescending(keys, vals);
+    __syncthreads();
+
+    #pragma unroll
+    for (int i = 0; i < 4; ++i) {
+        int pos = base + i;
+        if (pos < k) {
+            s_u[pos] = (double)keys[i];
+            s_idxs[pos] = vals[i];
+        }
+    }
+    __syncthreads();
+
+    if (threadIdx.x == 0) {
+        // Compute delta into s_x temporarily? Compute on-the-fly in loop or store in s_x first
+        double A0 = 0.0, C0 = 0.0;
+        for (int j = 0; j < k; ++j) {
+            double dj = (double)cut_delta<T>(k, j + 1, cut_type, (T)1.0, delta_csr, start);
+            s_x[j] = dj;
+            A0 += dj * s_u[j];
+            C0 += dj * dj;
+        }
+        if (A0 <= 0.0 || alph <= 0.0) {
+            for (int j = 0; j < k; ++j) s_x[j] = s_u[j];
+            if (t_out) t_out[r] = (T)0.0;
+        } else {
+            double t = (alph * A0) / (1.0 + alph * C0);
+            double t_lo = 0.0;
+            int top = 0;
+            for (int it = 0; it < 24; ++it) {
+                top = 0;
+                for (int j = 0; j < k; ++j) {
+                    double cu = s_u[j];
+                    double cd = s_x[j]; // delta_j
+                    int cc = 1;
+                    while (top > 0 && ((temp.pava.su[top - 1] - t * temp.pava.sd[top - 1]) / (double)temp.pava.sc[top - 1]) < ((cu - t * cd) / (double)cc)) {
+                        top--;
+                        cu += temp.pava.su[top];
+                        cd += temp.pava.sd[top];
+                        cc += temp.pava.sc[top];
+                    }
+                    temp.pava.su[top] = cu;
+                    temp.pava.sd[top] = cd;
+                    temp.pava.sc[top] = cc;
+                    top++;
+                }
+                double A = 0.0, C = 0.0;
+                for (int b = 0; b < top; ++b) {
+                    double inv_c = 1.0 / (double)temp.pava.sc[b];
+                    A += temp.pava.sd[b] * temp.pava.su[b] * inv_c;
+                    C += temp.pava.sd[b] * temp.pava.sd[b] * inv_c;
+                }
+                double t_new = (alph * A) / (1.0 + alph * C);
+                if (t_new < t_lo) { t = 0.5 * (t_lo + t); continue; }
+                if (fabs(t_new - t) <= 1e-14 * (1.0 + t)) { t = t_new; break; }
+                if (t_new > t) t_lo = t;
+                t = t_new;
+            }
+            int pos = 0;
+            for (int b = 0; b < top; ++b) {
+                double mean = (temp.pava.su[b] - t * temp.pava.sd[b]) / (double)temp.pava.sc[b];
+                for (int q = 0; q < temp.pava.sc[b]; ++q) s_x[pos++] = mean;
+            }
+            if (t_out) t_out[r] = (T)t;
+        }
+    }
+    __syncthreads();
+
+    #pragma unroll
+    for (int i = 0; i < 4; ++i) {
+        int pos = base + i;
+        if (pos < k) {
+            y_out[start + s_idxs[pos]] = (T)(s_u[pos] - s_x[pos]);
+        }
+    }
+}
+
+template <typename T>
+__global__ void newton_pava_tier4_kernel(
+    int num_edges_t4,
+    int64_t base_offset,
+    const int64_t* __restrict__ ptr_t4,
+    const T* __restrict__ keys_sorted,
+    const T* __restrict__ alpha_t4,
+    const T* __restrict__ delta_csr,
+    int cut_type,
+    double* __restrict__ scratch_su,
+    double* __restrict__ scratch_sd,
+    int32_t* __restrict__ scratch_sc,
+    T* __restrict__ x_pava_out,
+    T* __restrict__ t_out_t4
+) {
+    int r = blockIdx.x * blockDim.x + threadIdx.x;
+    if (r >= num_edges_t4) return;
+    int64_t gstart = ptr_t4[r];
+    int64_t lstart = gstart - base_offset;
+    int k = (int)(ptr_t4[r + 1] - gstart);
+    double alph = (double)alpha_t4[r];
+
+    const T* vals = keys_sorted + lstart;
+    double* su = scratch_su + lstart;
+    double* sd = scratch_sd + lstart;
+    int32_t* sc = scratch_sc + lstart;
+    T* xout = x_pava_out + lstart;
+
+    double A0 = 0.0, C0 = 0.0;
+    for (int j = 0; j < k; ++j) {
+        double dj = (double)cut_delta<T>(k, j + 1, cut_type, (T)1.0, delta_csr, gstart);
+        A0 += dj * (double)vals[j];
+        C0 += dj * dj;
+    }
+    if (A0 <= 0.0 || alph <= 0.0) {
+        for (int j = 0; j < k; ++j) xout[j] = vals[j];
+        if (t_out_t4) t_out_t4[r] = (T)0.0;
+        return;
+    }
+
+    double t = (alph * A0) / (1.0 + alph * C0);
+    double t_lo = 0.0;
+    int top = 0;
+    for (int it = 0; it < 28; ++it) {
+        top = 0;
+        for (int j = 0; j < k; ++j) {
+            double cu = (double)vals[j];
+            double cd = (double)cut_delta<T>(k, j + 1, cut_type, (T)1.0, delta_csr, gstart);
+            int cc = 1;
+            while (top > 0 && ((su[top - 1] - t * sd[top - 1]) / (double)sc[top - 1]) < ((cu - t * cd) / (double)cc)) {
+                top--;
+                cu += su[top];
+                cd += sd[top];
+                cc += sc[top];
+            }
+            su[top] = cu;
+            sd[top] = cd;
+            sc[top] = cc;
+            top++;
+        }
+        double A = 0.0, C = 0.0;
+        for (int b = 0; b < top; ++b) {
+            double inv_c = 1.0 / (double)sc[b];
+            A += sd[b] * su[b] * inv_c;
+            C += sd[b] * sd[b] * inv_c;
+        }
+        double t_new = (alph * A) / (1.0 + alph * C);
+        if (t_new < t_lo) { t = 0.5 * (t_lo + t); continue; }
+        if (fabs(t_new - t) <= 1e-14 * (1.0 + t)) { t = t_new; break; }
+        if (t_new > t) t_lo = t;
+        t = t_new;
+    }
+    int pos = 0;
+    for (int b = 0; b < top; ++b) {
+        double mean = (su[b] - t * sd[b]) / (double)sc[b];
+        for (int q = 0; q < sc[b]; ++q) xout[pos++] = (T)mean;
+    }
+    if (t_out_t4) t_out_t4[r] = (T)t;
+}
+
+// ============================================================================
 // Extern "C" C-API Wrappers for Python ctypes
 // ============================================================================
 extern "C" {
+
+void launch_newton_pava_tier1_f64(
+    int num_edges, const int64_t* ptr, const int32_t* node_idx,
+    const double* y_in, const double* x_bar, const double* a_y, const double* a_x,
+    const double* alpha_r, const double* delta_csr, int cut_type,
+    double* y_out, double* t_out, cudaStream_t stream
+) {
+    if (num_edges <= 0) return;
+    int blocks = (num_edges + 255) / 256;
+    newton_pava_tier1_kernel<double><<<blocks, 256, 0, stream>>>(
+        num_edges, ptr, node_idx, y_in, x_bar, a_y, a_x, alpha_r, delta_csr, cut_type, y_out, t_out
+    );
+}
+
+void launch_newton_pava_tier2_f64(
+    int num_edges, const int64_t* ptr, const int32_t* node_idx,
+    const double* y_in, const double* x_bar, const double* a_y, const double* a_x,
+    const double* alpha_r, const double* delta_csr, int cut_type,
+    double* y_out, double* t_out, cudaStream_t stream
+) {
+    if (num_edges <= 0) return;
+    int blocks = (num_edges + 3) / 4;
+    newton_pava_tier2_kernel<double><<<blocks, 128, 0, stream>>>(
+        num_edges, ptr, node_idx, y_in, x_bar, a_y, a_x, alpha_r, delta_csr, cut_type, y_out, t_out
+    );
+}
+
+void launch_newton_pava_tier3_f64(
+    int num_edges, const int64_t* ptr, const int32_t* node_idx,
+    const double* y_in, const double* x_bar, const double* a_y, const double* a_x,
+    const double* alpha_r, const double* delta_csr, int cut_type,
+    double* y_out, double* t_out, cudaStream_t stream
+) {
+    if (num_edges <= 0) return;
+    newton_pava_tier3_kernel<double><<<num_edges, 256, 0, stream>>>(
+        num_edges, ptr, node_idx, y_in, x_bar, a_y, a_x, alpha_r, delta_csr, cut_type, y_out, t_out
+    );
+}
+
+void launch_newton_pava_tier4_f64(
+    int num_edges_t4, int64_t nnz_t4, int64_t base_offset,
+    const int64_t* ptr_all, const int64_t* ptr_t4, const int32_t* rel_offsets_t4,
+    const int32_t* edge_of_elem, const int32_t* node_idx,
+    const double* y_in, const double* x_bar, const double* a_y, const double* a_x,
+    const double* alpha_t4, const double* delta_csr, int cut_type,
+    double* y_out, double* t_out_t4,
+    void* d_temp, size_t temp_bytes,
+    double* keys_in, double* keys_out, int32_t* idxs_in, int32_t* idxs_out,
+    double* scratch_su, double* scratch_sd, int32_t* scratch_sc, double* x_pava,
+    cudaStream_t stream
+) {
+    if (num_edges_t4 <= 0 || nnz_t4 <= 0) return;
+    int threads = 256;
+    int blocks_e = (int)((nnz_t4 + threads - 1) / threads);
+    tier4_prep_kernel<double><<<blocks_e, threads, 0, stream>>>(
+        nnz_t4, base_offset, edge_of_elem, ptr_all, node_idx, y_in, x_bar, a_y, a_x, nullptr, keys_in, idxs_in
+    );
+    cub::DeviceSegmentedRadixSort::SortPairsDescending(
+        d_temp, temp_bytes, keys_in, keys_out, idxs_in, idxs_out,
+        (int)nnz_t4, num_edges_t4, rel_offsets_t4, rel_offsets_t4 + 1, 0, sizeof(double) * 8, stream
+    );
+    int blocks_r = (num_edges_t4 + threads - 1) / threads;
+    newton_pava_tier4_kernel<double><<<blocks_r, threads, 0, stream>>>(
+        num_edges_t4, base_offset, ptr_t4, keys_out, alpha_t4, delta_csr, cut_type,
+        scratch_su, scratch_sd, scratch_sc, x_pava, t_out_t4
+    );
+    tier4_scatter_kernel<double><<<blocks_e, threads, 0, stream>>>(
+        nnz_t4, base_offset, edge_of_elem, ptr_all, node_idx, keys_out, idxs_out, x_pava, nullptr, nullptr, y_out, nullptr, nullptr
+    );
+}
 
 void launch_kt_mul_f64(
     int num_small, const int32_t* small_ids,

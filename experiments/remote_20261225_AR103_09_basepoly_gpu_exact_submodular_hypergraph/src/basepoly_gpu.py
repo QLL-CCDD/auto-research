@@ -136,6 +136,7 @@ class CSRHypergraph:
         dtype: torch.dtype = torch.float64,
         device: str = "cuda",
         hub_thresh: int = 64,
+        t3_max: int = 32,
     ):
         self.N = int(num_nodes)
         self.R = len(edges)
@@ -145,11 +146,11 @@ class CSRHypergraph:
         self.lib = BasePolyLib.get()
 
         sizes = np.array([len(e) for e in edges], dtype=np.int64)
-        # Partition edges into 4 tiers: k<=8, 9..32, 33..1024, >1024
+        # Partition edges into buckets: k<=8 (reg), 9..32 (warp), 33..t3_max (CTA), >t3_max (CUB seg-sort + 1-thr/edge PAVA)
         t1 = np.where(sizes <= 8)[0]
         t2 = np.where((sizes > 8) & (sizes <= 32))[0]
-        t3 = np.where((sizes > 32) & (sizes <= 1024))[0]
-        t4 = np.where(sizes > 1024)[0]
+        t3 = np.where((sizes > 32) & (sizes <= t3_max))[0]
+        t4 = np.where(sizes > max(32, t3_max))[0]
         perm = np.concatenate([t1, t2, t3, t4])
         self.edge_perm = perm
         self.n_t1 = len(t1)
@@ -259,6 +260,128 @@ class CSRHypergraph:
 
         # Preallocated buffer for Lovasz per-edge sums
         self._lovasz_buf = torch.empty(self.R, dtype=torch.float64, device=self.device)
+
+    @classmethod
+    def from_csr_arrays(
+        cls,
+        num_nodes: int,
+        ptr_raw: np.ndarray,
+        node_idx_raw: np.ndarray,
+        cut_type: int = CUT_SQRT_SYM,
+        weights: Optional[np.ndarray] = None,
+        dtype: torch.dtype = torch.float64,
+        device: str = "cuda",
+        hub_thresh: int = 64,
+        t3_max: int = 32,
+    ) -> "CSRHypergraph":
+        """Vectorized zero-Python-loop CSR constructor for million-scale hypergraphs (e.g., amazon-reviews)."""
+        obj = cls.__new__(cls)
+        obj.N = int(num_nodes)
+        R = len(ptr_raw) - 1
+        obj.R = int(R)
+        obj.cut_type = int(cut_type)
+        obj.dtype = dtype
+        obj.device = torch.device(device)
+        obj.lib = BasePolyLib.get()
+
+        sizes = np.diff(ptr_raw).astype(np.int64)
+        t1 = np.where(sizes <= 8)[0]
+        t2 = np.where((sizes > 8) & (sizes <= 32))[0]
+        t3 = np.where((sizes > 32) & (sizes <= t3_max))[0]
+        t4 = np.where(sizes > max(32, t3_max))[0]
+        perm = np.concatenate([t1, t2, t3, t4])
+        obj.edge_perm = perm
+        obj.n_t1, obj.n_t2, obj.n_t3, obj.n_t4 = len(t1), len(t2), len(t3), len(t4)
+
+        ordered_sizes = sizes[perm]
+        ptr_np = np.zeros(R + 1, dtype=np.int64)
+        np.cumsum(ordered_sizes, out=ptr_np[1:])
+        obj.nnz = int(ptr_np[-1])
+
+        # Reorder node_idx_raw in O(nnz) using Numba
+        node_idx_np = _reorder_csr_numba(ptr_raw, node_idx_raw, perm, ptr_np)
+        edge_of_elem_np = np.repeat(np.arange(R, dtype=np.int32), ordered_sizes)
+
+        obj.ptr_np = ptr_np
+        obj.node_idx_np = node_idx_np
+        obj.sizes_np = ordered_sizes
+        obj.edge_of_elem_np = edge_of_elem_np
+
+        deg_np = np.bincount(node_idx_np, minlength=obj.N).astype(np.int64)
+        obj.deg_np = deg_np
+        obj.d_max = int(deg_np.max()) if obj.N > 0 else 0
+        obj.d_min_nz = int(deg_np[deg_np > 0].min()) if np.any(deg_np > 0) else 0
+        obj.k_max = int(ordered_sizes.max()) if R > 0 else 0
+        obj.k_med = float(np.median(ordered_sizes)) if R > 0 else 0.0
+
+        node_ptr_np = np.zeros(obj.N + 1, dtype=np.int64)
+        np.cumsum(deg_np, out=node_ptr_np[1:])
+        order_by_node = _build_transpose_csr_numba(node_idx_np, node_ptr_np)
+        small_ids_np = np.where(deg_np <= hub_thresh)[0].astype(np.int32)
+        hub_ids_np = np.where(deg_np > hub_thresh)[0].astype(np.int32)
+
+        obj.ptr = torch.from_numpy(ptr_np).to(obj.device)
+        obj.node_idx = torch.from_numpy(node_idx_np).to(obj.device)
+        obj.sizes = torch.from_numpy(ordered_sizes).to(obj.device, dtype=dtype)
+        obj.deg = torch.from_numpy(deg_np).to(obj.device, dtype=dtype)
+        obj.edge_of_elem = torch.from_numpy(edge_of_elem_np).to(obj.device)
+
+        obj.node_ptr = torch.from_numpy(node_ptr_np).to(obj.device)
+        obj.elem_idx_by_node = torch.from_numpy(order_by_node).to(obj.device)
+        obj.small_ids = torch.from_numpy(small_ids_np).to(obj.device)
+        obj.hub_ids = torch.from_numpy(hub_ids_np).to(obj.device)
+        obj.num_small = len(small_ids_np)
+        obj.num_hubs = len(hub_ids_np)
+
+        if weights is not None:
+            w_np = np.asarray(weights, dtype=np.float64)[perm]
+            obj.weights_np = w_np
+            obj.weights = torch.from_numpy(w_np).to(obj.device, dtype=dtype)
+        else:
+            obj.weights_np = np.ones(R, dtype=np.float64)
+            obj.weights = None
+
+        obj.c_shift_np = None
+        obj.c_shift = None
+        obj.delta_np = None
+        obj.delta_csr = None
+
+        obj.off2 = obj.n_t1
+        obj.off3 = obj.n_t1 + obj.n_t2
+        obj.off4 = obj.n_t1 + obj.n_t2 + obj.n_t3
+        if obj.n_t4 > 0:
+            obj.base_offset_t4 = int(ptr_np[obj.off4])
+            obj.nnz_t4 = int(obj.nnz - obj.base_offset_t4)
+            rel_off = (ptr_np[obj.off4:] - obj.base_offset_t4).astype(np.int32)
+            obj.rel_offsets_t4 = torch.from_numpy(rel_off).to(obj.device)
+            obj.edge_of_elem_t4 = torch.from_numpy(edge_of_elem_np[obj.base_offset_t4:]).to(obj.device)
+            if dtype == torch.float64:
+                tb = max(
+                    obj.lib.lib.tier4_sort_temp_bytes_f64(obj.n_t4, obj.nnz_t4),
+                    obj.lib.lib.tier4_sort_keys_temp_bytes_f64(obj.n_t4, obj.nnz_t4),
+                )
+            else:
+                tb = obj.lib.lib.tier4_sort_temp_bytes_f32(obj.n_t4, obj.nnz_t4)
+            obj.t4_temp_bytes = int(max(tb, 256))
+            obj.t4_d_temp = torch.empty(obj.t4_temp_bytes, dtype=torch.uint8, device=obj.device)
+            obj.t4_keys_in = torch.empty(obj.nnz_t4, dtype=dtype, device=obj.device)
+            obj.t4_keys_out = torch.empty(obj.nnz_t4, dtype=dtype, device=obj.device)
+            obj.t4_idxs_in = torch.empty(obj.nnz_t4, dtype=torch.int32, device=obj.device)
+            obj.t4_idxs_out = torch.empty(obj.nnz_t4, dtype=torch.int32, device=obj.device)
+            obj.t4_scratch_sum = torch.empty(obj.nnz_t4, dtype=dtype, device=obj.device)
+            obj.t4_scratch_cnt = torch.empty(obj.nnz_t4, dtype=torch.int32, device=obj.device)
+            obj.t4_x_pava = torch.empty(obj.nnz_t4, dtype=dtype, device=obj.device)
+        else:
+            obj.base_offset_t4 = obj.nnz
+            obj.nnz_t4 = 0
+            obj.rel_offsets_t4 = None
+            obj.t4_temp_bytes = 0
+            obj.t4_d_temp = None
+            obj.t4_keys_in = None
+            obj.t4_keys_out = None
+
+        obj._lovasz_buf = torch.empty(R, dtype=torch.float64, device=obj.device)
+        return obj
 
     def _stream(self) -> ctypes.c_void_p:
         return ctypes.c_void_p(torch.cuda.current_stream(self.device).cuda_stream)
@@ -422,6 +545,38 @@ class CSRHypergraph:
 # ============================================================================
 # Exact Compiled CPU References (Numba)
 # ============================================================================
+
+@nb.njit(cache=True)
+def _reorder_csr_numba(
+    ptr_raw: np.ndarray,
+    node_idx_raw: np.ndarray,
+    perm: np.ndarray,
+    ptr_new: np.ndarray,
+) -> np.ndarray:
+    nnz = ptr_new[-1]
+    out = np.empty(nnz, dtype=np.int32)
+    R = len(perm)
+    for new_r in range(R):
+        old_r = perm[new_r]
+        s0 = ptr_raw[old_r]
+        e0 = ptr_raw[old_r + 1]
+        d0 = ptr_new[new_r]
+        for j in range(e0 - s0):
+            out[d0 + j] = node_idx_raw[s0 + j]
+    return out
+
+
+@nb.njit(cache=True)
+def _build_transpose_csr_numba(node_idx: np.ndarray, node_ptr: np.ndarray) -> np.ndarray:
+    nnz = len(node_idx)
+    N = len(node_ptr) - 1
+    cursor = node_ptr[:N].copy()
+    out = np.empty(nnz, dtype=np.int32)
+    for e in range(nnz):
+        u = node_idx[e]
+        out[cursor[u]] = e
+        cursor[u] += 1
+    return out
 
 @nb.njit(cache=True)
 def _cut_delta_cpu(k: int, j1: int, cut_type: int, w: float) -> float:
