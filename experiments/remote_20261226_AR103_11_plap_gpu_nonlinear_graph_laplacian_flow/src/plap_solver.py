@@ -536,6 +536,8 @@ def solve_plap_primal_gpu(
             base_iters = None
             prev_gnorm = None
             g0 = None
+            last_cert_nt = -10
+            next_cert_gnorm = 1e-10
 
             for nt in range(stage_max_nt):
                 if max_wall_s is not None and (time.perf_counter() - t_wall0) > max_wall_s:
@@ -567,8 +569,13 @@ def solve_plap_primal_gpu(
 
                 if (not is_final) and p_cur > 2.0 and gnorm <= stage_gtol * g0:
                     break
-                # Phase 0.5 single_final_cert: trigger GPU-sorted MWST cert only once gradient is converged!
-                if is_final and single_final_cert and p_cur > 2.0 and gnorm <= 1e-9 * g0 and eps_rel <= 1e-12:
+                # A4.2 Fix: Trigger GPU-sorted MWST cert cleanly at gnorm <= 1e-10*g0 & eps_rel <= 1e-13,
+                # and throttle re-checks by >=3 Newton steps + 10x gradient drop to prevent 6x repeated cert_ms!
+                if (
+                    is_final and single_final_cert and p_cur > 2.0
+                    and gnorm <= next_cert_gnorm * g0 and eps_rel <= 1e-13
+                    and (nt - last_cert_nt >= 3)
+                ):
                     torch.cuda.synchronize()
                     tc0 = time.perf_counter()
                     x_np = x_t.cpu().numpy()
@@ -580,6 +587,8 @@ def solve_plap_primal_gpu(
                     )
                     total_cert_ms += (time.perf_counter() - tc0) * 1e3
                     n_mwst_builds += 1
+                    last_cert_nt = nt
+                    next_cert_gnorm = min(next_cert_gnorm * 0.1, (gnorm / max(g0, 1e-30)) * 0.1)
                     if cert_try["rel_gap"] <= rel_gap_tol:
                         final_cert, y_final = cert_try, y_try
                         break

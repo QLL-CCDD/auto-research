@@ -9,6 +9,21 @@
 #include <numeric>
 #include <vector>
 
+struct NeumaierSum {
+    double sum = 0.0;
+    double c = 0.0;
+    inline void add(double x) {
+        double t = sum + x;
+        if (std::fabs(sum) >= std::fabs(x)) {
+            c += (sum - t) + x;
+        } else {
+            c += (x - t) + sum;
+        }
+        sum = t;
+    }
+    inline double value() const { return sum + c; }
+};
+
 struct DSU {
     std::vector<int> parent;
     std::vector<int> rnk;
@@ -212,39 +227,40 @@ void mwst_certify_plap(void* h_ptr, const int* eu, const int* ev, const double* 
     double inv_p = 1.0 / p;
     double inv_q = 1.0 / q;
 
-    // Natural flux y_tilde_e = w_e |d_e|^{p-2} d_e and Primal objective
-    double primal = 0.0;
+    // Natural flux y_tilde_e = w_e |d_e|^{p-2} d_e and Primal objective (Neumaier compensated sum!)
+    NeumaierSum primal_sum;
     for (int e = 0; e < m; ++e) {
         double d = x[eu[e]] - x[ev[e]];
         double ad = std::fabs(d);
         double we = w_base[e];
         double f = (ad > 0.0) ? (we * std::pow(ad, p - 2.0) * d) : 0.0;
         y_out[e] = f;
-        primal += inv_p * we * std::pow(ad, p);
+        primal_sum.add(inv_p * we * std::pow(ad, p));
     }
-    for (int i = 0; i < n; ++i) primal -= b[i] * x[i];
+    for (int i = 0; i < n; ++i) primal_sum.add(-b[i] * x[i]);
+    double primal = primal_sum.value();
 
     // Exact O(|V|) MWST residual flux projection
     double max_err = 0.0;
     mwst_project_flux(h_ptr, eu, ev, b, y_out, &max_err);
 
-    // Dual objective on strictly feasible y_out
+    // Dual objective on strictly feasible y_out (Neumaier compensated sum!)
     std::vector<double> div(n, 0.0);
-    double dual_flux_term = 0.0;
+    NeumaierSum dual_flux_sum;
     for (int e = 0; e < m; ++e) {
         double ye = y_out[e];
         div[eu[e]] += ye;
         div[ev[e]] -= ye;
         double we = w_base[e];
-        dual_flux_term += inv_q * std::pow(we, 1.0 - q) * std::pow(std::fabs(ye), q);
+        dual_flux_sum.add(inv_q * std::pow(we, 1.0 - q) * std::pow(std::fabs(ye), q));
     }
-    double bnd_term = 0.0;
+    NeumaierSum bnd_sum;
     for (int i = 0; i < n; ++i) {
         if (!H->is_free[i]) {
-            bnd_term += x[i] * (div[i] - b[i]);
+            bnd_sum.add(x[i] * (div[i] - b[i]));
         }
     }
-    double dual = -dual_flux_term + bnd_term;
+    double dual = -dual_flux_sum.value() + bnd_sum.value();
     double gap = primal - dual;
     double denom = std::max({std::fabs(primal), std::fabs(dual), 1e-300});
 
@@ -275,19 +291,20 @@ void mwst_certify_lq_flow(void* h_ptr, const int* eu, const int* ev,
     double max_err = 0.0;
     mwst_project_flux(h_ptr, eu, ev, d_node, f_io, &max_err);
 
-    double primal = 0.0;
-    double dual_pot_term = 0.0;
+    NeumaierSum primal_sum;
+    NeumaierSum dual_pot_sum;
     for (int e = 0; e < m; ++e) {
         double fe = f_io[e];
         double re = r_edge[e];
         double ce = c_edge ? c_edge[e] : 0.0;
-        primal += inv_q * re * std::pow(std::fabs(fe), q) + ce * fe;
+        primal_sum.add(inv_q * re * std::pow(std::fabs(fe), q) + ce * fe);
         double grad_phi = (phi[eu[e]] - phi[ev[e]]) - ce;
-        dual_pot_term += inv_p * std::pow(re, 1.0 - p) * std::pow(std::fabs(grad_phi), p);
+        dual_pot_sum.add(inv_p * std::pow(re, 1.0 - p) * std::pow(std::fabs(grad_phi), p));
     }
-    double d_phi = 0.0;
-    for (int i = 0; i < n; ++i) d_phi += d_node[i] * phi[i];
-    double dual = d_phi - dual_pot_term;
+    NeumaierSum d_phi_sum;
+    for (int i = 0; i < n; ++i) d_phi_sum.add(d_node[i] * phi[i]);
+    double primal = primal_sum.value();
+    double dual = d_phi_sum.value() - dual_pot_sum.value();
     double gap = primal - dual;
     double denom = std::max({std::fabs(primal), std::fabs(dual), 1e-300});
 

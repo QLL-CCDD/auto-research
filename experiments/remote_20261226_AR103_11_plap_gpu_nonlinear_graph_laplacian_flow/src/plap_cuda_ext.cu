@@ -110,6 +110,35 @@ __global__ void dot2_prod_kernel(int n, const T* __restrict__ a, const T* __rest
 }
 
 template <typename T>
+__global__ void dot2_self_kernel(int n, const T* __restrict__ a, const T* __restrict__ b,
+                                 double* __restrict__ out_aa, double* __restrict__ out_bb) {
+    __shared__ double s1[8], s2[8];
+    int tid = threadIdx.x;
+    int idx = blockIdx.x * blockDim.x + tid;
+    int stride = blockDim.x * gridDim.x;
+    double acc1 = 0.0, acc2 = 0.0;
+    for (int i = idx; i < n; i += stride) {
+        double ai = (double)a[i];
+        double bi = (double)b[i];
+        acc1 += ai * ai;
+        acc2 += bi * bi;
+    }
+    acc1 = warp_sum_d(acc1);
+    acc2 = warp_sum_d(acc2);
+    if ((tid & 31) == 0) { s1[tid >> 5] = acc1; s2[tid >> 5] = acc2; }
+    __syncthreads();
+    if (tid < 8) {
+        double v1 = (tid < (blockDim.x >> 5)) ? s1[tid] : 0.0;
+        double v2 = (tid < (blockDim.x >> 5)) ? s2[tid] : 0.0;
+        for (int off = 4; off > 0; off >>= 1) {
+            v1 += __shfl_down_sync(0xff, v1, off);
+            v2 += __shfl_down_sync(0xff, v2, off);
+        }
+        if (tid == 0) { atomicAdd(out_aa, v1); atomicAdd(out_bb, v2); }
+    }
+}
+
+template <typename T>
 __global__ void dot3_prod_kernel(int n, const T* __restrict__ a, const T* __restrict__ b,
                                  const T* __restrict__ c, const T* __restrict__ d,
                                  double* __restrict__ out_ab, double* __restrict__ out_ac, double* __restrict__ out_ad) {
@@ -1130,6 +1159,41 @@ struct DenseCholesky {
     }
 };
 
+// Persistent static-pattern GPU-refill cache for cuSPARSE IC(0) (Gate 1 A3.2 fix!)
+struct CuSparseIC0Cache {
+    bool initialized = false;
+    bool spsv_analyzed = false;
+    int nnz = 0;
+    int *d_rp = nullptr, *d_ci = nullptr, *d_nz_to_eid = nullptr, *d_nz_row = nullptr;
+    double *d_val = nullptr, *d_tmp_y = nullptr;
+    void *d_buf_ic0 = nullptr, *d_buf_L = nullptr, *d_buf_LT = nullptr;
+    cusparseHandle_t sp_h = nullptr;
+    cusparseMatDescr_t descr_M = nullptr;
+    csric02Info_t info_M = nullptr;
+    cusparseSpMatDescr_t matL = nullptr;
+    cusparseDnVecDescr_t vec_r = nullptr, vec_y = nullptr, vec_z = nullptr;
+    cusparseSpSVDescr_t spsv_L = nullptr, spsv_LT = nullptr;
+
+    void free_all() {
+        if (!initialized) return;
+        if (spsv_L) { cusparseSpSV_destroyDescr(spsv_L); spsv_L = nullptr; }
+        if (spsv_LT) { cusparseSpSV_destroyDescr(spsv_LT); spsv_LT = nullptr; }
+        if (vec_r) { cusparseDestroyDnVec(vec_r); vec_r = nullptr; }
+        if (vec_y) { cusparseDestroyDnVec(vec_y); vec_y = nullptr; }
+        if (vec_z) { cusparseDestroyDnVec(vec_z); vec_z = nullptr; }
+        if (matL) { cusparseDestroySpMat(matL); matL = nullptr; }
+        if (info_M) { cusparseDestroyCsric02Info(info_M); info_M = nullptr; }
+        if (descr_M) { cusparseDestroyMatDescr(descr_M); descr_M = nullptr; }
+        if (sp_h) { cusparseDestroy(sp_h); sp_h = nullptr; }
+        auto cf = [](auto*& p) { if (p) { cudaFree(p); p = nullptr; } };
+        cf(d_buf_L); cf(d_buf_LT); cf(d_buf_ic0);
+        cf(d_tmp_y); cf(d_rp); cf(d_ci); cf(d_val); cf(d_nz_to_eid); cf(d_nz_row);
+        initialized = false;
+        spsv_analyzed = false;
+        nnz = 0;
+    }
+};
+
 struct PLapGraph {
     int n = 0;
     int m = 0;
@@ -1141,6 +1205,7 @@ struct PLapGraph {
 
     std::vector<CSRLevel> levels;
     DenseCholesky coarsest_chol;
+    CuSparseIC0Cache ic0;
     int total_rad_gt1_violations = 0;
 
     // Scalar reduction device/pinned buffers
@@ -1168,6 +1233,7 @@ struct PLapGraph {
     }
 
     ~PLapGraph() {
+        ic0.free_all();
         clear_hierarchy();
         if (!levels.empty()) {
             auto& L0 = levels[0];
@@ -1382,6 +1448,16 @@ static void gpu_dot2(PLapGraph* G, int n, const T* a, const T* b, const T* c, do
 }
 
 template <typename T>
+static void gpu_dot2_self(PLapGraph* G, int n, const T* a, const T* b, double& aa, double& bb) {
+    CUDA_CHECK(cudaMemsetAsync(G->d_scalars, 0, 2 * sizeof(double)));
+    int blocks = std::min((n + 255) / 256, 512);
+    dot2_self_kernel<T><<<blocks, 256>>>(n, a, b, G->d_scalars, G->d_scalars + 1);
+    CUDA_CHECK(cudaMemcpy(G->h_scalars, G->d_scalars, 2 * sizeof(double), cudaMemcpyDeviceToHost));
+    aa = G->h_scalars[0];
+    bb = G->h_scalars[1];
+}
+
+template <typename T>
 static void gpu_dot3(PLapGraph* G, int n, const T* a, const T* b, const T* c, const T* d,
                      double& ab, double& ac, double& ad) {
     CUDA_CHECK(cudaMemsetAsync(G->d_scalars, 0, 3 * sizeof(double)));
@@ -1519,8 +1595,8 @@ static void mg_cycle_rec(PLapGraph* G, int l, const T* b, T* x, int cycle_type, 
         if (rho1 > 1e-30) {
             double s1 = alpha1 / rho1;
             lincomb2_kernel<T><<<blkc, 256>>>(nc, (T)1.0, rc, (T)(-s1), v1, t1);
-            double norm_t1_sq = gpu_dot<T>(G, nc, t1, t1);
-            double norm_rc_sq = gpu_dot<T>(G, nc, rc, rc);
+            double norm_t1_sq = 0.0, norm_rc_sq = 0.0;
+            gpu_dot2_self<T>(G, nc, t1, rc, norm_t1_sq, norm_rc_sq);
 
             if (norm_t1_sq <= 0.0625 * norm_rc_sq) { // Notay early stop t = 0.25
                 scale_kernel<T><<<blkc, 256>>>(nc, (T)s1, c1, t1);
@@ -1875,7 +1951,11 @@ void plap_build_hierarchy(void* h_ptr, double theta_dom, double theta_pair,
             n, L.row_ptr, L.col_idx, L.edge_id, L.edge_c_f64, L.diag_f64, L.is_free,
             theta_dom, d_cand_parent, d_max_c, d_assigned);
 
-        if (use_dominated_star) {
+        // A1 Unconfounded Causal Split:
+        //   use_dominated_star == 1: Full HEC (Stage A Dominated-Star + Stage B1 MIS + Stage B2 Absorb + Stage B3 Pairwise)
+        //   use_dominated_star == 2: Clean Veto1F_MIS_Only (NO Stage A Dominated-Star; KEEPS Stage B1 MIS + B2 Absorb + B3 Pairwise!)
+        //   use_dominated_star == 0: Legacy Pairwise-Only (NO Stage A, NO Stage B1/B2)
+        if (use_dominated_star == 1) {
             // P0-2: Strong-edge dipole merge first (zero hash loss!)
             stageA_dipole_accept_kernel<<<blk, 256>>>(
                 n, d_cand_parent, L.diag_f64, L.star_root, d_assigned, d_is_hub);
@@ -1888,7 +1968,9 @@ void plap_build_hierarchy(void* h_ptr, double theta_dom, double theta_pair,
                 stageA_accept_1bit_kernel<<<blk, 256>>>(
                     n, d_sat_cand, d_cand_parent, L.star_root, d_assigned, d_is_hub);
             }
+        }
 
+        if (use_dominated_star == 1 || use_dominated_star == 2) {
             // P0-1 + P0-2: 3 rounds of contrast-locked Parallel MIS Heavy-Edge Star
             for (int mr = 0; mr < 3; ++mr) {
                 uint32_t salt = (uint32_t)(0x9E3779B9U * (l + 1) + mr * 0x85EBCA6BU);
@@ -1906,8 +1988,8 @@ void plap_build_hierarchy(void* h_ptr, double theta_dom, double theta_pair,
                 d_max_c, d_is_hub, theta_pair, L.star_root, d_assigned);
         }
 
-        // Stage B3: Contrast-locked mutual pairwise cleanup (also used standalone for Veto-1F ablation)
-        int pr = use_dominated_star ? 1 : pair_rounds;
+        // Stage B3: Contrast-locked mutual pairwise cleanup
+        int pr = (use_dominated_star == 0) ? pair_rounds : 1;
         for (int r = 0; r < pr; ++r) {
             stageB_propose_kernel<<<blk, 256>>>(
                 n, L.row_ptr, L.col_idx, L.edge_id, L.edge_c_f64, L.diag_f64, L.pin_diag_f64,
@@ -2084,6 +2166,25 @@ void plap_build_hierarchy(void* h_ptr, double theta_dom, double theta_pair,
         cudaFree(d_agg_sorted); cudaFree(d_nodes_sorted); cudaFree(d_max_c);
         cudaFree(d_ekeys_in); cudaFree(d_ekeys_out); cudaFree(d_unique_keys);
         cudaFree(d_eidx_in); cudaFree(d_eidx_out); cudaFree(d_counts); cudaFree(d_num_runs);
+    }
+
+    // A2 Cost-Aware Bounded-Depth Alternating K-Cycle Placement (Notay 2010):
+    // Prevent 2^8=256 tiny-grid host-sync explosion by activating K-Cycle on at most 3 non-adjacent
+    // eligible levels (rho_e <= 0.45 and next-level n >= 1024), cutting per-step K-cycle syncs by ~32x!
+    {
+        int k_used = 0;
+        int last_k_l = -2;
+        int n_lvl = (int)G->levels.size();
+        for (int l = 0; l + 1 < n_lvl; ++l) {
+            bool elig = G->levels[l].allow_kcycle && (l + 1 < n_lvl - 1) && (G->levels[l + 1].n >= 1024);
+            if (elig && (l - last_k_l >= 2) && (k_used < 3)) {
+                G->levels[l].allow_kcycle = true;
+                last_k_l = l;
+                k_used++;
+            } else {
+                G->levels[l].allow_kcycle = false;
+            }
+        }
     }
 
     // Pre-allocate solver scratch vectors for all levels
@@ -2360,13 +2461,13 @@ void plap_solve_fpcg(void* h_ptr, const double* d_rhs, double* d_x,
         record_dt(t_ortho);
 
         r_hist.push_back(r_norm);
-        // Adaptive V->K Escalation (Stage-0a Proposal A):
-        // Default to low-overhead V-Cycle (active_cycle=0); escalate seamlessly inside FPCG to
-        // Notay-Guarded K-Cycle (active_cycle=1) if 8-step geometric rate > 0.78 (after iter>=12) or iter>=30.
-        if (cycle_type == 3 && active_cycle == 0 && iter >= 12) {
+        // A2 Cost-Aware Adaptive V->K Escalation:
+        // Stay in pure V-Cycle (active_cycle=0) unless V-Cycle genuinely stalls (iter>=20 & rate8>0.88,
+        // or iter>=45), then escalate seamlessly inside FPCG to our bounded-depth Guarded K-Cycle (<=3 K-levels).
+        if (cycle_type == 3 && active_cycle == 0 && iter >= 20) {
             double r_prev = r_hist[(size_t)(iter - 8)];
             double rate8 = (r_prev > 1e-300) ? pow(r_norm / r_prev, 1.0 / 8.0) : 1.0;
-            if (rate8 > 0.78 || iter >= 30) {
+            if (rate8 > 0.88 || iter >= 45) {
                 active_cycle = 1;
                 G->last_escalated = 1;
                 G->last_switch_iter = iter;
@@ -2442,6 +2543,26 @@ void plap_get_kcycle_work_stats(void* h_ptr, double* out_rho_e, int* out_allow_k
 // ============================================================================
 // Veto-1H (P1-1): GPU cuSPARSE IC(0) (cusparseDcsric02) + SpSV + FP64 PCG
 // ============================================================================
+__global__ void fill_ic0_csr_values_kernel(
+    int nnz, const int* __restrict__ nz_to_eid, const int* __restrict__ nz_row,
+    const double* __restrict__ edge_c_f64, const double* __restrict__ diag_f64,
+    double shift_rel, double shift_abs, double* __restrict__ val_out) {
+    int k = blockIdx.x * blockDim.x + threadIdx.x;
+    if (k >= nnz) return;
+    int eid = nz_to_eid[k];
+    if (eid >= 0) {
+        val_out[k] = -edge_c_f64[eid];
+    } else if (eid == -1) {
+        int r = nz_row[k];
+        double dv = diag_f64[r];
+        dv = dv * (1.0 + shift_rel) + shift_abs;
+        if (dv <= 0.0) dv = 1.0;
+        val_out[k] = dv;
+    } else {
+        val_out[k] = 1.0; // pinned Dirichlet row
+    }
+}
+
 void plap_solve_cusparse_ic0_pcg(
     void* h_ptr, const double* d_rhs, double* d_x,
     double rtol, int max_iters,
@@ -2452,136 +2573,138 @@ void plap_solve_cusparse_ic0_pcg(
     int n = L0.n;
     int m = L0.m;
     int blk = (n + 255) / 256;
+    CuSparseIC0Cache& C = G->ic0;
 
     cudaEvent_t ev0, ev1, ev2;
     cudaEventCreate(&ev0); cudaEventCreate(&ev1); cudaEventCreate(&ev2);
     cudaEventRecord(ev0);
 
-    // Assemble symmetric CSR with explicit diagonal on host (fast O(m) sorted merge)
-    // Note: Level-0 off-diagonal CSR is already sorted per row.
-    std::vector<int> h_rp(n + 1), h_ci(2 * m), h_eid(2 * m);
-    std::vector<double> h_ec(m), h_diag(n);
-    std::vector<int> h_free(n, 1);
-    CUDA_CHECK(cudaMemcpy(h_rp.data(), L0.row_ptr, (size_t)(n + 1) * sizeof(int), cudaMemcpyDeviceToHost));
-    if (m > 0) {
-        CUDA_CHECK(cudaMemcpy(h_ci.data(), L0.col_idx, (size_t)(2 * m) * sizeof(int), cudaMemcpyDeviceToHost));
-        CUDA_CHECK(cudaMemcpy(h_eid.data(), L0.edge_id, (size_t)(2 * m) * sizeof(int), cudaMemcpyDeviceToHost));
-        CUDA_CHECK(cudaMemcpy(h_ec.data(), L0.edge_c_f64, (size_t)m * sizeof(double), cudaMemcpyDeviceToHost));
-    }
-    CUDA_CHECK(cudaMemcpy(h_diag.data(), L0.diag_f64, (size_t)n * sizeof(double), cudaMemcpyDeviceToHost));
-    if (L0.is_free) {
-        CUDA_CHECK(cudaMemcpy(h_free.data(), L0.is_free, (size_t)n * sizeof(int), cudaMemcpyDeviceToHost));
-    }
-
-    std::vector<int> csr_rp(n + 1, 0);
-    std::vector<int> csr_ci;
-    std::vector<double> csr_val;
-    csr_ci.reserve((size_t)(2 * m + n));
-    csr_val.reserve((size_t)(2 * m + n));
-
-    double diag_shift = G->pure_neumann ? (1e-12 * G->c_scale_0) : 0.0;
-    for (int i = 0; i < n; ++i) {
-        if (!h_free[i]) {
-            csr_ci.push_back(i);
-            csr_val.push_back(1.0);
-        } else {
-            int s = h_rp[i], e = h_rp[i + 1];
-            bool diag_inserted = false;
-            double d_val = h_diag[i] + diag_shift;
-            if (d_val <= 0.0) d_val = 1.0;
-            for (int k = s; k < e; ++k) {
-                int j = h_ci[k];
-                if (!diag_inserted && j > i) {
-                    csr_ci.push_back(i);
-                    csr_val.push_back(d_val);
-                    diag_inserted = true;
-                }
-                if (h_free[j]) {
-                    csr_ci.push_back(j);
-                    csr_val.push_back(-h_ec[h_eid[k]]);
-                }
-            }
-            if (!diag_inserted) {
-                csr_ci.push_back(i);
-                csr_val.push_back(d_val);
-            }
-        }
-        csr_rp[i + 1] = (int)csr_ci.size();
-    }
-    int nnz = (int)csr_ci.size();
-
-    int *d_rp = nullptr, *d_ci = nullptr;
-    double *d_val = nullptr;
-    CUDA_CHECK(cudaMalloc(&d_rp, (size_t)(n + 1) * sizeof(int)));
-    CUDA_CHECK(cudaMalloc(&d_ci, (size_t)nnz * sizeof(int)));
-    CUDA_CHECK(cudaMalloc(&d_val, (size_t)nnz * sizeof(double)));
-    CUDA_CHECK(cudaMemcpy(d_rp, csr_rp.data(), (size_t)(n + 1) * sizeof(int), cudaMemcpyHostToDevice));
-    CUDA_CHECK(cudaMemcpy(d_ci, csr_ci.data(), (size_t)nnz * sizeof(int), cudaMemcpyHostToDevice));
-    CUDA_CHECK(cudaMemcpy(d_val, csr_val.data(), (size_t)nnz * sizeof(double), cudaMemcpyHostToDevice));
-
-    cusparseHandle_t sp_h = nullptr;
-    cusparseCreate(&sp_h);
-
-    cusparseMatDescr_t descr_M = nullptr;
-    cusparseCreateMatDescr(&descr_M);
-    cusparseSetMatType(descr_M, CUSPARSE_MATRIX_TYPE_GENERAL);
-    cusparseSetMatIndexBase(descr_M, CUSPARSE_INDEX_BASE_ZERO);
-
-    csric02Info_t info_M = nullptr;
-    cusparseCreateCsric02Info(&info_M);
-
-    int buf_ic0_sz = 0;
-    cusparseDcsric02_bufferSize(sp_h, n, nnz, descr_M, d_val, d_rp, d_ci, info_M, &buf_ic0_sz);
-    void* d_buf_ic0 = nullptr;
-    CUDA_CHECK(cudaMalloc(&d_buf_ic0, std::max(buf_ic0_sz, 16)));
-
-    cusparseDcsric02_analysis(sp_h, n, nnz, descr_M, d_val, d_rp, d_ci, info_M,
-                              CUSPARSE_SOLVE_POLICY_USE_LEVEL, d_buf_ic0);
-    int struct_zero = -1;
-    cusparseXcsric02_zeroPivot(sp_h, info_M, &struct_zero);
-
-    cusparseDcsric02(sp_h, n, nnz, descr_M, d_val, d_rp, d_ci, info_M,
-                     CUSPARSE_SOLVE_POLICY_USE_LEVEL, d_buf_ic0);
-    int num_zero = -1;
-    cusparseStatus_t zst = cusparseXcsric02_zeroPivot(sp_h, info_M, &num_zero);
-    bool breakdown = (struct_zero >= 0) || (zst == CUSPARSE_STATUS_ZERO_PIVOT) || (num_zero >= 0);
-
-    // Prepare SpSV descriptors for L y = r and L^T z = y
-    cusparseSpMatDescr_t matL = nullptr;
-    cusparseCreateCsr(&matL, n, n, nnz, d_rp, d_ci, d_val,
-                      CUSPARSE_INDEX_32I, CUSPARSE_INDEX_32I, CUSPARSE_INDEX_BASE_ZERO, CUDA_R_64F);
-    cusparseFillMode_t lower_fill = CUSPARSE_FILL_MODE_LOWER;
-    cusparseDiagType_t non_unit = CUSPARSE_DIAG_TYPE_NON_UNIT;
-    cusparseSpMatSetAttribute(matL, CUSPARSE_SPMAT_FILL_MODE, &lower_fill, sizeof(lower_fill));
-    cusparseSpMatSetAttribute(matL, CUSPARSE_SPMAT_DIAG_TYPE, &non_unit, sizeof(non_unit));
-
     ensure_fpcg_workspace(G, 1);
-    double* d_tmp_y = nullptr;
-    CUDA_CHECK(cudaMalloc(&d_tmp_y, (size_t)n * sizeof(double)));
 
-    cusparseDnVecDescr_t vec_r = nullptr, vec_y = nullptr, vec_z = nullptr;
-    cusparseCreateDnVec(&vec_r, n, G->d_r, CUDA_R_64F);
-    cusparseCreateDnVec(&vec_y, n, d_tmp_y, CUDA_R_64F);
-    cusparseCreateDnVec(&vec_z, n, G->d_z, CUDA_R_64F);
+    // A3.2: Build static CSR pattern + cuSPARSE handle + symbolic csric02_analysis ONCE per graph!
+    if (!C.initialized) {
+        std::vector<int> h_rp(n + 1), h_ci(2 * m), h_eid(2 * m), h_free(n, 1);
+        CUDA_CHECK(cudaMemcpy(h_rp.data(), L0.row_ptr, (size_t)(n + 1) * sizeof(int), cudaMemcpyDeviceToHost));
+        if (m > 0) {
+            CUDA_CHECK(cudaMemcpy(h_ci.data(), L0.col_idx, (size_t)(2 * m) * sizeof(int), cudaMemcpyDeviceToHost));
+            CUDA_CHECK(cudaMemcpy(h_eid.data(), L0.edge_id, (size_t)(2 * m) * sizeof(int), cudaMemcpyDeviceToHost));
+        }
+        if (L0.is_free) {
+            CUDA_CHECK(cudaMemcpy(h_free.data(), L0.is_free, (size_t)n * sizeof(int), cudaMemcpyDeviceToHost));
+        }
 
-    cusparseSpSVDescr_t spsv_L = nullptr, spsv_LT = nullptr;
-    cusparseSpSV_createDescr(&spsv_L);
-    cusparseSpSV_createDescr(&spsv_LT);
+        std::vector<int> csr_rp(n + 1, 0), csr_ci, nz_eid, nz_row;
+        csr_ci.reserve((size_t)(2 * m + n));
+        nz_eid.reserve((size_t)(2 * m + n));
+        nz_row.reserve((size_t)(2 * m + n));
+
+        for (int i = 0; i < n; ++i) {
+            if (!h_free[i]) {
+                csr_ci.push_back(i); nz_eid.push_back(-2); nz_row.push_back(i);
+            } else {
+                int s = h_rp[i], e = h_rp[i + 1];
+                bool diag_ins = false;
+                for (int k = s; k < e; ++k) {
+                    int j = h_ci[k];
+                    if (!diag_ins && j > i) {
+                        csr_ci.push_back(i); nz_eid.push_back(-1); nz_row.push_back(i);
+                        diag_ins = true;
+                    }
+                    if (h_free[j]) {
+                        csr_ci.push_back(j); nz_eid.push_back(h_eid[k]); nz_row.push_back(i);
+                    }
+                }
+                if (!diag_ins) {
+                    csr_ci.push_back(i); nz_eid.push_back(-1); nz_row.push_back(i);
+                }
+            }
+            csr_rp[i + 1] = (int)csr_ci.size();
+        }
+        C.nnz = (int)csr_ci.size();
+
+        CUDA_CHECK(cudaMalloc(&C.d_rp, (size_t)(n + 1) * sizeof(int)));
+        CUDA_CHECK(cudaMalloc(&C.d_ci, (size_t)C.nnz * sizeof(int)));
+        CUDA_CHECK(cudaMalloc(&C.d_nz_to_eid, (size_t)C.nnz * sizeof(int)));
+        CUDA_CHECK(cudaMalloc(&C.d_nz_row, (size_t)C.nnz * sizeof(int)));
+        CUDA_CHECK(cudaMalloc(&C.d_val, (size_t)C.nnz * sizeof(double)));
+        CUDA_CHECK(cudaMalloc(&C.d_tmp_y, (size_t)n * sizeof(double)));
+
+        CUDA_CHECK(cudaMemcpy(C.d_rp, csr_rp.data(), (size_t)(n + 1) * sizeof(int), cudaMemcpyHostToDevice));
+        CUDA_CHECK(cudaMemcpy(C.d_ci, csr_ci.data(), (size_t)C.nnz * sizeof(int), cudaMemcpyHostToDevice));
+        CUDA_CHECK(cudaMemcpy(C.d_nz_to_eid, nz_eid.data(), (size_t)C.nnz * sizeof(int), cudaMemcpyHostToDevice));
+        CUDA_CHECK(cudaMemcpy(C.d_nz_row, nz_row.data(), (size_t)C.nnz * sizeof(int), cudaMemcpyHostToDevice));
+
+        cusparseCreate(&C.sp_h);
+        cusparseCreateMatDescr(&C.descr_M);
+        cusparseSetMatType(C.descr_M, CUSPARSE_MATRIX_TYPE_GENERAL);
+        cusparseSetMatIndexBase(C.descr_M, CUSPARSE_INDEX_BASE_ZERO);
+        cusparseCreateCsric02Info(&C.info_M);
+
+        int blk_nnz0 = (C.nnz + 255) / 256;
+        fill_ic0_csr_values_kernel<<<blk_nnz0, 256>>>(
+            C.nnz, C.d_nz_to_eid, C.d_nz_row, L0.edge_c_f64, L0.diag_f64, 0.0, 1e-12 * std::max(G->c_scale_0, 1e-30), C.d_val);
+
+        int buf_ic0_sz = 0;
+        cusparseDcsric02_bufferSize(C.sp_h, n, C.nnz, C.descr_M, C.d_val, C.d_rp, C.d_ci, C.info_M, &buf_ic0_sz);
+        CUDA_CHECK(cudaMalloc(&C.d_buf_ic0, std::max(buf_ic0_sz, 16)));
+        cusparseDcsric02_analysis(C.sp_h, n, C.nnz, C.descr_M, C.d_val, C.d_rp, C.d_ci, C.info_M,
+                                  CUSPARSE_SOLVE_POLICY_USE_LEVEL, C.d_buf_ic0);
+
+        cusparseCreateCsr(&C.matL, n, n, C.nnz, C.d_rp, C.d_ci, C.d_val,
+                          CUSPARSE_INDEX_32I, CUSPARSE_INDEX_32I, CUSPARSE_INDEX_BASE_ZERO, CUDA_R_64F);
+        cusparseFillMode_t lower_fill = CUSPARSE_FILL_MODE_LOWER;
+        cusparseDiagType_t non_unit = CUSPARSE_DIAG_TYPE_NON_UNIT;
+        cusparseSpMatSetAttribute(C.matL, CUSPARSE_SPMAT_FILL_MODE, &lower_fill, sizeof(lower_fill));
+        cusparseSpMatSetAttribute(C.matL, CUSPARSE_SPMAT_DIAG_TYPE, &non_unit, sizeof(non_unit));
+
+        cusparseCreateDnVec(&C.vec_r, n, G->d_r, CUDA_R_64F);
+        cusparseCreateDnVec(&C.vec_y, n, C.d_tmp_y, CUDA_R_64F);
+        cusparseCreateDnVec(&C.vec_z, n, G->d_z, CUDA_R_64F);
+
+        cusparseSpSV_createDescr(&C.spsv_L);
+        cusparseSpSV_createDescr(&C.spsv_LT);
+        double alpha_one = 1.0;
+        size_t sz_L = 0, sz_LT = 0;
+        cusparseSpSV_bufferSize(C.sp_h, CUSPARSE_OPERATION_NON_TRANSPOSE, &alpha_one, C.matL, C.vec_r, C.vec_y,
+                                CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, C.spsv_L, &sz_L);
+        cusparseSpSV_bufferSize(C.sp_h, CUSPARSE_OPERATION_TRANSPOSE, &alpha_one, C.matL, C.vec_y, C.vec_z,
+                                CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, C.spsv_LT, &sz_LT);
+        CUDA_CHECK(cudaMalloc(&C.d_buf_L, std::max(sz_L, (size_t)16)));
+        CUDA_CHECK(cudaMalloc(&C.d_buf_LT, std::max(sz_LT, (size_t)16)));
+        C.initialized = true;
+    }
+
+    // Per-step GPU-only numeric value fill + csric02 factorization with zero-pivot diagonal-shift retry!
+    int blk_nnz = (C.nnz + 255) / 256;
+    const double shift_rels[6] = {0.0, 1e-10, 1e-8, 1e-6, 1e-4, 1e-2};
+    double base_abs = G->pure_neumann ? (1e-12 * std::max(G->c_scale_0, 1e-30)) : 0.0;
+    bool breakdown = true;
+    for (int si = 0; si < 6; ++si) {
+        double s_abs = (si == 0) ? base_abs : (shift_rels[si] * std::max(G->c_scale_0, 1e-30));
+        fill_ic0_csr_values_kernel<<<blk_nnz, 256>>>(
+            C.nnz, C.d_nz_to_eid, C.d_nz_row, L0.edge_c_f64, L0.diag_f64, shift_rels[si], s_abs, C.d_val);
+        cusparseDcsric02(C.sp_h, n, C.nnz, C.descr_M, C.d_val, C.d_rp, C.d_ci, C.info_M,
+                         CUSPARSE_SOLVE_POLICY_USE_LEVEL, C.d_buf_ic0);
+        int num_zero = -1;
+        cusparseStatus_t zst = cusparseXcsric02_zeroPivot(C.sp_h, C.info_M, &num_zero);
+        if (zst != CUSPARSE_STATUS_ZERO_PIVOT && num_zero < 0) {
+            breakdown = false;
+            break;
+        }
+    }
+
     double alpha_one = 1.0;
-    size_t sz_L = 0, sz_LT = 0;
-    cusparseSpSV_bufferSize(sp_h, CUSPARSE_OPERATION_NON_TRANSPOSE, &alpha_one, matL, vec_r, vec_y,
-                            CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, spsv_L, &sz_L);
-    cusparseSpSV_bufferSize(sp_h, CUSPARSE_OPERATION_TRANSPOSE, &alpha_one, matL, vec_y, vec_z,
-                            CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, spsv_LT, &sz_LT);
-    void *d_buf_L = nullptr, *d_buf_LT = nullptr;
-    CUDA_CHECK(cudaMalloc(&d_buf_L, std::max(sz_L, (size_t)16)));
-    CUDA_CHECK(cudaMalloc(&d_buf_LT, std::max(sz_LT, (size_t)16)));
-
     if (!breakdown) {
-        cusparseSpSV_analysis(sp_h, CUSPARSE_OPERATION_NON_TRANSPOSE, &alpha_one, matL, vec_r, vec_y,
-                              CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, spsv_L, d_buf_L);
-        cusparseSpSV_analysis(sp_h, CUSPARSE_OPERATION_TRANSPOSE, &alpha_one, matL, vec_y, vec_z,
-                              CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, spsv_LT, d_buf_LT);
+        if (!C.spsv_analyzed) {
+            cusparseSpSV_analysis(C.sp_h, CUSPARSE_OPERATION_NON_TRANSPOSE, &alpha_one, C.matL, C.vec_r, C.vec_y,
+                                  CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, C.spsv_L, C.d_buf_L);
+            cusparseSpSV_analysis(C.sp_h, CUSPARSE_OPERATION_TRANSPOSE, &alpha_one, C.matL, C.vec_y, C.vec_z,
+                                  CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, C.spsv_LT, C.d_buf_LT);
+            C.spsv_analyzed = true;
+        } else {
+            cusparseSpSV_updateMatrix(C.sp_h, C.spsv_L, C.d_val, CUSPARSE_SPSV_UPDATE_GENERAL);
+            cusparseSpSV_updateMatrix(C.sp_h, C.spsv_LT, C.d_val, CUSPARSE_SPSV_UPDATE_GENERAL);
+        }
     }
 
     cudaEventRecord(ev1);
@@ -2596,7 +2719,7 @@ void plap_solve_cusparse_ic0_pcg(
         *out_setup_ms = (double)ms_setup;
         *out_solve_ms = 0.0;
     } else {
-        // FP64 PCG with cuSPARSE IC(0) triangular solves
+        // FP64 PCG with cached static-pattern cuSPARSE IC(0) triangular solves
         if (L0.is_free) mask_zero_pinned_d<<<blk, 256>>>(n, L0.is_free, d_x);
         double b_norm = sqrt(gpu_dot<double>(G, n, d_rhs, d_rhs));
         launch_spmv_level<double>(L0, d_x, G->d_q, false);
@@ -2608,10 +2731,10 @@ void plap_solve_cusparse_ic0_pcg(
         double rz_old = 0.0;
         if (b_norm > 1e-300 && r_norm > rtol * b_norm) {
             for (iter = 1; iter <= max_iters; ++iter) {
-                cusparseSpSV_solve(sp_h, CUSPARSE_OPERATION_NON_TRANSPOSE, &alpha_one, matL, vec_r, vec_y,
-                                   CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, spsv_L);
-                cusparseSpSV_solve(sp_h, CUSPARSE_OPERATION_TRANSPOSE, &alpha_one, matL, vec_y, vec_z,
-                                   CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, spsv_LT);
+                cusparseSpSV_solve(C.sp_h, CUSPARSE_OPERATION_NON_TRANSPOSE, &alpha_one, C.matL, C.vec_r, C.vec_y,
+                                   CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, C.spsv_L);
+                cusparseSpSV_solve(C.sp_h, CUSPARSE_OPERATION_TRANSPOSE, &alpha_one, C.matL, C.vec_y, C.vec_z,
+                                   CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, C.spsv_LT);
                 if (L0.is_free) mask_zero_pinned_d<<<blk, 256>>>(n, L0.is_free, G->d_z);
                 double rz = gpu_dot<double>(G, n, G->d_r, G->d_z);
                 if (!std::isfinite(rz) || rz <= 1e-300) { *out_zero_pivot = 1; break; }
@@ -2642,17 +2765,6 @@ void plap_solve_cusparse_ic0_pcg(
         *out_solve_ms = (double)ms_solve;
     }
 
-    cusparseSpSV_destroyDescr(spsv_L);
-    cusparseSpSV_destroyDescr(spsv_LT);
-    cusparseDestroyDnVec(vec_r);
-    cusparseDestroyDnVec(vec_y);
-    cusparseDestroyDnVec(vec_z);
-    cusparseDestroySpMat(matL);
-    cusparseDestroyCsric02Info(info_M);
-    cusparseDestroyMatDescr(descr_M);
-    cusparseDestroy(sp_h);
-    cudaFree(d_buf_L); cudaFree(d_buf_LT); cudaFree(d_buf_ic0);
-    cudaFree(d_tmp_y); cudaFree(d_rp); cudaFree(d_ci); cudaFree(d_val);
     cudaEventDestroy(ev0); cudaEventDestroy(ev1); cudaEventDestroy(ev2);
 }
 
