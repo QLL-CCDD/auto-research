@@ -1,0 +1,250 @@
+--- exec-0003/probe.py
++++ exec-0006/probe.py
+@@ -42,7 +42,7 @@
+ 
+ def main(r):
+     from checks import regression,unpack,setup,torch
+-    from fit import spec,ck
++    from fit import spec,ck,compatible,VRAM
+     files=read('manifest.json')
+     assert all(sha(k)==v for k,v in files.items())
+     files['manifest.json']=sha('manifest.json')
+@@ -51,7 +51,10 @@
+     prop=torch.cuda.get_device_properties(0)
+     r['device']=dict(name=prop.name,uuid=str(getattr(prop,'uuid','unknown')),torch=str(torch.__version__),
+         cuda=torch.version.cuda,python=sys.version,numpy=np.__version__,tf32=[torch.backends.cuda.matmul.allow_tf32,torch.backends.cudnn.allow_tf32])
+-    assert torch.cuda.device_count()==1 and prop.total_memory>=39000*1024**2
++    free,total=torch.cuda.mem_get_info()
++    r['device'].update(free=free,total=total,requested=VRAM,visible=torch.cuda.device_count())
++    assert compatible(torch.cuda.device_count(),min(prop.total_memory,total),free),r['device']
++    torch.cuda.set_per_process_memory_fraction(VRAM/prop.total_memory)
+     assert shutil.disk_usage(root).free>6_000_000_000
+     r['stage']='dependencies'
+     packages={'ogbench':'1.2.2','gymnasium':'1.2.2','mujoco':'3.3.7','dm-control':'1.0.34'}
+@@ -69,6 +72,8 @@
+     r.update(train=str(f),cache_ready_s=time.time()-start)
+     r['stage']='regression'
+     r['check']=regression('cuda')
++    torch.cuda.empty_cache()
++    r['device']['regression_peak']=torch.cuda.max_memory_allocated()
+     d,rows,v=unpack()
+     e=env_new()
+     try:r['reset']=check_reset(e,v,rows)
+@@ -79,7 +84,7 @@
+     plan_s=32*10*sum(max(timing[k]['s'],base)*1.6 for k,base in [('CEM',.145),('Adam',.495)])
+     estimates={a:train_s+95+(plan_s+65 if a in P['arms'] else 55) for a in P['order']}
+     deadline=start+P['wall']-P['deadline_margin']
+-    r['budget']=dict(estimates=estimates,deadline=deadline,elapsed=time.time()-start,cpu=cpu(),plan_s=plan_s)
++    r['budget']=dict(estimates=estimates.copy(),updated=estimates,deadline=deadline,elapsed=time.time()-start,cpu=cpu(),plan_s=plan_s)
+     if sum(estimates.values())>min(deadline-time.time(),P['cpu']-cpu()-100):
+         r.update(status='not_run',stage='budget_gate')
+         return
+@@ -101,9 +106,18 @@
+         r['costs'][arm]=dict(cpu=cpu()-before,wall=time.time()-then,rc=status)
+         if status:raise RuntimeError((arm,status))
+         result=read(arm+'_done.json')
++        result['checkpoint']={str(p.relative_to(root)):dict(bytes=p.stat().st_size,sha256=sha(p)) for p in
++            spec(cfg)[0].rglob('*') if p.is_file() and p.stat().st_size>1048576}
++        r['costs'][arm]['checkpoint_digest_s']=time.time()-then-r['costs'][arm]['wall']
+         r['runs'][arm]=result
+         assert result['step']==P['steps']
+         print('arm',arm,result,flush=True)
++        curve=[read(arm+'_s%05d.json'%i) for i in (100,P['steps'])]
++        step_s=(curve[1]['wall']-curve[0]['wall'])/(P['steps']-100)
++        r['costs'][arm]['step_s_including_saves']=step_s
++        for later in P['order'][P['order'].index(arm)+1:]:
++            if (arm in P['arms'])==(later in P['arms']):
++                estimates[later]=max(estimates[later],step_s*P['steps']+95+(plan_s+65 if later in P['arms'] else 55))
+         if arm=='Oracle':
+             oracle=result['result']['counts']
+             if max(oracle.values())<16:
+
+--- exec-0003/fit.py
++++ exec-0006/fit.py
+@@ -3,6 +3,11 @@
+ from world import bundle,update,torch,setup
+ from evaluate import diagnostics,evaluate
+ import traceback
++VRAM=16000*1024**2
++def compatible(devices,total,free):
++    return devices==1 and total>=VRAM and free>=VRAM
++def batch_pixels(x,frame):
++    return x.index_select(0,frame.cpu().flatten()).view(*frame.shape,64,64,3).to(frame.device)
+ def spec(cfg):
+     a=cfg['arm']
+     return (root/('checkpoint_'+a),ck.RunIdentity(P['topic'],P['request_key'],P['attempt_id'],sha('protocol.json'),
+@@ -13,6 +18,7 @@
+     arm=cfg['arm']
+     setup(P['seed'])
+     assert torch.cuda.device_count()==1 and cfg['device']==str(getattr(torch.cuda.get_device_properties(0),'uuid','unknown'))
++    torch.cuda.set_per_process_memory_fraction(VRAM/torch.cuda.get_device_properties(0).total_memory)
+     assert all(sha(k)==v for k,v in cfg['code'].items())
+     D=read('data.json')
+     f=Path(cfg['path'])
+@@ -38,7 +44,7 @@
+             stats=mu,std.clamp_min(1e-6)
+         px=z['observations']
+         assert px.shape==(1001000,64,64,3) and px.dtype==np.uint8
+-        x=torch.from_numpy(px).to('cuda')
++        x=torch.from_numpy(px)
+         del px
+     meta=dict(arm=arm,seed=P['seed'],group=group,windows=num,load_s=time.time()-t,stats=[s.tolist() for s in stats])
+     offsets=torch.arange(4,device='cuda')
+@@ -63,9 +69,18 @@
+             return (eps[ix//998]*1001+ix%998)[:,None]+offsets
+         def step(i):
+             frame=batch(i)
+-            val=update(b,x[frame],None if a is None else a[frame[:,:3]])
++            images=batch_pixels(x,frame)
++            actions=None if a is None else a[frame[:,:3]]
++            if i==1:
++                ix=frame.cpu()
++                assert torch.equal(images.cpu(),x[ix])
++                if a is not None: assert torch.equal(actions.cpu(),a.cpu()[ix[:,:3]])
++                meta['batch_check']=dict(indices=digest(ix.numpy()),pixels=digest(images.cpu().numpy()),
++                    actions=None if actions is None else digest(actions.cpu().numpy()))
++            val=update(b,images,actions)
+             if i==1 or i%100==0:
+-                rec=dict(step=i,loss=val.tolist(),lr=sch.get_last_lr()[0],wall=time.time()-t,peak=torch.cuda.max_memory_allocated())
++                rec=dict(step=i,loss=val.tolist(),lr=sch.get_last_lr()[0],wall=time.time()-t,peak=torch.cuda.max_memory_allocated(),reserved=torch.cuda.max_memory_reserved())
++                assert rec['reserved']<=VRAM
+                 assert np.isfinite(rec['loss']).all()
+                 save(arm+'_s%05d.json'%i,rec)
+                 if i%400==0:print(arm,rec,flush=True)
+
+--- exec-0003/protocol.json
++++ exec-0006/protocol.json
+@@ -1,8 +1,8 @@
+ {
+   "topic": "NV501-14",
+-  "request_key": "NV501-14-general-execution-0003-b6f7991446",
+-  "attempt_id": "a1_20e0251e",
+-  "packet": "00669433a2d19b132a7069f4791626bf71183f016124d13638b93e6f263bc976",
++  "request_key": "NV501-14-general-execution-0006-680046d443",
++  "attempt_id": "a1_2a9fc191",
++  "packet": "6c0cda7c4957feb8d83ea76e8e079966e13b0d4d45e4ab8ea2df198a42d8287c",
+   "seed": 202614,
+   "arms": [
+     "Oracle",
+@@ -56,4 +56,4 @@
+   "url": "https://rail.eecs.berkeley.edu/datasets/ogbench/",
+   "cache": "/root/gpufree-data/ogbench_data",
+   "bootstrap": 2000
+-}
++}
+--- exec-0003/analyze.py
++++ exec-0006/analyze.py
+@@ -4,7 +4,7 @@
+ def interval(v):
+     v=np.asarray(v)
+     rng=np.random.default_rng(P['seed'])
+-    return np.percentile(v[rng.integers(len(v),size=(10000,len(v)))].mean(1),[2.5,97.5]).tolist()
++    return np.percentile(v[rng.integers(len(v),size=(P['bootstrap'],len(v)))].mean(1),[2.5,97.5]).tolist()
+ def wilson(n,k):
+     z=1.95996398454
+     p=k/n
+@@ -76,7 +76,12 @@
+     t=time.process_time()
+     jobs=json.loads((qdir/'gpu_tasks.json').read_text(encoding='utf-8-sig'))['tasks']
+     q,=[j for j in jobs if j['argv_task']==P['request_key']] if all('argv_task' in j for j in jobs) else [j for j in jobs if j.get('argv_task')==P['request_key']]
+-    assert q['id']=='T0233' and q['codex_general']['attempt']==P['attempt_id']
++    sub=json.loads((Path(sys.argv[2])/'gpu-submission.json').read_bytes())
++    assert sub['id']==q['id'] and sub['request']==sub['task']==P['request_key']
++    assert sub['attempt']==P['attempt_id'] and sub['topic']==P['topic']
++    assert q['codex_general']=={k:sub[k] for k in ('attempt','topic','request','payload_sha256')}
++    assert Path(sub['output']).as_posix()==(root.relative_to(root.parents[3])/'measurement.json').as_posix()
++    save('submission.json',sub)
+     assert q['status'] in ('failed','done','cancelled') and not q.get('reconcile_needed')
+     q.pop('run_token',None)
+     save('queue_receipt.json',q)
+@@ -95,10 +100,20 @@
+             assert m['check']['replay']['cached']
+             assert all(r['step']==4400 and r['result']['seed']==202614 for r in m['runs'].values())
+             result=dict(stage=m['stage'],trials=table(m),diagnostics=probes(m),unmeasured=[k for k in P['order'] if k not in m['runs']])
++            expected={'matrix_complete':7,'Oracle_below_half_both':1,'Direct1_within_10pp_both':3}[m['stage']]
++            assert set(m['runs'])==set(P['order'][:expected])
++            assert set(m['pred'])==set(m['runs'])-set(P['arms'])
++            assert all(v['result']['reserved']<=16000*1024**2 for v in m['runs'].values())
++            for arm in m['runs']:
++                assert [r['step'] for r in m['curve'][arm]]==[1]+list(range(100,4401,100))
++            for solver,group in result['trials'].items():
++                for name,z in group.items():
++                    z['worst_slice']=min((k for k,v in z['slices'].items() if v[1]),key=lambda k:z['slices'][k][0]/z['slices'][k][1])
++                    z['plan_s_total']=sum(sum(r['plan_s']) for r in m['trials'][name] if r['planner']==solver)
+             save('results_verified.json',result)
+             print(json.dumps(result['trials'])[:2100])
+         else:print(m['stage'],m.get('trace'),m.get('error'))
+-    local={name:read(name+'.json')['cpu'] for name in ('initial_check','regression','local','gate','packed')}
++    local={name:read(name+'.json')['cpu'] for name in ('reuse','regression','gate')}
+     local['analyze']=time.process_time()-t
+     bill=dict(id=q['id'],status=q['status'],wall_s=wall,gpuh=wall/3600 if wall is not None else None,remote_cpu=m.get('cpu_s'),remote_wall=m.get('wall_s'),local=local,
+         measured_cpu=sum(local.values())+m['cpu_s'] if 'cpu_s' in m else None,scope='queue attempt wall includes dispatch overhead; measured pipeline CPU excludes orchestration, CLI preflight, imports and receipt formatting')
+
+--- exec-0003/seal.py
++++ exec-0006/seal.py
+@@ -6,11 +6,11 @@
+ assert sha(root/'evaluation.zip')==read('packed.json')['sha']
+ save('manifest.json',{f:sha(root/f) for f in files})
+ parts='experiments/nv501_14_fiberlawm_jepa'
+-w=parts+'/gpt-work/NV501-14-general-execution-0003/'
++w=parts+'/gpt-work/'+root.name+'/'
+ task=P['request_key']
+-cmd=['--task',task,'--dir',parts,'--script',w+'probe.py','--stage','probe','--remote-json','measurement.json','--local-json',w+'measurement.json','--script-args','{out}','--vram-mib','42000','--l40s-resource','exclusive','--remote-timeout',str(P['wall']),'--remote-cpu-limit',str(P['cpu']),'--require-key','status']
++cmd=['--task',task,'--dir',parts,'--script',w+'probe.py','--stage','probe','--remote-json','measurement.json','--local-json',w+'measurement.json','--script-args','{out}','--vram-mib','16000','--l40s-resource','exclusive','--remote-timeout',str(P['wall']),'--remote-cpu-limit',str(P['cpu']),'--max-wait','12240','--require-key','status']
+ for f in files[1:]+['manifest.json']:cmd+=['--extra-upload',w+f]
+-submit=['submit-once','--lane','gpt','--topic',P['topic'],'--note',task,'--stage','probe','--est-gpuh','3.4','--timing','--vram-mib','42000','--needs','gymnasium,mujoco,torch','--','--task',task]+cmd[2:]
++submit=['submit-once','--lane','gpt','--topic',P['topic'],'--note',task,'--stage','probe','--est-gpuh','3.4','--timing','--vram-mib','16000','--needs','gymnasium,mujoco,torch','--','--task',task]+cmd[2:]
+ save('argv.json',submit)
+ plan=32*10*(.145+.495)*1.6
+ estimate=(4400*.195+95)*7+(plan+65)*5+55*2
+
+--- exec-0003/verify.py
++++ exec-0006/verify.py
+@@ -0,0 +1,46 @@
++from base import *
++from fit import compatible,batch_pixels,torch
++from evaluate import unpack
++if os.name=='nt':
++    from dm_control.utils import io
++    reader=io.GetResource
++    io.GetResource=lambda name,*a,**kw:reader(chr(92)*2+'?'+chr(92)+os.path.abspath(name),*a,**kw)
++old=root.with_name(root.name.replace('0006','0003'))
++t=time.process_time()
++D=read('data.json')
++src=read('reuse.json')
++def orig(name):return json.loads((old/name).read_bytes())
++assert all(sha(f)==v for f,v in src['manifest'].items() if f not in ('probe.py','fit.py','protocol.json'))
++assert all(P[k]==v for k,v in orig('protocol.json').items() if k not in ('packet','request_key','attempt_id'))
++assert S['probe_seeds']==list(range(14101,14133)) and len(set(S['holdout_seeds']))==60 and not set(S['holdout_seeds'])&set(S['probe_seeds'])
++assert D['seed_sha']==sha('fiberlawm_seed_partition.json')
++assert not D['holdout_overlap'] and not D['train_start_overlap']
++for arm in ['Oracle','IDM1','IDM3','Direct1']:
++    assert read('regression.json')[arm]['loss']==orig('regression.json')[arm]['loss']
++p=np.random.default_rng(S['labeled_split_permutation_seed']).permutation(1000)
++assert all(ids==(p[50:] if k=='video' else p[:10*int(k)]).tolist() for k,ids in D['splits'].items())
++dev=[[1,24576,20000,True],[1,49152,42000,True],[1,24576,15999,False],[2,49152,42000,False],[1,15360,15360,False]]
++for n,cap,free,ok in dev: assert compatible(n,cap<<20,free<<20)==ok
++d,rows,v=unpack()
++assert len(set(D['fit']+D['test']+[r['episode'] for r in rows]))==100
++assert d['ep'].tolist()==D['fit']+D['test'] and np.all(d['index']//1001==d['ep'][:,None])
++assert np.all(np.diff(d['index'])==1)
++torch.set_num_threads(1)
++px=torch.from_numpy(d['pixels'].reshape(-1,64,64,3))
++a=torch.from_numpy(d['a'].reshape(-1,5))
++records=[]
++for step in [1,39,40,400,3900,4400]:
++    ix=torch.arange((step-1)*256,step*256)%6800
++    frame=ix[:,None]//100*103+ix[:,None]%100+torch.arange(4)
++    y=batch_pixels(px,frame)
++    assert y.dtype==torch.uint8 and torch.equal(px[frame],y)
++    assert torch.equal(a[ix],torch.from_numpy(d['a'][ix.numpy()//100,ix.numpy()%100]))
++    assert np.array_equal(d['index'].reshape(-1)[ix.numpy()],d['index'][ix.numpy()//100,0]+ix.numpy()%100)
++    records.append(dict(step=step,frames=digest(y.numpy()),actions=digest(a[ix].numpy())))
++e=env_new()
++try: resets=check_reset(e,v,rows)
++finally:e.close()
++assert [r['t0'] for r in resets]==[r['t0'] for r in orig('gate.json')['t0']]
++assert all(r['diff']==0 for r in resets)
++report=dict(parity=parity(),t0=resets,alignment_source=src['other']['gate.json'],original_max_abs_qpos=max(orig('gate.json')['alignment_max_abs_qpos']),sampling=records,source='packed validation windows; real CUDA global step 1 checked per arm during training',devices=dev,valid=D['valid_steps'],cpu=time.process_time()-t)
++save('gate.json',report); print(report['original_max_abs_qpos'],len(resets),report['cpu'])
+

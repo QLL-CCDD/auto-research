@@ -1,0 +1,133 @@
+{
+  "topic": "NV501-14",
+  "method": "FiberLAWM-JEPA",
+  "ogbench_real_correlation": {
+    "available": true,
+    "dataset": "ogbench/visual-cube-single-play-v0-val.npz",
+    "obs_shape": [
+      100100,
+      64,
+      64,
+      3
+    ],
+    "actions_shape": [
+      100100,
+      5
+    ],
+    "actions_min": [
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -0.5917
+    ],
+    "actions_max": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.8277
+    ],
+    "actions_mean": [
+      0.0213,
+      -0.0076,
+      0.0554,
+      0.0003,
+      0.1731
+    ],
+    "actions_std": [
+      0.2999,
+      0.4273,
+      0.6459,
+      0.3871,
+      0.2543
+    ],
+    "linear_r2_state_to_action_per_dim": [
+      0.6026,
+      0.7863,
+      0.9271,
+      0.7396,
+      0.8017
+    ],
+    "linear_r2_state_to_action_mean": 0.7714,
+    "action_lag1_autocorr_per_dim": [
+      0.8674,
+      0.91,
+      0.9572,
+      0.8799,
+      0.9035
+    ]
+  },
+  "functional_anova_microscope": {
+    "seed": 42,
+    "n_train": 1500,
+    "n_eval": 400,
+    "n_contact_eval": 327,
+    "arms": {
+      "static_phi_a": {
+        "id_mse": 0.005019,
+        "cf_mse_all": 0.009415,
+        "cf_mse_contact": 0.011191,
+        "state_shortcut_ratio": 0.000509,
+        "mpc_err_all": 0.07807,
+        "mpc_err_contact": 0.08903
+      },
+      "naive_concat_lam0.01": {
+        "id_mse": 0.002192,
+        "cf_mse_all": 0.012461,
+        "cf_mse_contact": 0.013172,
+        "state_shortcut_ratio": 0.184725,
+        "mpc_err_all": 0.13084,
+        "mpc_err_contact": 0.13913
+      },
+      "naive_concat_lam1.0": {
+        "id_mse": 0.002435,
+        "cf_mse_all": 0.010465,
+        "cf_mse_contact": 0.011243,
+        "state_shortcut_ratio": 0.167618,
+        "mpc_err_all": 0.12195,
+        "mpc_err_contact": 0.13272
+      },
+      "naive_concat_lam10.0": {
+        "id_mse": 0.002985,
+        "cf_mse_all": 0.009515,
+        "cf_mse_contact": 0.010512,
+        "state_shortcut_ratio": 0.166931,
+        "mpc_err_all": 0.12232,
+        "mpc_err_contact": 0.13821
+      },
+      "affine_with_drift_bs": {
+        "id_mse": 0.002102,
+        "cf_mse_all": 0.009341,
+        "cf_mse_contact": 0.009401,
+        "state_shortcut_ratio": 0.182898,
+        "mpc_err_all": 0.09213,
+        "mpc_err_contact": 0.09266
+      },
+      "res_fiber_lamdG1.0": {
+        "id_mse": 0.00331,
+        "cf_mse_all": 0.008217,
+        "cf_mse_contact": 0.009131,
+        "state_shortcut_ratio": 0.0,
+        "mpc_err_all": 0.07777,
+        "mpc_err_contact": 0.0856
+      },
+      "res_fiber_lamdG5.0": {
+        "id_mse": 0.003606,
+        "cf_mse_all": 0.00829,
+        "cf_mse_contact": 0.009491,
+        "state_shortcut_ratio": 0.0,
+        "mpc_err_all": 0.07687,
+        "mpc_err_contact": 0.08643
+      },
+      "res_fiber_lamdG20.0": {
+        "id_mse": 0.003935,
+        "cf_mse_all": 0.008612,
+        "cf_mse_contact": 0.010054,
+        "state_shortcut_ratio": 0.0,
+        "mpc_err_all": 0.0716,
+        "mpc_err_contact": 0.07919
+      }
+    }
+  }
+}

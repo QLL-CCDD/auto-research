@@ -1,0 +1,223 @@
+{
+  "topic": "NV501-14",
+  "method": "FiberLAWM-JEPA",
+  "ogbench_real_correlation": {
+    "available": true,
+    "dataset": "ogbench/visual-cube-single-play-v0-val.npz",
+    "obs_shape": [
+      100100,
+      64,
+      64,
+      3
+    ],
+    "actions_shape": [
+      100100,
+      5
+    ],
+    "actions_min": [
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -0.5917
+    ],
+    "actions_max": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.8277
+    ],
+    "actions_mean": [
+      0.0213,
+      -0.0076,
+      0.0554,
+      0.0003,
+      0.1731
+    ],
+    "actions_std": [
+      0.2999,
+      0.4273,
+      0.6459,
+      0.3871,
+      0.2543
+    ],
+    "linear_r2_state_to_action_per_dim": [
+      0.6026,
+      0.7863,
+      0.9271,
+      0.7396,
+      0.8017
+    ],
+    "linear_r2_state_to_action_mean": 0.7714,
+    "action_lag1_autocorr_per_dim": [
+      0.8674,
+      0.91,
+      0.9572,
+      0.8799,
+      0.9035
+    ]
+  },
+  "fair_microscope_zero_drift": {
+    "drift_scale": 0.0,
+    "seed": 42,
+    "n_train": 1500,
+    "n_eval": 400,
+    "n_contact_eval": 327,
+    "arms": {
+      "static_lin_skip": {
+        "id_mse": 0.00503,
+        "cf_mse_all": 0.009362,
+        "cf_mse_contact": 0.011156,
+        "state_shortcut_ratio": 0.000279,
+        "mpc_err_all": 0.07644,
+        "mpc_err_contact": 0.08595
+      },
+      "concat_lin_skip_lam1.0": {
+        "id_mse": 0.002408,
+        "cf_mse_all": 0.010747,
+        "cf_mse_contact": 0.01167,
+        "state_shortcut_ratio": 0.153268,
+        "mpc_err_all": 0.11678,
+        "mpc_err_contact": 0.12742
+      },
+      "concat_lin_skip_lam20.0": {
+        "id_mse": 0.003177,
+        "cf_mse_all": 0.009682,
+        "cf_mse_contact": 0.011039,
+        "state_shortcut_ratio": 0.134153,
+        "mpc_err_all": 0.10497,
+        "mpc_err_contact": 0.11837
+      },
+      "affine_drift_eqreg_lam1.0": {
+        "id_mse": 0.00236,
+        "cf_mse_all": 0.009229,
+        "cf_mse_contact": 0.009691,
+        "state_shortcut_ratio": 0.153827,
+        "mpc_err_all": 0.09442,
+        "mpc_err_contact": 0.09935
+      },
+      "res_fiber_eqreg_lam1.0": {
+        "id_mse": 0.00331,
+        "cf_mse_all": 0.008217,
+        "cf_mse_contact": 0.009131,
+        "state_shortcut_ratio": 0.0,
+        "mpc_err_all": 0.07777,
+        "mpc_err_contact": 0.0856
+      },
+      "affine_drift_eqreg_lam5.0": {
+        "id_mse": 0.002667,
+        "cf_mse_all": 0.00904,
+        "cf_mse_contact": 0.009871,
+        "state_shortcut_ratio": 0.130084,
+        "mpc_err_all": 0.09069,
+        "mpc_err_contact": 0.10059
+      },
+      "res_fiber_eqreg_lam5.0": {
+        "id_mse": 0.003606,
+        "cf_mse_all": 0.00829,
+        "cf_mse_contact": 0.009491,
+        "state_shortcut_ratio": 0.0,
+        "mpc_err_all": 0.07687,
+        "mpc_err_contact": 0.08643
+      },
+      "affine_drift_eqreg_lam20.0": {
+        "id_mse": 0.003084,
+        "cf_mse_all": 0.009033,
+        "cf_mse_contact": 0.010233,
+        "state_shortcut_ratio": 0.106681,
+        "mpc_err_all": 0.08748,
+        "mpc_err_contact": 0.10018
+      },
+      "res_fiber_eqreg_lam20.0": {
+        "id_mse": 0.003935,
+        "cf_mse_all": 0.008612,
+        "cf_mse_contact": 0.010054,
+        "state_shortcut_ratio": 0.0,
+        "mpc_err_all": 0.0716,
+        "mpc_err_contact": 0.07919
+      }
+    }
+  },
+  "fair_microscope_nonzero_drift": {
+    "drift_scale": 1.0,
+    "seed": 42,
+    "n_train": 1500,
+    "n_eval": 400,
+    "n_contact_eval": 327,
+    "arms": {
+      "static_lin_skip": {
+        "id_mse": 0.007917,
+        "cf_mse_all": 0.018408,
+        "cf_mse_contact": 0.021028,
+        "state_shortcut_ratio": 0.000176,
+        "mpc_err_all": 0.15876,
+        "mpc_err_contact": 0.17007
+      },
+      "concat_lin_skip_lam1.0": {
+        "id_mse": 0.002414,
+        "cf_mse_all": 0.010925,
+        "cf_mse_contact": 0.011891,
+        "state_shortcut_ratio": 0.384208,
+        "mpc_err_all": 0.11946,
+        "mpc_err_contact": 0.13066
+      },
+      "concat_lin_skip_lam20.0": {
+        "id_mse": 0.003192,
+        "cf_mse_all": 0.009947,
+        "cf_mse_contact": 0.011372,
+        "state_shortcut_ratio": 0.440741,
+        "mpc_err_all": 0.10938,
+        "mpc_err_contact": 0.12427
+      },
+      "affine_drift_eqreg_lam1.0": {
+        "id_mse": 0.00236,
+        "cf_mse_all": 0.009265,
+        "cf_mse_contact": 0.009752,
+        "state_shortcut_ratio": 0.478308,
+        "mpc_err_all": 0.0939,
+        "mpc_err_contact": 0.09947
+      },
+      "res_fiber_eqreg_lam1.0": {
+        "id_mse": 0.003884,
+        "cf_mse_all": 0.017316,
+        "cf_mse_contact": 0.01906,
+        "state_shortcut_ratio": 0.0,
+        "mpc_err_all": 0.14567,
+        "mpc_err_contact": 0.15383
+      },
+      "affine_drift_eqreg_lam5.0": {
+        "id_mse": 0.00267,
+        "cf_mse_all": 0.009127,
+        "cf_mse_contact": 0.010002,
+        "state_shortcut_ratio": 0.462052,
+        "mpc_err_all": 0.09129,
+        "mpc_err_contact": 0.10155
+      },
+      "res_fiber_eqreg_lam5.0": {
+        "id_mse": 0.004265,
+        "cf_mse_all": 0.017524,
+        "cf_mse_contact": 0.019551,
+        "state_shortcut_ratio": 0.0,
+        "mpc_err_all": 0.1492,
+        "mpc_err_contact": 0.1586
+      },
+      "affine_drift_eqreg_lam20.0": {
+        "id_mse": 0.003101,
+        "cf_mse_all": 0.00932,
+        "cf_mse_contact": 0.010601,
+        "state_shortcut_ratio": 0.432901,
+        "mpc_err_all": 0.09126,
+        "mpc_err_contact": 0.10376
+      },
+      "res_fiber_eqreg_lam20.0": {
+        "id_mse": 0.004717,
+        "cf_mse_all": 0.018007,
+        "cf_mse_contact": 0.020302,
+        "state_shortcut_ratio": 0.0,
+        "mpc_err_all": 0.15512,
+        "mpc_err_contact": 0.16474
+      }
+    }
+  }
+}
