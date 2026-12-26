@@ -698,7 +698,7 @@ def solve_batch_dualtree_gpu(
     for q, cq in enumerate(queries):
         ub_q = float(final_ub_np[q])
         lb_q = float(best_lb_np[q])
-        opt_q = (open_counts[q] == 0)
+        opt_q = (open_counts[q] == 0) and (certify_sign_only or ((ub_q - lb_q) <= tol + 1e-12))
         if not query_done[q]:
             query_solve_s[q] = t_solve
         per_query.append({
@@ -752,6 +752,7 @@ def solve_batch_dualtree_gpu_e2e(
     time_limit: float = 30.0,
     max_nodes_per_query: int = 200000,
     max_pool_size: int = 32768,
+    working_pool_cap: int = 65536,
     compile_threads: int = 16,
     certify_sign_only: bool = False,
 ) -> Dict:
@@ -882,17 +883,79 @@ def solve_batch_dualtree_gpu_e2e(
     pool_ub = ub[keep]
     pool_bf = bf[keep]
     pool_bs = bs[keep]
+    pool_depth = torch.zeros((pool_qid.numel(),), dtype=torch.int32, device=dev)
 
     query_done = (~keep).cpu().numpy().copy()
     query_solve_s = np.where(query_done, time.perf_counter() - t_solve0, 0.0)
 
-    max_total_nodes = int(max_nodes_per_query) * Q
+    max_total_nodes = int(max_nodes_per_query) * Q if int(max_nodes_per_query) > 0 else (10 ** 18)
     total_nodes_evaluated = Q
     half_batch = max(1, batch_size // 2)
     rounds = 0
 
+    # Memory-safe two-tier overflow reserve stack (Gate-1 Rework A1: NEVER hard-breaks the batch!)
+    # When working pool exceeds working_pool_cap, smallest-pool active queries stay in GPU working pool
+    # (or deepest half in DFS mode for Q=1) while excess nodes move to reserve_stack (GPU up to
+    # max_pool_size, then CPU RAM spill), preserving 100% exactness and full time-budget utilization.
+    reserve_stack: List[Tuple[torch.Tensor, ...]] = []
+    reserve_q_counts = np.zeros(Q, dtype=np.int64)
+    reserve_gpu_nodes = 0
+    overflow_events = 0
+    cpu_spill_events = 0
+    max_total_open_nodes = int(pool_qid.numel())
+    stop_reason = "optimal"
+    eff_working_cap = max(int(working_pool_cap), int(batch_size) * 4)
+
+    def _push_reserve(rqid, rlo, rhi, rmask, rlam, rub, rbf, rbs, rdepth):
+        nonlocal reserve_gpu_nodes, cpu_spill_events
+        cnt = int(rqid.numel())
+        if cnt == 0:
+            return
+        reserve_q_counts[:] += torch.bincount(rqid.to(torch.int64), minlength=Q).cpu().numpy()
+        spill_cpu = (reserve_gpu_nodes + cnt > int(max_pool_size))
+        if spill_cpu:
+            cpu_spill_events += 1
+            reserve_stack.append((
+                rqid.cpu(), rlo.cpu(), rhi.cpu(), rmask.cpu(), rlam.cpu(),
+                rub.cpu(), rbf.cpu(), rbs.cpu(), rdepth.cpu(), True,
+            ))
+        else:
+            reserve_gpu_nodes += cnt
+            reserve_stack.append((rqid, rlo, rhi, rmask, rlam, rub, rbf, rbs, rdepth, False))
+
+    def _pop_reserve():
+        nonlocal reserve_gpu_nodes
+        rqid, rlo, rhi, rmask, rlam, rub, rbf, rbs, rdepth, on_cpu = reserve_stack.pop()
+        if on_cpu:
+            rqid = rqid.to(dev, non_blocking=True)
+            rlo = rlo.to(dev, non_blocking=True)
+            rhi = rhi.to(dev, non_blocking=True)
+            rmask = rmask.to(dev, non_blocking=True)
+            rlam = rlam.to(dev, non_blocking=True)
+            rub = rub.to(dev, non_blocking=True)
+            rbf = rbf.to(dev, non_blocking=True)
+            rbs = rbs.to(dev, non_blocking=True)
+            rdepth = rdepth.to(dev, non_blocking=True)
+        else:
+            reserve_gpu_nodes -= int(rqid.numel())
+        reserve_q_counts[:] -= torch.bincount(rqid.to(torch.int64), minlength=Q).cpu().numpy()
+        rkeep = _prune_mask(rqid, rub, rbf)
+        if torch.any(~rkeep):
+            pq_r = rqid[~rkeep]
+            pub_r = rub[~rkeep]
+            if Q == 1:
+                m_pub = torch.max(pub_r)
+                if m_pub > max_pruned_ub[0]:
+                    max_pruned_ub[0] = m_pub
+            else:
+                max_pruned_ub.scatter_reduce_(0, pq_r.to(torch.int64), pub_r, reduce="amax", include_self=True)
+        return (
+            rqid[rkeep], rlo[rkeep], rhi[rkeep], rmask[rkeep], rlam[rkeep],
+            rub[rkeep], rbf[rkeep], rbs[rkeep], rdepth[rkeep],
+        )
+
     # P0-5 Top-Level 2^p multi-way expansion for Q=1
-    if Q == 1 and root_fanout_p > 0 and pool_qid.numel() == 1 and max_nodes_per_query > 1:
+    if Q == 1 and root_fanout_p > 0 and pool_qid.numel() == 1 and max_total_nodes > 1:
         fs_np = fscore[0, :pq.D_max].cpu().numpy()
         fsp_np = fsplit[0, :pq.D_max].cpu().numpy()
         valid_feats = [j for j in range(pq.D_max) if fs_np[j] > 0.0 and fsp_np[j] >= 0]
@@ -950,20 +1013,53 @@ def solve_batch_dualtree_gpu_e2e(
             pool_ub = ch_ub[ch_keep]
             pool_bf = ch_bf[ch_keep]
             pool_bs = ch_bs[ch_keep]
+            pool_depth = torch.full((pool_qid.numel(),), len(top_feats), dtype=torch.int32, device=dev)
             if pool_qid.numel() == 0:
                 query_done[0] = True
                 query_solve_s[0] = time.perf_counter() - t_solve0
 
-    while pool_qid.numel() > 0:
+    while pool_qid.numel() > 0 or len(reserve_stack) > 0:
+        if pool_qid.numel() == 0:
+            (
+                pool_qid, pool_lo, pool_hi, pool_mask, pool_lam,
+                pool_ub, pool_bf, pool_bs, pool_depth,
+            ) = _pop_reserve()
+            if pool_qid.numel() == 0:
+                if Q > 1 and len(reserve_stack) == 0:
+                    now_s = time.perf_counter() - t_solve0
+                    for q in range(Q):
+                        if not query_done[q]:
+                            query_done[q] = True
+                            query_solve_s[q] = now_s
+                continue
+
         elapsed = time.perf_counter() - t_solve0
-        if elapsed >= time_limit or total_nodes_evaluated >= max_total_nodes:
+        if elapsed >= time_limit:
+            stop_reason = "time_limit"
+            break
+        if total_nodes_evaluated >= max_total_nodes:
+            stop_reason = "node_limit"
             break
         rounds += 1
         n_open = int(pool_qid.numel())
         P = min(n_open, half_batch)
         gaps = pool_ub - best_lb[pool_qid]
+        use_dfs_sel = (len(reserve_stack) > 0) or (n_open > eff_working_cap // 2)
         if P < n_open:
-            _, top_idx = torch.topk(gaps, k=P, largest=True, sorted=False)
+            if use_dfs_sel:
+                # Memory-safe fallback selection:
+                # - For Q > 1: clear smallest-pool active queries first (maximizing certified opt_rate
+                #   without letting 1-2 hard queries starve easier ones), breaking ties by deepest-first DFS
+                #   and largest gap so subtrees close to leaves instead of exploding breadth-first!
+                # - For Q == 1: deepest-first DFS (tie-break by largest gap).
+                if Q > 1:
+                    q_cnt_t = torch.bincount(pool_qid.to(torch.int64), minlength=Q)
+                    sel_score = (-q_cnt_t[pool_qid].to(torch.float64)) * 1e9 + pool_depth.to(torch.float64) * 1e6 + gaps
+                else:
+                    sel_score = pool_depth.to(torch.float64) * 1e6 + gaps
+            else:
+                sel_score = gaps
+            _, top_idx = torch.topk(sel_score, k=P, largest=True, sorted=False)
             sel_mask = torch.zeros(n_open, dtype=torch.bool, device=dev)
             sel_mask[top_idx] = True
             rem_mask = ~sel_mask
@@ -975,14 +1071,17 @@ def solve_batch_dualtree_gpu_e2e(
             rem_ub = pool_ub[rem_mask]
             rem_bf = pool_bf[rem_mask]
             rem_bs = pool_bs[rem_mask]
+            rem_depth = pool_depth[rem_mask]
             parent_idx = top_idx.to(torch.int32).contiguous()
             p_bf = pool_bf[top_idx].contiguous()
             p_bs = pool_bs[top_idx].contiguous()
+            p_depth = pool_depth[top_idx]
         else:
             rem_qid = None
             parent_idx = torch.arange(P, dtype=torch.int32, device=dev)
             p_bf = pool_bf.contiguous()
             p_bs = pool_bs.contiguous()
+            p_depth = pool_depth
 
         C_num = 2 * P
         ch_qid = torch.empty((C_num,), dtype=torch.int32, device=dev)
@@ -990,6 +1089,7 @@ def solve_batch_dualtree_gpu_e2e(
         ch_hi = torch.empty((C_num, pq.D_max), dtype=torch.int32, device=dev)
         ch_mask = torch.empty((C_num, pq.T_max, pq.n_words), dtype=torch.int64, device=dev)
         ch_lam = torch.empty((C_num, r_stride_eff), dtype=dtype, device=dev)
+        ch_depth = p_depth.repeat_interleave(2) + 1
 
         ext.branch_children(
             P, 1 if (warm_start and mode != "naive_bnb") else 0,
@@ -1063,6 +1163,7 @@ def solve_batch_dualtree_gpu_e2e(
             pool_ub = torch.cat([rem_ub[rem_keep], ch_ub[ch_keep]], dim=0)
             pool_bf = torch.cat([rem_bf[rem_keep], ch_bf[ch_keep]], dim=0)
             pool_bs = torch.cat([rem_bs[rem_keep], ch_bs[ch_keep]], dim=0)
+            pool_depth = torch.cat([rem_depth[rem_keep], ch_depth[ch_keep]], dim=0)
         else:
             pool_qid = ch_qid[ch_keep]
             pool_lo = ch_lo[ch_keep]
@@ -1072,15 +1173,72 @@ def solve_batch_dualtree_gpu_e2e(
             pool_ub = ch_ub[ch_keep]
             pool_bf = ch_bf[ch_keep]
             pool_bs = ch_bs[ch_keep]
+            pool_depth = ch_depth[ch_keep]
 
-        if pool_qid.numel() > max_pool_size:
-            break
+        cur_tot_open = int(pool_qid.numel()) + int(reserve_q_counts.sum())
+        if cur_tot_open > max_total_open_nodes:
+            max_total_open_nodes = cur_tot_open
+
+        # Memory-safe overflow fallback: NEVER hard-break the batch!
+        if pool_qid.numel() > eff_working_cap:
+            overflow_events += 1
+            target_keep = max(batch_size * 2, eff_working_cap // 2)
+            if Q > 1:
+                q_cnts = torch.bincount(pool_qid.to(torch.int64), minlength=Q).cpu().numpy()
+                active_qs = [q for q in range(Q) if q_cnts[q] > 0]
+                active_qs.sort(key=lambda q: q_cnts[q])
+                sel_qs = []
+                acc = 0
+                for q in active_qs:
+                    if not sel_qs or (acc + int(q_cnts[q]) <= target_keep):
+                        sel_qs.append(q)
+                        acc += int(q_cnts[q])
+                    else:
+                        break
+                if len(sel_qs) < len(active_qs):
+                    sel_t = torch.tensor(sel_qs, dtype=torch.int32, device=dev)
+                    keep_w = torch.isin(pool_qid, sel_t)
+                    push_w = ~keep_w
+                    _push_reserve(
+                        pool_qid[push_w], pool_lo[push_w], pool_hi[push_w], pool_mask[push_w],
+                        pool_lam[push_w], pool_ub[push_w], pool_bf[push_w], pool_bs[push_w], pool_depth[push_w],
+                    )
+                    pool_qid = pool_qid[keep_w]
+                    pool_lo = pool_lo[keep_w]
+                    pool_hi = pool_hi[keep_w]
+                    pool_mask = pool_mask[keep_w]
+                    pool_lam = pool_lam[keep_w]
+                    pool_ub = pool_ub[keep_w]
+                    pool_bf = pool_bf[keep_w]
+                    pool_bs = pool_bs[keep_w]
+                    pool_depth = pool_depth[keep_w]
+
+            # If still above target_keep (Q=1 or single large active query), keep deepest nodes (DFS) and stash shallower half!
+            if pool_qid.numel() > target_keep:
+                n_cur = int(pool_qid.numel())
+                _, deep_idx = torch.topk(pool_depth, k=target_keep, largest=True, sorted=False)
+                keep_d = torch.zeros(n_cur, dtype=torch.bool, device=dev)
+                keep_d[deep_idx] = True
+                push_d = ~keep_d
+                _push_reserve(
+                    pool_qid[push_d], pool_lo[push_d], pool_hi[push_d], pool_mask[push_d],
+                    pool_lam[push_d], pool_ub[push_d], pool_bf[push_d], pool_bs[push_d], pool_depth[push_d],
+                )
+                pool_qid = pool_qid[keep_d]
+                pool_lo = pool_lo[keep_d]
+                pool_hi = pool_hi[keep_d]
+                pool_mask = pool_mask[keep_d]
+                pool_lam = pool_lam[keep_d]
+                pool_ub = pool_ub[keep_d]
+                pool_bf = pool_bf[keep_d]
+                pool_bs = pool_bs[keep_d]
+                pool_depth = pool_depth[keep_d]
 
         if Q > 1 and (rounds % 2 == 0 or pool_qid.numel() == 0):
             now_s = time.perf_counter() - t_solve0
             still_open = set(pool_qid.cpu().numpy().tolist()) if pool_qid.numel() > 0 else set()
             for q in range(Q):
-                if not query_done[q] and q not in still_open:
+                if not query_done[q] and (q not in still_open) and (reserve_q_counts[q] == 0):
                     query_done[q] = True
                     query_solve_s[q] = now_s
 
@@ -1093,7 +1251,23 @@ def solve_batch_dualtree_gpu_e2e(
     open_counts = np.zeros(Q, dtype=np.int64)
     if pool_qid.numel() > 0:
         open_max_ub.scatter_reduce_(0, pool_qid.to(torch.int64), pool_ub, reduce="amax", include_self=True)
-        open_counts = torch.bincount(pool_qid.to(torch.int64), minlength=Q).cpu().numpy()
+        open_counts += torch.bincount(pool_qid.to(torch.int64), minlength=Q).cpu().numpy()
+    for chunk in reserve_stack:
+        rqid, _, _, _, _, rub, rbf, _, _, on_cpu = chunk
+        if rqid.numel() == 0:
+            continue
+        if on_cpu:
+            rqid_g = rqid.to(dev)
+            rub_g = rub.to(dev)
+            rbf_g = rbf.to(dev)
+        else:
+            rqid_g, rub_g, rbf_g = rqid, rub, rbf
+        rkeep = _prune_mask(rqid_g, rub_g, rbf_g)
+        if torch.any(~rkeep):
+            max_pruned_ub.scatter_reduce_(0, rqid_g[~rkeep].to(torch.int64), rub_g[~rkeep], reduce="amax", include_self=True)
+        if torch.any(rkeep):
+            open_max_ub.scatter_reduce_(0, rqid_g[rkeep].to(torch.int64), rub_g[rkeep], reduce="amax", include_self=True)
+            open_counts += torch.bincount(rqid_g[rkeep].to(torch.int64), minlength=Q).cpu().numpy()
 
     final_ub_t = torch.maximum(torch.maximum(open_max_ub, max_pruned_ub), best_lb)
     final_ub_np = final_ub_t.cpu().numpy()
@@ -1116,7 +1290,7 @@ def solve_batch_dualtree_gpu_e2e(
     for q in range(Q):
         ub_q = float(final_ub_np[q])
         lb_q = float(best_lb_np[q])
-        opt_q = (open_counts[q] == 0)
+        opt_q = (open_counts[q] == 0) and (certify_sign_only or ((ub_q - lb_q) <= tol + 1e-12))
         if not query_done[q]:
             query_solve_s[q] = t_solve
         per_query.append({
@@ -1148,5 +1322,9 @@ def solve_batch_dualtree_gpu_e2e(
         "rounds": int(rounds),
         "total_nodes": int(total_nodes_evaluated),
         "peak_vram_mib": float(peak_vram_mib),
+        "stop_reason": stop_reason,
+        "overflow_events": int(overflow_events),
+        "cpu_spill_events": int(cpu_spill_events),
+        "max_total_open_nodes": int(max_total_open_nodes),
         "per_query": per_query,
     }

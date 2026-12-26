@@ -362,7 +362,7 @@ def _run_gpu_pdhg_on_mats(
     b_np: np.ndarray, c_np: np.ndarray,
     t_build: float,
     max_iters: int = 2000, tol: float = 1e-4, dtype: torch.dtype = torch.float64,
-    check_every: int = 50, ruiz_iters: int = 8,
+    check_every: int = 100, ruiz_iters: int = 8, time_limit: float = 10.0,
 ) -> Dict:
     dev = torch.device("cuda")
     rows_t = torch.as_tensor(rows, dtype=torch.int64, device=dev)
@@ -370,6 +370,11 @@ def _run_gpu_pdhg_on_mats(
     vals_t = torch.as_tensor(vals, dtype=dtype, device=dev)
     b_orig = torch.as_tensor(b_np, dtype=dtype, device=dev)
     c_orig = torch.as_tensor(c_np, dtype=dtype, device=dev)
+
+    # Exact FP64 originals for sound KKT / dual UB evaluation even when iterating in FP32
+    vals_f64 = torch.as_tensor(vals, dtype=torch.float64, device=dev)
+    b_f64 = torch.as_tensor(b_np, dtype=torch.float64, device=dev)
+    c_f64 = torch.as_tensor(c_np, dtype=torch.float64, device=dev)
 
     # Ruiz l_inf equilibration on GPU
     d_row = torch.ones(m_tot, dtype=dtype, device=dev)
@@ -392,8 +397,8 @@ def _run_gpu_pdhg_on_mats(
     indices = torch.stack([rows_t, cols_t], dim=0)
     A_csr = torch.sparse_coo_tensor(indices, vals_s, size=(m_tot, n), dtype=dtype, device=dev).coalesce().to_sparse_csr()
     AT_csr = torch.sparse_coo_tensor(torch.stack([cols_t, rows_t], dim=0), vals_s, size=(n, m_tot), dtype=dtype, device=dev).coalesce().to_sparse_csr()
-    AT_orig_csr = torch.sparse_coo_tensor(torch.stack([cols_t, rows_t], dim=0), vals_t, size=(n, m_tot), dtype=dtype, device=dev).coalesce().to_sparse_csr()
-    A_orig_csr = torch.sparse_coo_tensor(indices, vals_t, size=(m_tot, n), dtype=dtype, device=dev).coalesce().to_sparse_csr()
+    AT_f64_csr = torch.sparse_coo_tensor(torch.stack([cols_t, rows_t], dim=0), vals_f64, size=(n, m_tot), dtype=torch.float64, device=dev).coalesce().to_sparse_csr()
+    A_f64_csr = torch.sparse_coo_tensor(indices, vals_f64, size=(m_tot, n), dtype=torch.float64, device=dev).coalesce().to_sparse_csr()
 
     x_hi_s = 1.0 / d_col
     x_lo_s = torch.zeros_like(x_hi_s)
@@ -432,6 +437,7 @@ def _run_gpu_pdhg_on_mats(
     final_primal_obj = float("-inf")
     final_primal_feas = float("inf")
     iters_done = 0
+    stop_reason = "max_iters"
 
     torch.cuda.synchronize()
     t_solve0 = time.perf_counter()
@@ -450,23 +456,27 @@ def _run_gpu_pdhg_on_mats(
         avg_w += 1
 
         if it % check_every == 0 or it == max_iters:
-            x_u = (x_avg / float(avg_w)) * d_col
-            y_u = (y_avg / float(avg_w)) * d_row
+            x_u = ((x_avg / float(avg_w)) * d_col).to(torch.float64)
+            y_u = ((y_avg / float(avg_w)) * d_row).to(torch.float64)
             y_u[m_eq:].clamp_(min=0.0)
-            rc = c_orig - torch.mv(AT_orig_csr, y_u)
-            dual_ub = float((torch.dot(y_u, b_orig) + torch.clamp(rc, min=0.0).sum()).item())
+            rc = c_f64 - torch.mv(AT_f64_csr, y_u)
+            dual_ub = float((torch.dot(y_u, b_f64) + torch.clamp(rc, min=0.0).sum()).item())
             if dual_ub < best_dual_ub:
                 best_dual_ub = dual_ub
-            p_obj = float(torch.dot(c_orig, x_u).item())
-            ax_b = torch.mv(A_orig_csr, x_u) - b_orig
+            p_obj = float(torch.dot(c_f64, x_u).item())
+            ax_b = torch.mv(A_f64_csr, x_u) - b_f64
             eq_err = float(ax_b[:m_eq].abs().max().item()) if m_eq > 0 else 0.0
             ub_err = float(torch.clamp(ax_b[m_eq:], min=0.0).max().item()) if m_tot > m_eq else 0.0
             p_feas = max(eq_err, ub_err)
             final_primal_obj = p_obj
             final_primal_feas = p_feas
             if p_feas <= tol and (dual_ub - p_obj) <= tol * (1.0 + abs(p_obj)):
+                stop_reason = "converged"
                 break
-            if it % 250 == 0:
+            if time_limit > 0.0 and (time.perf_counter() - t_solve0) >= time_limit:
+                stop_reason = "time_limit"
+                break
+            if it % 500 == 0:
                 x = x_avg / float(avg_w)
                 y = y_avg / float(avg_w)
                 x_avg.zero_()
@@ -478,7 +488,9 @@ def _run_gpu_pdhg_on_mats(
     peak_vram_mib = torch.cuda.max_memory_allocated(dev) / (1024.0 * 1024.0)
 
     return {
+        "dtype": str(dtype),
         "converged": bool(final_primal_feas <= tol and (best_dual_ub - final_primal_obj) <= tol * (1.0 + abs(final_primal_obj))),
+        "stop_reason": stop_reason,
         "dual_ub": float(best_dual_ub),
         "primal_obj": float(final_primal_obj),
         "primal_feas": float(final_primal_feas),
@@ -499,6 +511,7 @@ def solve_gpu_pdhg_kantchelian(
     max_iters: int = 2000,
     tol: float = 1e-4,
     dtype: torch.dtype = torch.float64,
+    time_limit: float = 10.0,
 ) -> Dict:
     torch.cuda.synchronize()
     torch.cuda.reset_peak_memory_stats()
@@ -508,19 +521,22 @@ def solve_gpu_pdhg_kantchelian(
     return _run_gpu_pdhg_on_mats(
         mat["n_vars"], mat["m_eq"], mat["m_tot"],
         mat["rows"], mat["cols"], mat["vals"], mat["b"], mat["c"],
-        t_build=t_build, max_iters=max_iters, tol=tol, dtype=dtype,
+        t_build=t_build, max_iters=max_iters, tol=tol, dtype=dtype, time_limit=time_limit,
     )
 
 
 def solve_gpu_pdhg_batched_block_diag(
     queries: Sequence[CompiledQuery],
-    max_iters: int = 2000,
+    max_iters: int = 20000,
     tol: float = 1e-4,
     dtype: torch.dtype = torch.float64,
+    time_limit: float = 10.0,
 ) -> Dict:
     """
-    P0-5 Anti-Strawman Veto-1a: Stacks Q queries into ONE giant block-diagonal sparse LP
-    on GPU so GPU-PDHG saturates GPU SpMV bandwidth (preventing N=1 strawmanning!).
+    P0-5 / Gate-1 Rework A2 Anti-Strawman Veto-1a: Stacks Q queries into ONE giant
+    block-diagonal sparse LP on GPU so GPU-PDHG saturates GPU SpMV bandwidth, supporting
+    both FP64 and FP32 inner iterates (with exact FP64 KKT/dual_ub certification) up to
+    max_iters=20000 or time_limit=10.0s, splitting build_s vs solve_s cleanly.
     """
     torch.cuda.synchronize()
     torch.cuda.reset_peak_memory_stats()
@@ -556,9 +572,13 @@ def solve_gpu_pdhg_batched_block_diag(
         tot_n, tot_eq, tot_m,
         np.concatenate(rows_all), np.concatenate(cols_all), np.concatenate(vals_all),
         np.concatenate(b_eq_all + b_ub_all), np.concatenate(c_all),
-        t_build=t_build, max_iters=max_iters, tol=tol, dtype=dtype,
+        t_build=t_build, max_iters=max_iters, tol=tol, dtype=dtype, time_limit=time_limit,
     )
-    res["Q"] = len(queries)
-    res["ms_per_query_solve"] = float(1000.0 * res["solve_s"] / max(len(queries), 1))
-    res["ms_per_query_total"] = float(1000.0 * res["total_s"] / max(len(queries), 1))
+    Q = len(queries)
+    res["Q"] = Q
+    res["mean_dual_ub_per_q"] = float(res["dual_ub"] / max(Q, 1))
+    res["mean_primal_obj_per_q"] = float(res["primal_obj"] / max(Q, 1))
+    res["mean_duality_gap_per_q"] = float(res["duality_gap"] / max(Q, 1))
+    res["ms_per_query_solve"] = float(1000.0 * res["solve_s"] / max(Q, 1))
+    res["ms_per_query_total"] = float(1000.0 * res["total_s"] / max(Q, 1))
     return res

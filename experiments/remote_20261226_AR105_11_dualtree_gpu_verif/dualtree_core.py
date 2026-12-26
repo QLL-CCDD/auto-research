@@ -400,13 +400,13 @@ def compile_query(ens: EnsembleData, x_lo: np.ndarray, x_hi: np.ndarray, sign: f
     # Note: for '<' (XGBoost), a leaf's box on feature j intersected with [x_lo[j], x_hi[j]]
     # has lower bound max(x_lo[j], max right-thresholds) (closed) and upper bound:
     # either min left-thresholds (open) or x_hi[j] (closed).
-    # We store exact float32/float64 bounds (lo_bound, hi_bound, hi_is_open).
-    tree_leaf_boxes: List[List[Tuple[float, Dict[int, Tuple[float, float, bool]]]]] = []
+    # We store exact float32/float64 bounds (lo_bound, hi_bound, lo_is_open, hi_is_open).
+    tree_leaf_boxes: List[List[Tuple[float, Dict[int, Tuple[float, float, bool, bool]]]]] = []
 
     for tr in ens.trees:
-        leaves_t: List[Tuple[float, Dict[int, Tuple[float, float, bool]]]] = []
-        # DFS stack: (node_id, dict_of_feat_bounds {j: (lo, hi, hi_open)})
-        stack: List[Tuple[int, Dict[int, Tuple[float, float, bool]]]] = [(0, {})]
+        leaves_t: List[Tuple[float, Dict[int, Tuple[float, float, bool, bool]]]] = []
+        # DFS stack: (node_id, dict_of_feat_bounds {j: (lo, hi, lo_open, hi_open)})
+        stack: List[Tuple[int, Dict[int, Tuple[float, float, bool, bool]]]] = [(0, {})]
         while stack:
             u, bounds = stack.pop()
             if tr.is_leaf[u]:
@@ -414,7 +414,9 @@ def compile_query(ens: EnsembleData, x_lo: np.ndarray, x_hi: np.ndarray, sign: f
                 continue
             j = int(tr.split_feat[u])
             thr = float(tr.split_thresh[u])
-            cur_lo, cur_hi, cur_hi_open = bounds.get(j, (float(x_lo_c[j]), float(x_hi_c[j]), False))
+            cur_lo, cur_hi, cur_lo_open, cur_hi_open = bounds.get(
+                j, (float(x_lo_c[j]), float(x_hi_c[j]), False, False)
+            )
 
             if ens.split_op == "<":
                 # Left child: x_j < thr
@@ -428,25 +430,24 @@ def compile_query(ens: EnsembleData, x_lo: np.ndarray, x_hi: np.ndarray, sign: f
                     else:
                         new_hi, new_hi_open = cur_hi, cur_hi_open
                     nb = dict(bounds)
-                    nb[j] = (cur_lo, new_hi, new_hi_open)
+                    nb[j] = (cur_lo, new_hi, cur_lo_open, new_hi_open)
                     stack.append((int(tr.left_child[u]), nb))
                 # Right child: x_j >= thr
                 # Feasible iff thr < cur_hi or (thr == cur_hi and not cur_hi_open)
                 if thr < cur_hi or (thr == cur_hi and not cur_hi_open):
                     if thr > cur_lo:
-                        new_lo = thr
+                        new_lo, new_lo_open = thr, False
                         if float(x_lo_c[j]) < thr <= float(x_hi_c[j]):
                             active_thresh_sets[j].add(thr)
                     else:
-                        new_lo = cur_lo
+                        new_lo, new_lo_open = cur_lo, cur_lo_open
                     nb = dict(bounds)
-                    nb[j] = (new_lo, cur_hi, cur_hi_open)
+                    nb[j] = (new_lo, cur_hi, new_lo_open, cur_hi_open)
                     stack.append((int(tr.right_child[u]), nb))
             else:
                 # LightGBM/sklearn '<=': left x_j <= thr, right x_j > thr
-                # (kept exact for future LightGBM Stage-0a/0b)
-                # Left feasible iff cur_lo <= thr
-                if cur_lo <= thr:
+                # Left feasible iff cur_lo < thr or (cur_lo == thr and not cur_lo_open)
+                if cur_lo < thr or (cur_lo == thr and not cur_lo_open):
                     if thr < cur_hi:
                         new_hi, new_hi_open = thr, False
                         if float(x_lo_c[j]) <= thr < float(x_hi_c[j]):
@@ -454,18 +455,18 @@ def compile_query(ens: EnsembleData, x_lo: np.ndarray, x_hi: np.ndarray, sign: f
                     else:
                         new_hi, new_hi_open = cur_hi, cur_hi_open
                     nb = dict(bounds)
-                    nb[j] = (cur_lo, new_hi, new_hi_open)
+                    nb[j] = (cur_lo, new_hi, cur_lo_open, new_hi_open)
                     stack.append((int(tr.left_child[u]), nb))
                 # Right feasible iff thr < cur_hi
                 if thr < cur_hi:
-                    if thr >= cur_lo:
-                        new_lo = thr
+                    if thr > cur_lo or (thr == cur_lo and not cur_lo_open):
+                        new_lo, new_lo_open = thr, True
                         if float(x_lo_c[j]) <= thr < float(x_hi_c[j]):
                             active_thresh_sets[j].add(thr)
                     else:
-                        new_lo = cur_lo
+                        new_lo, new_lo_open = cur_lo, cur_lo_open
                     nb = dict(bounds)
-                    nb[j] = (new_lo, cur_hi, cur_hi_open)
+                    nb[j] = (new_lo, cur_hi, new_lo_open, cur_hi_open)
                     stack.append((int(tr.right_child[u]), nb))
         assert len(leaves_t) >= 1, "Tree has 0 reachable leaves in non-empty box!"
         tree_leaf_boxes.append(leaves_t)
@@ -527,7 +528,7 @@ def compile_query(ens: EnsembleData, x_lo: np.ndarray, x_hi: np.ndarray, sign: f
         for l in range(nt):
             _, bounds = leaves_t[l]
             iv_dict: Dict[int, Tuple[int, int]] = {}
-            for j, (lo_b, hi_b, hi_open) in bounds.items():
+            for j, (lo_b, hi_b, lo_open, hi_open) in bounds.items():
                 Kj = int(K[j])
                 if Kj == 1:
                     continue
@@ -553,9 +554,19 @@ def compile_query(ens: EnsembleData, x_lo: np.ndarray, x_hi: np.ndarray, sign: f
                     else:
                         b = Kj - 1
                 else:
-                    # '<='
-                    a = int(np.searchsorted(thrs, lo_b, side="right")) if lo_b > float(x_lo_c[j]) else 0
-                    b = int(np.searchsorted(thrs, hi_b, side="left")) if hi_b < float(x_hi_c[j]) else Kj - 1
+                    # '<=': synchronize lo_open exactly with dualtree_compiler.cpp
+                    if lo_open:
+                        a = int(np.searchsorted(thrs, lo_b, side="right"))
+                        if a >= Kj:
+                            a = Kj - 1
+                    else:
+                        a = 0
+                    if hi_b < float(x_hi_c[j]):
+                        b = int(np.searchsorted(thrs, hi_b, side="left"))
+                        if b >= Kj:
+                            b = Kj - 1
+                    else:
+                        b = Kj - 1
                 assert 0 <= a <= b < Kj, f"Invalid interval [{a}, {b}] for Kj={Kj}"
                 if a > 0 or b < Kj - 1:
                     iv_dict[j] = (a, b)
