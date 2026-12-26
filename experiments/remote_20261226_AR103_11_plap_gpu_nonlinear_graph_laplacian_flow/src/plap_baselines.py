@@ -117,9 +117,10 @@ def solve_plap_clarabel(
     cones = [clarabel.PowerConeT(1.0 / p) for _ in range(m)]
     settings = clarabel.DefaultSettings()
     settings.verbose = False
-    settings.tol_gap_abs = 1e-12
-    settings.tol_gap_rel = 1e-12
-    settings.tol_feas = 1e-12
+    settings.equilibrate_enable = True
+    settings.tol_gap_abs = 1e-10
+    settings.tol_gap_rel = 1e-10
+    settings.tol_feas = 1e-10
     settings.max_iter = 200
 
     t0 = time.perf_counter()
@@ -183,9 +184,10 @@ def solve_lq_flow_clarabel(
     cones = [clarabel.ZeroConeT(n_eq)] + [clarabel.PowerConeT(1.0 / q_exp) for _ in range(m)]
     settings = clarabel.DefaultSettings()
     settings.verbose = False
-    settings.tol_gap_abs = 1e-12
-    settings.tol_gap_rel = 1e-12
-    settings.tol_feas = 1e-12
+    settings.equilibrate_enable = True
+    settings.tol_gap_abs = 1e-10
+    settings.tol_gap_rel = 1e-10
+    settings.tol_feas = 1e-10
     settings.max_iter = 200
 
     t0 = time.perf_counter()
@@ -221,6 +223,14 @@ def solve_plap_cpu_exact(
     if b_vec is None:
         b_vec = np.zeros(n, dtype=np.float64)
 
+    # On irregular power-law hubs (max_deg > 1000, e.g. com-Youtube max_deg=28,754),
+    # default smoothed prolongation P=(I-w D^{-1}A)T suffers catastrophic O(d_h^2) fill-in
+    # (empirically OOM-killed at 77.34 GiB RSS on com-Youtube!); use unsmoothed aggregation
+    # (smooth=None) as the surviving zero-fill-in CPU PyAMG steelman.
+    deg_all = np.bincount(u, minlength=n) + np.bincount(v, minlength=n)
+    use_unsmoothed = bool(int(np.max(deg_all)) > 1000)
+    sa_smooth = None if use_unsmoothed else "jacobi"
+
     # Iron Law #1: mandatory warmup on linear operator before timing
     if warmup:
         A0, _, _ = _build_laplacian_free_csr(n, u, v, w, is_free)
@@ -229,7 +239,7 @@ def solve_plap_cpu_exact(
             lu0 = spla.splu(A0.tocsc())
             _ = lu0.solve(rhs0)
         else:
-            ml0 = pyamg.smoothed_aggregation_solver(A0, max_coarse=200)
+            ml0 = pyamg.smoothed_aggregation_solver(A0, smooth=sa_smooth, max_coarse=200)
             _ = ml0.solve(rhs0, tol=1e-4, maxiter=5, accel="cg")
 
     t_wall0 = time.perf_counter()
@@ -266,6 +276,13 @@ def solve_plap_cpu_exact(
             ad = np.abs(d_e)
             ad_pm2 = ad ** (p_cur - 2.0)
             flux = w * ad_pm2 * d_e
+            # Scale-invariant adaptive eps_reg matching GPU solver (100% fair parity!)
+            if p_cur == 2.0:
+                eps_reg = 0.0
+            else:
+                max_d_pm2 = max(float(np.max(ad)) ** (p_cur - 2.0), 1e-300)
+                eps_rel = 1e-14 if (is_final and nt >= 2) else (1e-6 if nt == 0 else 1e-9)
+                eps_reg = eps_rel * max_d_pm2
             cond = (p_cur - 1.0) * w * (ad_pm2 + eps_reg)
             E_cur = float((1.0 / p_cur) * np.sum(w * ad_pm2 * d_e * d_e) - np.dot(b_vec, x))
 
@@ -288,7 +305,7 @@ def solve_plap_cpu_exact(
                 dx_free = lu.solve(rhs_free)
                 total_lin_iters += 1
             else:
-                ml = pyamg.smoothed_aggregation_solver(A_free, max_coarse=200)
+                ml = pyamg.smoothed_aggregation_solver(A_free, smooth=sa_smooth, max_coarse=200)
                 res_hist = []
                 dx_free = ml.solve(rhs_free, tol=lin_rtol, maxiter=200, accel="cg", residuals=res_hist)
                 total_lin_iters += max(len(res_hist) - 1, 1)
@@ -312,9 +329,9 @@ def solve_plap_cpu_exact(
             else:
                 x = x + dx
 
-            if is_final and (p_cur == 2.0 or gnorm <= 1e-4 * g0 or nt >= 4):
+            if is_final and (p_cur == 2.0 or gnorm <= 1e-5 * g0):
                 d_e2 = x[u] - x[v]
-                cond2 = (p_cur - 1.0) * w * (np.abs(d_e2) ** (p_cur - 2.0) + 1e-16)
+                cond2 = (p_cur - 1.0) * w * (np.abs(d_e2) ** (p_cur - 2.0) + 1e-30)
                 cert, _ = certify_plap_mwst(libs, u, v, w, cond2, is_free, x, b_vec, p_cur)
                 if cert["rel_gap"] <= rel_gap_tol:
                     break
@@ -326,7 +343,8 @@ def solve_plap_cpu_exact(
     cert, _ = certify_plap_mwst(libs, u, v, w, cond2, is_free, x, b_vec, p_target)
     wall_ms = (time.perf_counter() - t_wall0) * 1e3
     return {
-        "method": method,
+        "method": ("pyamg_unsmoothed_agg" if (method != "direct_lu" and use_unsmoothed) else method),
+        "smoothed_agg_hub_oom_note": ("default smoothed_aggregation_solver OOMed at 77.34 GiB RSS on max_deg=28754 hub; fell back to smooth=None" if use_unsmoothed else None),
         "wall_ms": wall_ms,
         "timed_out": timed_out,
         "newton_steps": total_newton,
@@ -334,6 +352,107 @@ def solve_plap_cpu_exact(
         "cert": cert,
         "x": x,
     }
+
+
+def solve_regime2_direct_lu(
+    graph: Dict,
+    mode: str,
+    exponent: float,
+    is_free: np.ndarray,
+    g_vals: Optional[np.ndarray] = None,
+    demand_d: Optional[np.ndarray] = None,
+    c_edge: Optional[np.ndarray] = None,
+    rel_gap_tol: float = 1e-12,
+) -> Dict:
+    """Exact FP64 Sparse Direct LU Dual-Flux Newton ground-truth reference on USpowerGrid (K3)."""
+    n, m = graph["n"], graph["m"]
+    u, v, w = graph["u"], graph["v"], graph["w"]
+    if mode == "plap_low_p":
+        p_val = float(exponent)
+        q_target = p_val / (p_val - 1.0)
+        r_np = np.power(w, 1.0 - q_target)
+        c_np = np.zeros(m, dtype=np.float64)
+        d_np = np.zeros(n, dtype=np.float64) if demand_d is None else demand_d.astype(np.float64)
+        g_np = np.zeros(n, dtype=np.float64) if g_vals is None else g_vals.astype(np.float64)
+        free_np = is_free.astype(np.int32)
+    else:
+        q_target = float(exponent)
+        p_val = q_target / (q_target - 1.0)
+        r_np = 1.0 / w
+        c_np = np.zeros(m, dtype=np.float64) if c_edge is None else c_edge.astype(np.float64)
+        d_np = demand_d.astype(np.float64)
+        g_np = np.zeros(n, dtype=np.float64)
+        free_np = np.ones(n, dtype=np.int32)
+        free_np[0] = 0  # pin vertex 0 for nonsingular Neumann direct LU
+
+    t0 = time.perf_counter()
+    Bg = g_np[u] - g_np[v]
+    C0 = w if mode == "plap_low_p" else (1.0 / r_np)
+    A0, free_idx, _ = _build_laplacian_free_csr(n, u, v, C0, free_np)
+    div0 = np.zeros(n, dtype=np.float64)
+    e0 = C0 * (Bg - c_np)
+    np.add.at(div0, u, e0); np.add.at(div0, v, -e0)
+    dphi = np.zeros(n, dtype=np.float64)
+    dphi[free_idx] = spla.splu(A0.tocsc()).solve((d_np - div0)[free_idx])
+    phi = g_np + dphi
+    f = C0 * ((phi[u] - phi[v]) - c_np)
+
+    q_sched = [2.0, 4.0, 7.0, q_target] if q_target > 7.0 else ([2.0, 4.0, q_target] if q_target > 4.0 else [2.0, q_target])
+    for s_idx, q_cur in enumerate(q_sched[1:]):
+        is_final = (s_idx == len(q_sched) - 2)
+        r_cur = np.power(w, 1.0 - q_cur) if mode == "plap_low_p" else r_np
+        if mode == "plap_low_p" and np.max(np.abs(d_np)) == 0.0:
+            A_sc = float(np.sum(r_cur * np.abs(f) ** q_cur))
+            dv_sc = np.zeros(n, dtype=np.float64)
+            np.add.at(dv_sc, u, f); np.add.at(dv_sc, v, -f)
+            B_sc = float(np.sum(g_np[free_np == 0] * dv_sc[free_np == 0]))
+            if A_sc > 1e-300 and B_sc > 1e-300:
+                f = f * ((B_sc / A_sc) ** (1.0 / (q_cur - 1.0)))
+        delta_reg = 1e-2
+        for nt in range(45 if is_final else 15):
+            rf = r_cur * (np.abs(f) ** (q_cur - 2.0))
+            grad_f = rf * f + c_np
+            R_e = (q_cur - 1.0) * (rf + delta_reg * max(float(np.max(rf)), 1e-30))
+            C_e = 1.0 / R_e
+            div_f = np.zeros(n, dtype=np.float64)
+            np.add.at(div_f, u, f); np.add.at(div_f, v, -f)
+            r_div = d_np - div_f
+            er = C_e * (grad_f - Bg)
+            bt = np.zeros(n, dtype=np.float64)
+            np.add.at(bt, u, er); np.add.at(bt, v, -er)
+            A_f, fidx, _ = _build_laplacian_free_csr(n, u, v, C_e, free_np)
+            dphi = np.zeros(n, dtype=np.float64)
+            dphi[fidx] = spla.splu(A_f.tocsc()).solve((r_div + bt)[fidx])
+            phi = g_np + dphi
+            df = C_e * ((phi[u] - phi[v]) - grad_f)
+
+            def F_val(fv):
+                val = float((1.0 / q_cur) * np.sum(r_cur * np.abs(fv) ** q_cur) + np.dot(c_np, fv))
+                if mode == "plap_low_p":
+                    dv = np.zeros(n, dtype=np.float64)
+                    np.add.at(dv, u, fv); np.add.at(dv, v, -fv)
+                    val -= float(np.sum(g_np[free_np == 0] * (dv[free_np == 0] - d_np[free_np == 0])))
+                return val
+
+            Fc = F_val(f)
+            slope = float(np.dot(grad_f - Bg, df))
+            alpha = 1.0
+            if slope < 0.0:
+                for _ in range(25):
+                    if F_val(f + alpha * df) <= Fc + 1e-4 * alpha * slope:
+                        break
+                    alpha *= 0.5
+                f = f + alpha * df
+            delta_reg = max(1e-14 if is_final else 1e-8, delta_reg * (0.12 if alpha >= 0.5 else 0.5))
+            if is_final and delta_reg <= 1e-13 and np.max(np.abs(df)) < 1e-12 * max(float(np.max(np.abs(f))), 1.0):
+                break
+
+    if mode == "lq_flow":
+        obj = float((1.0 / q_target) * np.sum(r_np * np.abs(f) ** q_target) + np.dot(c_np, f))
+    else:
+        dphi_e = phi[u] - phi[v]
+        obj = float((1.0 / p_val) * np.sum(w * np.abs(dphi_e) ** p_val) - np.dot(d_np, phi))
+    return {"wall_ms": (time.perf_counter() - t0) * 1e3, "obj_val": obj, "phi": phi, "f": f}
 
 
 def solve_plap_admm_gpu(

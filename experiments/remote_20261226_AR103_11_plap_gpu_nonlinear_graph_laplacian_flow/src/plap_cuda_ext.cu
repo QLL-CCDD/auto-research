@@ -8,6 +8,7 @@
 //   - Outer FP64 Truncated Flexible PCG (FPCG) with Exact Event-Level Tax Profiling
 
 #include <cuda_runtime.h>
+#include <cusparse.h>
 #include <cub/cub.cuh>
 #include <algorithm>
 #include <chrono>
@@ -536,7 +537,11 @@ __global__ void compute_diag_heavy_kernel(
 }
 
 // ============================================================================
-// Stage A: Zero-Atomic 1-Bit Strict Radius-1 Dominated-Star Contraction (Lemma 1)
+// Stage A (P0-2): Dipole + 3-Pass Deterministic High-Weight Directed Star
+//   Zero hash(u)%2 53%-drop bug! Captures strong dipoles first, then runs 3
+//   deterministic degree-ordered 1-bit passes (strict radius <= 1 guaranteed).
+// Stage B (P0-1 + P0-2): Parallel MIS Heavy-Edge Star + One-Way Singleton
+//   Absorption into Existing Hubs + Strict Contrast Lock (ce >= 1e-4*max(du,dv))
 // ============================================================================
 __device__ __forceinline__ bool strict_less_order(double du, int u, double dv, int v) {
     if (du < dv) return true;
@@ -544,16 +549,26 @@ __device__ __forceinline__ bool strict_less_order(double du, int u, double dv, i
     return u < v;
 }
 
-__global__ void stageA_find_cand_kernel(
+__device__ __forceinline__ uint32_t hash32(uint32_t x) {
+    x ^= x >> 16;
+    x *= 0x7feb352dU;
+    x ^= x >> 15;
+    x *= 0x846ca68bU;
+    x ^= x >> 16;
+    return x;
+}
+
+// Compute max_c_all[u] once and find strong-edge dipole candidates (c_uv >= theta_dom * du)
+__global__ void stageA_dipole_find_kernel(
     int n, const int* __restrict__ row_ptr, const int* __restrict__ col_idx, const int* __restrict__ edge_id,
     const double* __restrict__ edge_c, const double* __restrict__ diag_f64, const int* __restrict__ is_free,
-    double theta_dom, uint8_t* __restrict__ is_sat_cand, int* __restrict__ cand_parent, double* __restrict__ max_c_out) {
+    double theta_dom, int* __restrict__ best_dom_nbr, double* __restrict__ max_c_all, uint8_t* __restrict__ assigned) {
     int u = blockIdx.x * blockDim.x + threadIdx.x;
     if (u >= n) return;
     if (is_free && !is_free[u]) {
-        is_sat_cand[u] = 0;
-        cand_parent[u] = -1;
-        max_c_out[u] = 0.0;
+        best_dom_nbr[u] = -1;
+        max_c_all[u] = 0.0;
+        assigned[u] = 1;
         return;
     }
     double du = diag_f64[u];
@@ -569,8 +584,54 @@ __global__ void stageA_find_cand_kernel(
             best_v = v;
         }
     }
-    max_c_out[u] = best_c;
-    if (best_v >= 0 && best_c >= theta_dom * du && strict_less_order(du, u, diag_f64[best_v], best_v)) {
+    max_c_all[u] = best_c;
+    best_dom_nbr[u] = (best_v >= 0 && best_c >= theta_dom * du) ? best_v : -1;
+}
+
+__global__ void stageA_dipole_accept_kernel(
+    int n, const int* __restrict__ best_dom_nbr, const double* __restrict__ diag_f64,
+    int* __restrict__ star_root, uint8_t* __restrict__ assigned, uint8_t* __restrict__ is_hub) {
+    int u = blockIdx.x * blockDim.x + threadIdx.x;
+    if (u >= n || assigned[u]) return;
+    int v = best_dom_nbr[u];
+    if (v >= 0 && best_dom_nbr[v] == u) {
+        int leader = strict_less_order(diag_f64[u], u, diag_f64[v], v) ? v : u;
+        star_root[u] = leader;
+        assigned[u] = 1;
+        if (u == leader) is_hub[u] = 1;
+    }
+}
+
+// Deterministic multi-pass dominated-star: unassigned u may attach to an unassigned
+// or existing-HUB neighbor h (NEVER to a satellite!), breaking chains via 1-bit predicate.
+__global__ void stageA_find_cand_kernel(
+    int n, const int* __restrict__ row_ptr, const int* __restrict__ col_idx, const int* __restrict__ edge_id,
+    const double* __restrict__ edge_c, const double* __restrict__ diag_f64,
+    const uint8_t* __restrict__ assigned, const uint8_t* __restrict__ is_hub,
+    double theta_dom, uint8_t* __restrict__ is_sat_cand, int* __restrict__ cand_parent) {
+    int u = blockIdx.x * blockDim.x + threadIdx.x;
+    if (u >= n) return;
+    if (assigned[u]) {
+        is_sat_cand[u] = 0;
+        cand_parent[u] = -1;
+        return;
+    }
+    double du = diag_f64[u];
+    int start = row_ptr[u], end = row_ptr[u + 1];
+    int best_v = -1;
+    double best_c = 0.0;
+    for (int k = start; k < end; ++k) {
+        int v = col_idx[k];
+        // Eligible hub target: either unassigned or already a strict radius-1 hub (never a satellite!)
+        if (assigned[v] && !is_hub[v]) continue;
+        double ce = edge_c[edge_id[k]];
+        if (ce > best_c || (ce == best_c && v > best_v)) {
+            best_c = ce;
+            best_v = v;
+        }
+    }
+    if (best_v >= 0 && best_c >= theta_dom * du &&
+        (is_hub[best_v] || strict_less_order(du, u, diag_f64[best_v], best_v))) {
         is_sat_cand[u] = 1;
         cand_parent[u] = best_v;
     } else {
@@ -579,43 +640,148 @@ __global__ void stageA_find_cand_kernel(
     }
 }
 
-// 1-bit zero-atomic acceptance: u attaches to h = cand_parent[u] iff is_sat_cand[u]==1 && is_sat_cand[h]==0
 __global__ void stageA_accept_1bit_kernel(
-    int n, const int* __restrict__ is_free, const uint8_t* __restrict__ is_sat_cand,
-    const int* __restrict__ cand_parent, int* __restrict__ star_root, uint8_t* __restrict__ assigned) {
+    int n, const uint8_t* __restrict__ is_sat_cand, const int* __restrict__ cand_parent,
+    int* __restrict__ star_root, uint8_t* __restrict__ assigned, uint8_t* __restrict__ is_hub) {
     int u = blockIdx.x * blockDim.x + threadIdx.x;
-    if (u >= n) return;
-    if (is_free && !is_free[u]) {
-        star_root[u] = -1;
-        assigned[u] = 1;
-        return;
-    }
+    if (u >= n || assigned[u]) return;
     if (is_sat_cand[u] == 1) {
         int h = cand_parent[u];
-        if (is_sat_cand[h] == 0) {
+        if (h >= 0 && is_sat_cand[h] == 0) {
             star_root[u] = h;
             assigned[u] = 1;
-            assigned[h] = 1; // idempotent byte write, zero atomics
-            return;
+            assigned[h] = 1;
+            is_hub[h] = 1;
+            star_root[h] = h;
         }
     }
-    // Not accepted as a satellite; if not claimed as a hub by another node, assigned remains 0
 }
 
 // ============================================================================
-// Stage B1: Zero-Atomic 1-Bit Strict Radius-1 Heavy-Edge Star (on unassigned)
-//   Uses deterministic 32-bit hash strict order so uniform/manifold graphs
-//   (e.g. MNIST-10NN) coarsen at rho_1 ~ 0.35-0.45 with 0 radius->1 violations
-//   and total hierarchy VRAM <= 1.6x Level-0, while strictly honoring contrast!
-// Stage B2: Quality-Gated Heavy-Edge Pairwise Matching (Zero-Atomic Handshake)
+// Stage B1 (P0-1 + P0-2): Parallel MIS Heavy-Edge Star Aggregation
+//   Strictly contrast-locked: c_uv >= theta_pair * max(mc_u, mc_v) AND
+//   c_uv >= 1e-4 * max(du, dv) (forbids crossing 10^4x weak edges!).
+//   MIS local-max hubs absorb all strongly-connected 1-hop neighbors -> rho_e <= 0.45!
 // ============================================================================
-__device__ __forceinline__ uint32_t hash32(uint32_t x) {
-    x ^= x >> 16;
-    x *= 0x7feb352dU;
-    x ^= x >> 15;
-    x *= 0x846ca68bU;
-    x ^= x >> 16;
-    return x;
+// P0-2 Review #91 Exact Contrast Gate (tau_pair = 6.0):
+//   Blocks merging across contrast cliffs: requires du / ce <= tau_u (where tau_u = 6.0 whenever
+//   any strong edge exists, relaxing only on locally-uniform high-degree cores to 1.25*du/mc_u)
+//   AND strict ce >= theta_pair * mc_u, ce >= 1e-4 * du!
+__device__ __forceinline__ bool one_sided_poincare_gate(
+    double ce, double du, double mc_u, double pin_u, double theta_pair) {
+    if (ce <= 0.0 || du <= 0.0) return false;
+    if (ce < theta_pair * mc_u) return false;
+    if (ce < 1e-4 * du) return false;
+    double local_uniform_ratio = (mc_u > 0.0) ? (du / mc_u) : 1.0;
+    double tau_u = fmax(6.0, 1.25 * local_uniform_ratio);
+    if (du > tau_u * ce) return false;
+    if (pin_u > 0.0 && ce < 0.1 * pin_u) return false;
+    return true;
+}
+
+__device__ __forceinline__ bool edge_passes_contrast_gate(
+    double ce, double du, double dv, double mc_u, double mc_v, double pin_u, double pin_v, double theta_pair) {
+    return one_sided_poincare_gate(ce, du, mc_u, pin_u, theta_pair) &&
+           one_sided_poincare_gate(ce, dv, mc_v, pin_v, theta_pair);
+}
+
+__global__ void stageB_mis_mark_hubs_kernel(
+    int n, const int* __restrict__ row_ptr, const int* __restrict__ col_idx, const int* __restrict__ edge_id,
+    const double* __restrict__ edge_c, const double* __restrict__ diag_f64, const double* __restrict__ pin_diag_f64,
+    const double* __restrict__ max_c_all, const uint8_t* __restrict__ assigned,
+    double theta_pair, uint32_t salt, uint8_t* __restrict__ is_mis_hub) {
+    int u = blockIdx.x * blockDim.x + threadIdx.x;
+    if (u >= n) return;
+    if (assigned[u]) { is_mis_hub[u] = 0; return; }
+    double du = diag_f64[u];
+    double mc_u = max_c_all[u];
+    double pin_u = pin_diag_f64 ? pin_diag_f64[u] : 0.0;
+    uint32_t hu = hash32((uint32_t)u ^ salt);
+    int start = row_ptr[u], end = row_ptr[u + 1];
+    int strong_unass_deg = 0;
+    for (int k = start; k < end; ++k) {
+        int v = col_idx[k];
+        if (assigned[v]) continue;
+        double ce = edge_c[edge_id[k]];
+        double pin_v = pin_diag_f64 ? pin_diag_f64[v] : 0.0;
+        if (!edge_passes_contrast_gate(ce, du, diag_f64[v], mc_u, max_c_all[v], pin_u, pin_v, theta_pair)) continue;
+        strong_unass_deg++;
+        uint32_t hv = hash32((uint32_t)v ^ salt);
+        if (hv > hu || (hv == hu && v > u)) {
+            is_mis_hub[u] = 0;
+            return;
+        }
+    }
+    // Only mark as MIS hub if it actually has at least one strongly-connected unassigned neighbor
+    is_mis_hub[u] = (strong_unass_deg > 0) ? 1 : 0;
+}
+
+__global__ void stageB_mis_attach_kernel(
+    int n, const int* __restrict__ row_ptr, const int* __restrict__ col_idx, const int* __restrict__ edge_id,
+    const double* __restrict__ edge_c, const double* __restrict__ diag_f64, const double* __restrict__ pin_diag_f64,
+    const double* __restrict__ max_c_all, const uint8_t* __restrict__ is_mis_hub,
+    double theta_pair, int* __restrict__ star_root, uint8_t* __restrict__ assigned, uint8_t* __restrict__ is_hub) {
+    int u = blockIdx.x * blockDim.x + threadIdx.x;
+    if (u >= n || assigned[u]) return;
+    if (is_mis_hub[u]) {
+        star_root[u] = u;
+        assigned[u] = 1;
+        is_hub[u] = 1;
+        return;
+    }
+    double du = diag_f64[u];
+    double mc_u = max_c_all[u];
+    double pin_u = pin_diag_f64 ? pin_diag_f64[u] : 0.0;
+    int start = row_ptr[u], end = row_ptr[u + 1];
+    int best_h = -1;
+    double best_c = -1.0;
+    for (int k = start; k < end; ++k) {
+        int v = col_idx[k];
+        if (!is_mis_hub[v]) continue;
+        double ce = edge_c[edge_id[k]];
+        double pin_v = pin_diag_f64 ? pin_diag_f64[v] : 0.0;
+        if (!edge_passes_contrast_gate(ce, du, diag_f64[v], mc_u, max_c_all[v], pin_u, pin_v, theta_pair)) continue;
+        if (ce > best_c || (ce == best_c && v < best_h)) {
+            best_c = ce;
+            best_h = v;
+        }
+    }
+    if (best_h >= 0) {
+        star_root[u] = best_h;
+        assigned[u] = 1;
+    }
+}
+
+// Stage B2 (P0-1): One-way unmatched singleton absorption into strongest already-clustered HUB
+// (strictly radius-1: only attaches to is_hub[h]==1, never to a satellite, and respects contrast gate!)
+__global__ void stageB_absorb_singletons_kernel(
+    int n, const int* __restrict__ row_ptr, const int* __restrict__ col_idx, const int* __restrict__ edge_id,
+    const double* __restrict__ edge_c, const double* __restrict__ diag_f64, const double* __restrict__ pin_diag_f64,
+    const double* __restrict__ max_c_all, const uint8_t* __restrict__ is_hub,
+    double theta_pair, int* __restrict__ star_root, uint8_t* __restrict__ assigned) {
+    int u = blockIdx.x * blockDim.x + threadIdx.x;
+    if (u >= n || assigned[u]) return;
+    double du = diag_f64[u];
+    double mc_u = max_c_all[u];
+    double pin_u = pin_diag_f64 ? pin_diag_f64[u] : 0.0;
+    int start = row_ptr[u], end = row_ptr[u + 1];
+    int best_h = -1;
+    double best_c = -1.0;
+    for (int k = start; k < end; ++k) {
+        int v = col_idx[k];
+        if (!is_hub[v]) continue;
+        double ce = edge_c[edge_id[k]];
+        // Local Poincare & contrast gate on u's side (P0-2 tau_pair=6.0)
+        if (!one_sided_poincare_gate(ce, du, mc_u, pin_u, theta_pair)) continue;
+        if (ce > best_c || (ce == best_c && v < best_h)) {
+            best_c = ce;
+            best_h = v;
+        }
+    }
+    if (best_h >= 0) {
+        star_root[u] = best_h;
+        assigned[u] = 1;
+    }
 }
 
 __global__ void compute_max_c_unassigned_kernel(
@@ -635,76 +801,16 @@ __global__ void compute_max_c_unassigned_kernel(
     max_c_unass[u] = mc;
 }
 
-__global__ void stageB1_star_cand_kernel(
-    int n, const int* __restrict__ row_ptr, const int* __restrict__ col_idx, const int* __restrict__ edge_id,
-    const double* __restrict__ edge_c, const double* __restrict__ diag_f64, const double* __restrict__ pin_diag_f64,
-    const double* __restrict__ max_c_all, const double* __restrict__ max_c_unass, const uint8_t* __restrict__ assigned,
-    double theta_pair, uint32_t seed_salt, uint8_t* __restrict__ is_b_cand, int* __restrict__ b_parent) {
-    int u = blockIdx.x * blockDim.x + threadIdx.x;
-    if (u >= n) return;
-    if (assigned[u]) { is_b_cand[u] = 0; b_parent[u] = -1; return; }
-    double du = diag_f64[u];
-    double pin_u = pin_diag_f64 ? pin_diag_f64[u] : 0.0;
-    // Gate against max_c_all to never cross contrast cliffs, fallback to max_c_unass
-    double gate_u = fmax(theta_pair * max_c_all[u], 0.5 * theta_pair * max_c_unass[u]);
-    int start = row_ptr[u], end = row_ptr[u + 1];
-    int best_v = -1;
-    double best_score = -1.0;
-    for (int k = start; k < end; ++k) {
-        int v = col_idx[k];
-        if (assigned[v]) continue;
-        double ce = edge_c[edge_id[k]];
-        if (ce < gate_u) continue;
-        double gate_v = fmax(theta_pair * max_c_all[v], 0.5 * theta_pair * max_c_unass[v]);
-        if (ce < gate_v) continue;
-        if (pin_u > 0.0 && ce < 0.1 * pin_u) continue;
-        double pin_v = pin_diag_f64 ? pin_diag_f64[v] : 0.0;
-        if (pin_v > 0.0 && ce < 0.1 * pin_v) continue;
-        double score = ce / sqrt(du * diag_f64[v] + 1e-300);
-        if (score > best_score || (score == best_score && v < best_v)) {
-            best_score = score;
-            best_v = v;
-        }
-    }
-    if (best_v >= 0) {
-        uint32_t hu = hash32((uint32_t)u ^ seed_salt);
-        uint32_t hv = hash32((uint32_t)best_v ^ seed_salt);
-        bool u_lt_v = (hu < hv) || (hu == hv && u < best_v);
-        if (u_lt_v) {
-            is_b_cand[u] = 1;
-            b_parent[u] = best_v;
-            return;
-        }
-    }
-    is_b_cand[u] = 0;
-    b_parent[u] = u;
-}
-
-__global__ void stageB1_star_accept_kernel(
-    int n, const uint8_t* __restrict__ is_b_cand, const int* __restrict__ b_parent,
-    int* __restrict__ star_root, uint8_t* __restrict__ assigned) {
-    int u = blockIdx.x * blockDim.x + threadIdx.x;
-    if (u >= n || assigned[u]) return;
-    if (is_b_cand[u] == 1) {
-        int h = b_parent[u];
-        if (h >= 0 && !assigned[h] && is_b_cand[h] == 0) {
-            star_root[u] = h;
-            assigned[u] = 1;
-            assigned[h] = 1; // idempotent byte write, zero atomics
-        }
-    }
-}
-
 __global__ void stageB_propose_kernel(
     int n, const int* __restrict__ row_ptr, const int* __restrict__ col_idx, const int* __restrict__ edge_id,
     const double* __restrict__ edge_c, const double* __restrict__ diag_f64, const double* __restrict__ pin_diag_f64,
-    const double* __restrict__ max_c_unass, const uint8_t* __restrict__ assigned,
+    const double* __restrict__ max_c_all, const uint8_t* __restrict__ assigned,
     double theta_pair, int* __restrict__ pref) {
     int u = blockIdx.x * blockDim.x + threadIdx.x;
     if (u >= n) return;
     if (assigned[u]) { pref[u] = -1; return; }
     double du = diag_f64[u];
-    double mc_u = max_c_unass[u];
+    double mc_u = max_c_all[u];
     double pin_u = pin_diag_f64 ? pin_diag_f64[u] : 0.0;
     int start = row_ptr[u], end = row_ptr[u + 1];
     int best_v = -1;
@@ -713,11 +819,8 @@ __global__ void stageB_propose_kernel(
         int v = col_idx[k];
         if (assigned[v]) continue;
         double ce = edge_c[edge_id[k]];
-        if (ce < theta_pair * mc_u) continue;
-        if (ce < theta_pair * max_c_unass[v]) continue;
-        if (pin_u > 0.0 && ce < 0.1 * pin_u) continue;
         double pin_v = pin_diag_f64 ? pin_diag_f64[v] : 0.0;
-        if (pin_v > 0.0 && ce < 0.1 * pin_v) continue;
+        if (!edge_passes_contrast_gate(ce, du, diag_f64[v], mc_u, max_c_all[v], pin_u, pin_v, theta_pair)) continue;
         double score = ce / sqrt(du * diag_f64[v] + 1e-300);
         if (score > best_score || (score == best_score && v < best_v)) {
             best_score = score;
@@ -935,6 +1038,8 @@ struct CSRLevel {
     int* coarse_edge_offsets = nullptr; // [m_next + 1]
     int* sorted_fine_eidx = nullptr;    // [m_valid_fine]
     int num_valid_fine_edges = 0;
+    double rho_e = 0.0;                 // m_{l+1} / max(m_l, 1)
+    bool allow_kcycle = true;           // Notay 2010 P0-1 guardrail: K-cycle only if rho_e <= 0.45
 
     // Pre-allocated solver scratch buffers (FP32 and FP64)
     float *f_x = nullptr, *f_r = nullptr, *f_Ax = nullptr, *f_rc = nullptr;
@@ -1386,7 +1491,9 @@ static void mg_cycle_rec(PLapGraph* G, int l, const T* b, T* x, int cycle_type) 
     restrict_seg_kernel<T><<<blkc, 256>>>(nc, L.agg_ptr, L.agg_nodes, r, rc);
 
     // 3. Coarse grid solve: V-Cycle (cycle_type==0) vs Notay-Vassilevski K-Cycle (cycle_type==1)
-    if (cycle_type == 0 || (l + 1 == last_l)) {
+    // P0-1 Notay (2010) Workload Guardrail: automatically downgrade level l to V-cycle if rho_e > 0.45!
+    bool do_kcycle = (cycle_type == 1) && L.allow_kcycle && (l + 1 < last_l);
+    if (!do_kcycle) {
         mg_cycle_rec<T>(G, l + 1, rc, c1, cycle_type);
         prolong_add_kernel<T><<<blk, 256>>>(n, L.agg, c1, x);
     } else {
@@ -1725,12 +1832,13 @@ void plap_build_hierarchy(void* h_ptr, double theta_dom, double theta_pair,
         if (n_active <= coarsest_n || m == 0) break;
 
         int blk = (n + 255) / 256;
-        uint8_t *d_sat_cand = nullptr, *d_assigned = nullptr;
+        uint8_t *d_sat_cand = nullptr, *d_assigned = nullptr, *d_is_hub = nullptr;
         int *d_cand_parent = nullptr, *d_pref = nullptr, *d_is_root = nullptr, *d_root_scan = nullptr;
         int *d_node_ids = nullptr, *d_agg_sorted = nullptr, *d_nodes_sorted = nullptr;
-        double *d_max_c = nullptr, *d_max_c_unass = nullptr;
+        double *d_max_c = nullptr;
         CUDA_CHECK(cudaMalloc(&d_sat_cand, (size_t)n));
         CUDA_CHECK(cudaMalloc(&d_assigned, (size_t)n));
+        CUDA_CHECK(cudaMalloc(&d_is_hub, (size_t)n));
         CUDA_CHECK(cudaMalloc(&d_cand_parent, (size_t)n * sizeof(int)));
         CUDA_CHECK(cudaMalloc(&d_pref, (size_t)n * sizeof(int)));
         CUDA_CHECK(cudaMalloc(&d_is_root, (size_t)n * sizeof(int)));
@@ -1739,48 +1847,55 @@ void plap_build_hierarchy(void* h_ptr, double theta_dom, double theta_pair,
         CUDA_CHECK(cudaMalloc(&d_agg_sorted, (size_t)n * sizeof(int)));
         CUDA_CHECK(cudaMalloc(&d_nodes_sorted, (size_t)n * sizeof(int)));
         CUDA_CHECK(cudaMalloc(&d_max_c, (size_t)n * sizeof(double)));
-        CUDA_CHECK(cudaMalloc(&d_max_c_unass, (size_t)n * sizeof(double)));
         CUDA_CHECK(cudaMalloc(&L.star_root, (size_t)n * sizeof(int)));
         CUDA_CHECK(cudaMalloc(&L.agg, (size_t)n * sizeof(int)));
 
         CUDA_CHECK(cudaMemset(d_assigned, 0, (size_t)n));
+        CUDA_CHECK(cudaMemset(d_is_hub, 0, (size_t)n));
         CUDA_CHECK(cudaMemset(L.star_root, 0xFF, (size_t)n * sizeof(int))); // -1
 
-        // Stage A: compute max_c and 1-bit strict radius-1 dominated star
-        stageA_find_cand_kernel<<<blk, 256>>>(
+        // Stage A0: Compute max_c_all & mark pinned nodes assigned; identify strong dipoles
+        stageA_dipole_find_kernel<<<blk, 256>>>(
             n, L.row_ptr, L.col_idx, L.edge_id, L.edge_c_f64, L.diag_f64, L.is_free,
-            theta_dom, d_sat_cand, d_cand_parent, d_max_c);
+            theta_dom, d_cand_parent, d_max_c, d_assigned);
 
         if (use_dominated_star) {
-            stageA_accept_1bit_kernel<<<blk, 256>>>(
-                n, L.is_free, d_sat_cand, d_cand_parent, L.star_root, d_assigned);
+            // P0-2: Strong-edge dipole merge first (zero hash loss!)
+            stageA_dipole_accept_kernel<<<blk, 256>>>(
+                n, d_cand_parent, L.diag_f64, L.star_root, d_assigned, d_is_hub);
 
-            // Stage B1: 1-bit strict radius-1 heavy-edge star on remaining unassigned vertices
-            // (2 passes with distinct hash salts yield rho_1 ~ 0.35-0.45 on uniform/10-NN manifolds
-            // while maintaining 0 radius->1 violations and respecting high-contrast cuts!)
-            for (int sr = 0; sr < 2; ++sr) {
-                compute_max_c_unassigned_kernel<<<blk, 256>>>(
-                    n, L.row_ptr, L.col_idx, L.edge_id, L.edge_c_f64, d_assigned, d_max_c_unass);
-                stageB1_star_cand_kernel<<<blk, 256>>>(
-                    n, L.row_ptr, L.col_idx, L.edge_id, L.edge_c_f64, L.diag_f64, L.pin_diag_f64,
-                    d_max_c, d_max_c_unass, d_assigned, theta_pair, (uint32_t)(0x9E3779B9U * (l + 1) + sr * 17),
-                    d_sat_cand, d_cand_parent);
-                stageB1_star_accept_kernel<<<blk, 256>>>(
-                    n, d_sat_cand, d_cand_parent, L.star_root, d_assigned);
+            // P0-2: 3-pass deterministic degree-ordered strict radius-1 dominated-star contraction
+            for (int ap = 0; ap < 3; ++ap) {
+                stageA_find_cand_kernel<<<blk, 256>>>(
+                    n, L.row_ptr, L.col_idx, L.edge_id, L.edge_c_f64, L.diag_f64,
+                    d_assigned, d_is_hub, theta_dom, d_sat_cand, d_cand_parent);
+                stageA_accept_1bit_kernel<<<blk, 256>>>(
+                    n, d_sat_cand, d_cand_parent, L.star_root, d_assigned, d_is_hub);
             }
-        } else if (L.is_free) {
-            CUDA_CHECK(cudaMemset(d_sat_cand, 0, (size_t)n));
-            stageA_accept_1bit_kernel<<<blk, 256>>>(
-                n, L.is_free, d_sat_cand, d_cand_parent, L.star_root, d_assigned);
+
+            // P0-1 + P0-2: 3 rounds of contrast-locked Parallel MIS Heavy-Edge Star
+            for (int mr = 0; mr < 3; ++mr) {
+                uint32_t salt = (uint32_t)(0x9E3779B9U * (l + 1) + mr * 0x85EBCA6BU);
+                stageB_mis_mark_hubs_kernel<<<blk, 256>>>(
+                    n, L.row_ptr, L.col_idx, L.edge_id, L.edge_c_f64, L.diag_f64, L.pin_diag_f64,
+                    d_max_c, d_assigned, theta_pair, salt, d_sat_cand);
+                stageB_mis_attach_kernel<<<blk, 256>>>(
+                    n, L.row_ptr, L.col_idx, L.edge_id, L.edge_c_f64, L.diag_f64, L.pin_diag_f64,
+                    d_max_c, d_sat_cand, theta_pair, L.star_root, d_assigned, d_is_hub);
+            }
+
+            // P0-1: One-way unmatched singleton absorption into strongest already-clustered HUB (strict radius-1!)
+            stageB_absorb_singletons_kernel<<<blk, 256>>>(
+                n, L.row_ptr, L.col_idx, L.edge_id, L.edge_c_f64, L.diag_f64, L.pin_diag_f64,
+                d_max_c, d_is_hub, theta_pair, L.star_root, d_assigned);
         }
 
-        // Stage B2: Quality-gated heavy-edge pairwise handshaking cleanup (zero atomics)
-        for (int r = 0; r < pair_rounds; ++r) {
-            compute_max_c_unassigned_kernel<<<blk, 256>>>(
-                n, L.row_ptr, L.col_idx, L.edge_id, L.edge_c_f64, d_assigned, d_max_c_unass);
+        // Stage B3: Contrast-locked mutual pairwise cleanup (also used standalone for Veto-1F ablation)
+        int pr = use_dominated_star ? 1 : pair_rounds;
+        for (int r = 0; r < pr; ++r) {
             stageB_propose_kernel<<<blk, 256>>>(
                 n, L.row_ptr, L.col_idx, L.edge_id, L.edge_c_f64, L.diag_f64, L.pin_diag_f64,
-                d_max_c_unass, d_assigned, theta_pair, d_pref);
+                d_max_c, d_assigned, theta_pair, d_pref);
             stageB_handshake_kernel<<<blk, 256>>>(n, d_pref, L.star_root, d_assigned);
         }
 
@@ -1811,9 +1926,9 @@ void plap_build_hierarchy(void* h_ptr, double theta_dom, double theta_pair,
 
         // Stop if coarsening stalled (>95% remaining)
         if (n_next <= 0 || n_next >= (int)(0.95 * (double)n_active)) {
-            cudaFree(d_sat_cand); cudaFree(d_assigned); cudaFree(d_cand_parent); cudaFree(d_pref);
+            cudaFree(d_sat_cand); cudaFree(d_assigned); cudaFree(d_is_hub); cudaFree(d_cand_parent); cudaFree(d_pref);
             cudaFree(d_is_root); cudaFree(d_root_scan); cudaFree(d_node_ids);
-            cudaFree(d_agg_sorted); cudaFree(d_nodes_sorted); cudaFree(d_max_c); cudaFree(d_max_c_unass);
+            cudaFree(d_agg_sorted); cudaFree(d_nodes_sorted); cudaFree(d_max_c);
             cudaFree(L.star_root); L.star_root = nullptr;
             cudaFree(L.agg); L.agg = nullptr;
             break;
@@ -1909,6 +2024,9 @@ void plap_build_hierarchy(void* h_ptr, double theta_dom, double theta_pair,
         CSRLevel& Lnext = G->levels[l + 1];
         Lnext.n = n_next;
         Lnext.m = m_next;
+        Lcur.rho_e = (m > 0) ? ((double)m_next / (double)m) : 0.0;
+        // P0-1 Notay (2010) K-Cycle Workload Guardrail: downgrade to V-cycle if rho_e > 0.45
+        Lcur.allow_kcycle = (Lcur.rho_e <= 0.45);
 
         if (m_next > 0) {
             CUDA_CHECK(cudaMalloc(&Lnext.eu, (size_t)m_next * sizeof(int)));
@@ -1945,9 +2063,9 @@ void plap_build_hierarchy(void* h_ptr, double theta_dom, double theta_pair,
                         + (long long)m_next * 4 + (long long)n_next * 12
                         + (long long)n * 4 + (long long)valid_fine * 4;
 
-        cudaFree(d_sat_cand); cudaFree(d_assigned); cudaFree(d_cand_parent); cudaFree(d_pref);
+        cudaFree(d_sat_cand); cudaFree(d_assigned); cudaFree(d_is_hub); cudaFree(d_cand_parent); cudaFree(d_pref);
         cudaFree(d_is_root); cudaFree(d_root_scan); cudaFree(d_node_ids);
-        cudaFree(d_agg_sorted); cudaFree(d_nodes_sorted); cudaFree(d_max_c); cudaFree(d_max_c_unass);
+        cudaFree(d_agg_sorted); cudaFree(d_nodes_sorted); cudaFree(d_max_c);
         cudaFree(d_ekeys_in); cudaFree(d_ekeys_out); cudaFree(d_unique_keys);
         cudaFree(d_eidx_in); cudaFree(d_eidx_out); cudaFree(d_counts); cudaFree(d_num_runs);
     }
@@ -2216,7 +2334,21 @@ void plap_solve_fpcg(void* h_ptr, const double* d_rhs, double* d_x,
         if (hist_len < m_trunc) hist_len++;
         record_dt(t_ortho);
 
-        if (r_norm <= rtol * b_norm) break;
+        if (r_norm <= rtol * b_norm) {
+            // Verify true FP64 residual to prevent recursive drift under kappa=1e12
+            cudaEventRecord(ev_a);
+            launch_spmv_level<double>(L0, d_x, G->d_q, false);
+            record_dt(t_spmv);
+            cudaEventRecord(ev_a);
+            vec_sub_kernel<double><<<blk, 256>>>(n, d_rhs, G->d_q, G->d_r);
+            if (L0.is_free) mask_zero_pinned_d<<<blk, 256>>>(n, L0.is_free, G->d_r);
+            r_norm = sqrt(gpu_dot<double>(G, n, G->d_r, G->d_r));
+            record_dt(t_ortho);
+            if (r_norm <= rtol * b_norm) break;
+            // Reset orthogonalization history on residual refresh
+            hist_len = 0;
+            hist_pos = 0;
+        }
     }
 
     cudaEventRecord(ev_tot1);
@@ -2233,6 +2365,256 @@ void plap_solve_fpcg(void* h_ptr, const double* d_rhs, double* d_x,
 
     cudaEventDestroy(ev_tot0); cudaEventDestroy(ev_tot1);
     cudaEventDestroy(ev_a); cudaEventDestroy(ev_b);
+}
+
+void plap_get_agg_map(void* h_ptr, int level, int* h_agg_out) {
+    PLapGraph* G = (PLapGraph*)h_ptr;
+    if (level < 0 || level >= (int)G->levels.size() || !G->levels[level].agg) return;
+    CUDA_CHECK(cudaMemcpy(h_agg_out, G->levels[level].agg,
+                          (size_t)G->levels[level].n * sizeof(int), cudaMemcpyDeviceToHost));
+}
+
+void plap_get_kcycle_work_stats(void* h_ptr, double* out_rho_e, int* out_allow_kcycle,
+                                double* out_w_cycle_fine_spmv) {
+    PLapGraph* G = (PLapGraph*)h_ptr;
+    int nl = (int)G->levels.size();
+    double m0 = (double)std::max(G->levels[0].m, 1);
+    double visits = 1.0;
+    double w_cycle = 1.0; // level 0 = 1.0x fine-SpMV
+    for (int l = 0; l < nl - 1; ++l) {
+        CSRLevel& L = G->levels[l];
+        out_rho_e[l] = L.rho_e;
+        // Enforce both per-level rho_e <= 0.45 AND cumulative work budget guardrail <= 3.0x
+        double m_next_ratio = (double)G->levels[l + 1].m / m0;
+        if (L.allow_kcycle && (w_cycle + visits * 2.0 * m_next_ratio > 2.95)) {
+            L.allow_kcycle = false;
+        }
+        out_allow_kcycle[l] = L.allow_kcycle ? 1 : 0;
+        visits *= (L.allow_kcycle ? 2.0 : 1.0);
+        w_cycle += visits * m_next_ratio;
+    }
+    if (nl > 0) {
+        out_rho_e[nl - 1] = 0.0;
+        out_allow_kcycle[nl - 1] = 0;
+    }
+    *out_w_cycle_fine_spmv = w_cycle;
+}
+
+// ============================================================================
+// Veto-1H (P1-1): GPU cuSPARSE IC(0) (cusparseDcsric02) + SpSV + FP64 PCG
+// ============================================================================
+void plap_solve_cusparse_ic0_pcg(
+    void* h_ptr, const double* d_rhs, double* d_x,
+    double rtol, int max_iters,
+    int* out_iters, double* out_rel_res,
+    double* out_setup_ms, double* out_solve_ms, int* out_zero_pivot) {
+    PLapGraph* G = (PLapGraph*)h_ptr;
+    CSRLevel& L0 = G->levels[0];
+    int n = L0.n;
+    int m = L0.m;
+    int blk = (n + 255) / 256;
+
+    cudaEvent_t ev0, ev1, ev2;
+    cudaEventCreate(&ev0); cudaEventCreate(&ev1); cudaEventCreate(&ev2);
+    cudaEventRecord(ev0);
+
+    // Assemble symmetric CSR with explicit diagonal on host (fast O(m) sorted merge)
+    // Note: Level-0 off-diagonal CSR is already sorted per row.
+    std::vector<int> h_rp(n + 1), h_ci(2 * m), h_eid(2 * m);
+    std::vector<double> h_ec(m), h_diag(n);
+    std::vector<int> h_free(n, 1);
+    CUDA_CHECK(cudaMemcpy(h_rp.data(), L0.row_ptr, (size_t)(n + 1) * sizeof(int), cudaMemcpyDeviceToHost));
+    if (m > 0) {
+        CUDA_CHECK(cudaMemcpy(h_ci.data(), L0.col_idx, (size_t)(2 * m) * sizeof(int), cudaMemcpyDeviceToHost));
+        CUDA_CHECK(cudaMemcpy(h_eid.data(), L0.edge_id, (size_t)(2 * m) * sizeof(int), cudaMemcpyDeviceToHost));
+        CUDA_CHECK(cudaMemcpy(h_ec.data(), L0.edge_c_f64, (size_t)m * sizeof(double), cudaMemcpyDeviceToHost));
+    }
+    CUDA_CHECK(cudaMemcpy(h_diag.data(), L0.diag_f64, (size_t)n * sizeof(double), cudaMemcpyDeviceToHost));
+    if (L0.is_free) {
+        CUDA_CHECK(cudaMemcpy(h_free.data(), L0.is_free, (size_t)n * sizeof(int), cudaMemcpyDeviceToHost));
+    }
+
+    std::vector<int> csr_rp(n + 1, 0);
+    std::vector<int> csr_ci;
+    std::vector<double> csr_val;
+    csr_ci.reserve((size_t)(2 * m + n));
+    csr_val.reserve((size_t)(2 * m + n));
+
+    double diag_shift = G->pure_neumann ? (1e-12 * G->c_scale_0) : 0.0;
+    for (int i = 0; i < n; ++i) {
+        if (!h_free[i]) {
+            csr_ci.push_back(i);
+            csr_val.push_back(1.0);
+        } else {
+            int s = h_rp[i], e = h_rp[i + 1];
+            bool diag_inserted = false;
+            double d_val = h_diag[i] + diag_shift;
+            if (d_val <= 0.0) d_val = 1.0;
+            for (int k = s; k < e; ++k) {
+                int j = h_ci[k];
+                if (!diag_inserted && j > i) {
+                    csr_ci.push_back(i);
+                    csr_val.push_back(d_val);
+                    diag_inserted = true;
+                }
+                if (h_free[j]) {
+                    csr_ci.push_back(j);
+                    csr_val.push_back(-h_ec[h_eid[k]]);
+                }
+            }
+            if (!diag_inserted) {
+                csr_ci.push_back(i);
+                csr_val.push_back(d_val);
+            }
+        }
+        csr_rp[i + 1] = (int)csr_ci.size();
+    }
+    int nnz = (int)csr_ci.size();
+
+    int *d_rp = nullptr, *d_ci = nullptr;
+    double *d_val = nullptr;
+    CUDA_CHECK(cudaMalloc(&d_rp, (size_t)(n + 1) * sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&d_ci, (size_t)nnz * sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&d_val, (size_t)nnz * sizeof(double)));
+    CUDA_CHECK(cudaMemcpy(d_rp, csr_rp.data(), (size_t)(n + 1) * sizeof(int), cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaMemcpy(d_ci, csr_ci.data(), (size_t)nnz * sizeof(int), cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaMemcpy(d_val, csr_val.data(), (size_t)nnz * sizeof(double), cudaMemcpyHostToDevice));
+
+    cusparseHandle_t sp_h = nullptr;
+    cusparseCreate(&sp_h);
+
+    cusparseMatDescr_t descr_M = nullptr;
+    cusparseCreateMatDescr(&descr_M);
+    cusparseSetMatType(descr_M, CUSPARSE_MATRIX_TYPE_GENERAL);
+    cusparseSetMatIndexBase(descr_M, CUSPARSE_INDEX_BASE_ZERO);
+
+    csric02Info_t info_M = nullptr;
+    cusparseCreateCsric02Info(&info_M);
+
+    int buf_ic0_sz = 0;
+    cusparseDcsric02_bufferSize(sp_h, n, nnz, descr_M, d_val, d_rp, d_ci, info_M, &buf_ic0_sz);
+    void* d_buf_ic0 = nullptr;
+    CUDA_CHECK(cudaMalloc(&d_buf_ic0, std::max(buf_ic0_sz, 16)));
+
+    cusparseDcsric02_analysis(sp_h, n, nnz, descr_M, d_val, d_rp, d_ci, info_M,
+                              CUSPARSE_SOLVE_POLICY_USE_LEVEL, d_buf_ic0);
+    int struct_zero = -1;
+    cusparseXcsric02_zeroPivot(sp_h, info_M, &struct_zero);
+
+    cusparseDcsric02(sp_h, n, nnz, descr_M, d_val, d_rp, d_ci, info_M,
+                     CUSPARSE_SOLVE_POLICY_USE_LEVEL, d_buf_ic0);
+    int num_zero = -1;
+    cusparseStatus_t zst = cusparseXcsric02_zeroPivot(sp_h, info_M, &num_zero);
+    bool breakdown = (struct_zero >= 0) || (zst == CUSPARSE_STATUS_ZERO_PIVOT) || (num_zero >= 0);
+
+    // Prepare SpSV descriptors for L y = r and L^T z = y
+    cusparseSpMatDescr_t matL = nullptr;
+    cusparseCreateCsr(&matL, n, n, nnz, d_rp, d_ci, d_val,
+                      CUSPARSE_INDEX_32I, CUSPARSE_INDEX_32I, CUSPARSE_INDEX_BASE_ZERO, CUDA_R_64F);
+    cusparseFillMode_t lower_fill = CUSPARSE_FILL_MODE_LOWER;
+    cusparseDiagType_t non_unit = CUSPARSE_DIAG_TYPE_NON_UNIT;
+    cusparseSpMatSetAttribute(matL, CUSPARSE_SPMAT_FILL_MODE, &lower_fill, sizeof(lower_fill));
+    cusparseSpMatSetAttribute(matL, CUSPARSE_SPMAT_DIAG_TYPE, &non_unit, sizeof(non_unit));
+
+    ensure_fpcg_workspace(G, 1);
+    double* d_tmp_y = nullptr;
+    CUDA_CHECK(cudaMalloc(&d_tmp_y, (size_t)n * sizeof(double)));
+
+    cusparseDnVecDescr_t vec_r = nullptr, vec_y = nullptr, vec_z = nullptr;
+    cusparseCreateDnVec(&vec_r, n, G->d_r, CUDA_R_64F);
+    cusparseCreateDnVec(&vec_y, n, d_tmp_y, CUDA_R_64F);
+    cusparseCreateDnVec(&vec_z, n, G->d_z, CUDA_R_64F);
+
+    cusparseSpSVDescr_t spsv_L = nullptr, spsv_LT = nullptr;
+    cusparseSpSV_createDescr(&spsv_L);
+    cusparseSpSV_createDescr(&spsv_LT);
+    double alpha_one = 1.0;
+    size_t sz_L = 0, sz_LT = 0;
+    cusparseSpSV_bufferSize(sp_h, CUSPARSE_OPERATION_NON_TRANSPOSE, &alpha_one, matL, vec_r, vec_y,
+                            CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, spsv_L, &sz_L);
+    cusparseSpSV_bufferSize(sp_h, CUSPARSE_OPERATION_TRANSPOSE, &alpha_one, matL, vec_y, vec_z,
+                            CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, spsv_LT, &sz_LT);
+    void *d_buf_L = nullptr, *d_buf_LT = nullptr;
+    CUDA_CHECK(cudaMalloc(&d_buf_L, std::max(sz_L, (size_t)16)));
+    CUDA_CHECK(cudaMalloc(&d_buf_LT, std::max(sz_LT, (size_t)16)));
+
+    if (!breakdown) {
+        cusparseSpSV_analysis(sp_h, CUSPARSE_OPERATION_NON_TRANSPOSE, &alpha_one, matL, vec_r, vec_y,
+                              CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, spsv_L, d_buf_L);
+        cusparseSpSV_analysis(sp_h, CUSPARSE_OPERATION_TRANSPOSE, &alpha_one, matL, vec_y, vec_z,
+                              CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, spsv_LT, d_buf_LT);
+    }
+
+    cudaEventRecord(ev1);
+    cudaEventSynchronize(ev1);
+    float ms_setup = 0.0f;
+    cudaEventElapsedTime(&ms_setup, ev0, ev1);
+
+    *out_zero_pivot = breakdown ? 1 : 0;
+    if (breakdown) {
+        *out_iters = 0;
+        *out_rel_res = 1.0;
+        *out_setup_ms = (double)ms_setup;
+        *out_solve_ms = 0.0;
+    } else {
+        // FP64 PCG with cuSPARSE IC(0) triangular solves
+        if (L0.is_free) mask_zero_pinned_d<<<blk, 256>>>(n, L0.is_free, d_x);
+        double b_norm = sqrt(gpu_dot<double>(G, n, d_rhs, d_rhs));
+        launch_spmv_level<double>(L0, d_x, G->d_q, false);
+        vec_sub_kernel<double><<<blk, 256>>>(n, d_rhs, G->d_q, G->d_r);
+        if (L0.is_free) mask_zero_pinned_d<<<blk, 256>>>(n, L0.is_free, G->d_r);
+        double r_norm = sqrt(gpu_dot<double>(G, n, G->d_r, G->d_r));
+
+        int iter = 0;
+        double rz_old = 0.0;
+        if (b_norm > 1e-300 && r_norm > rtol * b_norm) {
+            for (iter = 1; iter <= max_iters; ++iter) {
+                cusparseSpSV_solve(sp_h, CUSPARSE_OPERATION_NON_TRANSPOSE, &alpha_one, matL, vec_r, vec_y,
+                                   CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, spsv_L);
+                cusparseSpSV_solve(sp_h, CUSPARSE_OPERATION_TRANSPOSE, &alpha_one, matL, vec_y, vec_z,
+                                   CUDA_R_64F, CUSPARSE_SPSV_ALG_DEFAULT, spsv_LT);
+                if (L0.is_free) mask_zero_pinned_d<<<blk, 256>>>(n, L0.is_free, G->d_z);
+                double rz = gpu_dot<double>(G, n, G->d_r, G->d_z);
+                if (!std::isfinite(rz) || rz <= 1e-300) { *out_zero_pivot = 1; break; }
+                if (iter == 1) {
+                    CUDA_CHECK(cudaMemcpyAsync(G->d_p, G->d_z, (size_t)n * sizeof(double), cudaMemcpyDeviceToDevice));
+                } else {
+                    double beta = rz / rz_old;
+                    lincomb2_kernel<double><<<blk, 256>>>(n, 1.0, G->d_z, beta, G->d_p, G->d_p);
+                }
+                launch_spmv_level<double>(L0, G->d_p, G->d_q, false);
+                double pq = gpu_dot<double>(G, n, G->d_p, G->d_q);
+                if (!std::isfinite(pq) || pq <= 1e-300) break;
+                double alpha = rz / pq;
+                axpy_kernel<double><<<blk, 256>>>(n, alpha, G->d_p, d_x);
+                axpy_kernel<double><<<blk, 256>>>(n, -alpha, G->d_q, G->d_r);
+                r_norm = sqrt(gpu_dot<double>(G, n, G->d_r, G->d_r));
+                rz_old = rz;
+                if (r_norm <= rtol * b_norm) break;
+            }
+        }
+        cudaEventRecord(ev2);
+        cudaEventSynchronize(ev2);
+        float ms_solve = 0.0f;
+        cudaEventElapsedTime(&ms_solve, ev1, ev2);
+        *out_iters = iter;
+        *out_rel_res = (b_norm > 1e-300) ? (r_norm / b_norm) : 0.0;
+        *out_setup_ms = (double)ms_setup;
+        *out_solve_ms = (double)ms_solve;
+    }
+
+    cusparseSpSV_destroyDescr(spsv_L);
+    cusparseSpSV_destroyDescr(spsv_LT);
+    cusparseDestroyDnVec(vec_r);
+    cusparseDestroyDnVec(vec_y);
+    cusparseDestroyDnVec(vec_z);
+    cusparseDestroySpMat(matL);
+    cusparseDestroyCsric02Info(info_M);
+    cusparseDestroyMatDescr(descr_M);
+    cusparseDestroy(sp_h);
+    cudaFree(d_buf_L); cudaFree(d_buf_LT); cudaFree(d_buf_ic0);
+    cudaFree(d_tmp_y); cudaFree(d_rp); cudaFree(d_ci); cudaFree(d_val);
+    cudaEventDestroy(ev0); cudaEventDestroy(ev1); cudaEventDestroy(ev2);
 }
 
 } // extern "C"

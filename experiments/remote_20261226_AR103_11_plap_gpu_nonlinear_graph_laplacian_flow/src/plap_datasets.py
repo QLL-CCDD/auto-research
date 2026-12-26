@@ -80,34 +80,35 @@ def load_uspowergrid(data_dir: Path) -> Dict:
     }
 
 
-def _load_mnist_raw_arrays() -> Tuple[np.ndarray, np.ndarray]:
-    """Load all 70,000 real MNIST images and labels from local AutoDL cache."""
-    # Check local parquet or torchvision MNIST cache
-    ar105_dir = Path("/root/autodl-tmp/ar105_data")
-    tv_raw = ar105_dir / "MNIST" / "raw"
-    if (tv_raw / "train-images-idx3-ubyte").exists():
-        def read_idx_img(p: Path) -> np.ndarray:
-            raw = p.read_bytes()
-            n_img = int.from_bytes(raw[4:8], "big")
-            return np.frombuffer(raw, dtype=np.uint8, offset=16).reshape(n_img, 784).astype(np.float32) / 255.0
+def _load_mnist_raw_arrays(data_dir: Path) -> Tuple[np.ndarray, np.ndarray]:
+    """Load all 70,000 real MNIST images and labels from local cache or data_dir."""
+    # 1. Check local torchvision IDX cache if present
+    for base in [data_dir, Path("/root/autodl-tmp/ar105_data")]:
+        tv_raw = base / "MNIST" / "raw"
+        if (tv_raw / "train-images-idx3-ubyte").exists():
+            def read_idx_img(p: Path) -> np.ndarray:
+                raw = p.read_bytes()
+                n_img = int.from_bytes(raw[4:8], "big")
+                return np.frombuffer(raw, dtype=np.uint8, offset=16).reshape(n_img, 784).astype(np.float32) / 255.0
 
-        def read_idx_lbl(p: Path) -> np.ndarray:
-            raw = p.read_bytes()
-            return np.frombuffer(raw, dtype=np.uint8, offset=8).astype(np.int32)
+            def read_idx_lbl(p: Path) -> np.ndarray:
+                raw = p.read_bytes()
+                return np.frombuffer(raw, dtype=np.uint8, offset=8).astype(np.int32)
 
-        X_tr = read_idx_img(tv_raw / "train-images-idx3-ubyte")
-        y_tr = read_idx_lbl(tv_raw / "train-labels-idx1-ubyte")
-        X_te = read_idx_img(tv_raw / "t10k-images-idx3-ubyte")
-        y_te = read_idx_lbl(tv_raw / "t10k-labels-idx1-ubyte")
-        return np.vstack([X_tr, X_te]), np.concatenate([y_tr, y_te])
+            X_tr = read_idx_img(tv_raw / "train-images-idx3-ubyte")
+            y_tr = read_idx_lbl(tv_raw / "train-labels-idx1-ubyte")
+            X_te = read_idx_img(tv_raw / "t10k-images-idx3-ubyte")
+            y_te = read_idx_lbl(tv_raw / "t10k-labels-idx1-ubyte")
+            return np.vstack([X_tr, X_te]), np.concatenate([y_tr, y_te])
 
-    # Fallback: parquet files
+    # 2. Parquet files in data_dir or /root/autodl-tmp/ar105_data
     import pyarrow.parquet as pq
     from PIL import Image
 
+    pq_dir = data_dir if (data_dir / "mnist_train.parquet").exists() else Path("/root/autodl-tmp/ar105_data")
     Xs, ys = [], []
     for fname in ["mnist_train.parquet", "mnist_test.parquet"]:
-        t = pq.read_table(ar105_dir / fname)
+        t = pq.read_table(pq_dir / fname)
         imgs = t["image"].to_pylist()
         lbls = t["label"].to_numpy()
         arr = np.empty((len(imgs), 784), dtype=np.float32)
@@ -135,7 +136,7 @@ def load_mnist_10nn(data_dir: Path, k: int = 10) -> Dict:
         }
 
     t0 = time.perf_counter()
-    X_np, y_np = _load_mnist_raw_arrays()
+    X_np, y_np = _load_mnist_raw_arrays(data_dir)
     n = X_np.shape[0]
     # Build exact 10-NN on GPU in strict FP32 (allow_tf32=False) in ~1.5s
     torch.backends.cuda.matmul.allow_tf32 = False

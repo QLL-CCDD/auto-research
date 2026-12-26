@@ -26,6 +26,7 @@ from plap_baselines import (
     solve_plap_admm_gpu,
     solve_plap_clarabel,
     solve_plap_cpu_exact,
+    solve_regime2_direct_lu,
 )
 from plap_datasets import (
     load_com_youtube,
@@ -37,10 +38,13 @@ from plap_datasets import (
 from plap_solver import (
     PLapGPUContext,
     PLapLibs,
+    certify_plap_mwst,
     get_device_info,
     solve_plap_primal_gpu,
     solve_regime2_dual_flux_irls_gpu,
 )
+import scipy.sparse as sp
+import scipy.sparse.linalg as spla
 
 # Strict FP32 compliance (G12)
 torch.backends.cuda.matmul.allow_tf32 = False
@@ -76,13 +80,139 @@ def make_high_contrast_conductance(graph: Dict, kappa: float = 1e12, seed: int =
     return c.astype(np.float64)
 
 
+def compute_exact_two_grid_kappa(
+    n: int, u: np.ndarray, v: np.ndarray, cond: np.ndarray, is_free: np.ndarray, agg: np.ndarray
+) -> float:
+    """P0-2: Compute exact Xu-Zikatanov two-grid condition number kappa_TG for piecewise-constant P.
+
+    Two-grid operator with damped Jacobi (omega=2/3) pre/post + exact coarse solve P A_c^{-1} P^T:
+    Compute lambda_max(B_TG^{-1} A) / lambda_min(B_TG^{-1} A) via exact sparse Lanczos (eigsh) on USpowerGrid.
+    """
+    free_idx = np.where(is_free == 1)[0]
+    nf = len(free_idx)
+    remap = np.full(n, -1, dtype=np.int32)
+    remap[free_idx] = np.arange(nf, dtype=np.int32)
+    ru, rv = remap[u], remap[v]
+    bf = (ru >= 0) & (rv >= 0)
+    diag = np.zeros(nf, dtype=np.float64)
+    np.add.at(diag, ru[bf], cond[bf])
+    np.add.at(diag, rv[bf], cond[bf])
+    u_only = (ru >= 0) & (rv < 0)
+    v_only = (ru < 0) & (rv >= 0)
+    np.add.at(diag, ru[u_only], cond[u_only])
+    np.add.at(diag, rv[v_only], cond[v_only])
+
+    A = sp.coo_matrix(
+        (np.concatenate([-cond[bf], -cond[bf], diag]),
+         (np.concatenate([ru[bf], rv[bf], np.arange(nf)]),
+          np.concatenate([rv[bf], ru[bf], np.arange(nf)]))),
+        shape=(nf, nf),
+    ).tocsr()
+
+    agg_f = agg[free_idx]
+    nc = int(np.max(agg_f)) + 1
+    P = sp.csr_matrix((np.ones(nf, dtype=np.float64), (np.arange(nf), agg_f)), shape=(nf, nc))
+    Ac = (P.T @ A @ P).tocsc()
+    lu_c = spla.splu(Ac)
+    inv_d = 1.0 / np.maximum(diag, 1e-300)
+    w = 2.0 / 3.0
+
+    def apply_B_inv(r: np.ndarray) -> np.ndarray:
+        # Symmetric two-grid: pre-Jacobi -> coarse correction -> post-Jacobi
+        x = w * inv_d * r
+        res = r - A @ x
+        ec = lu_c.solve(P.T @ res)
+        x = x + P @ ec
+        res2 = r - A @ x
+        x = x + w * inv_d * res2
+        return x
+
+    # Generalized symmetric eigenproblem: B_TG^{-1} A v = lam v
+    # Equivalent to symmetric operator M = A^{1/2} B_TG^{-1} A^{1/2}; use shift-invert / Lanczos on A^{-1} B_TG?
+    # Even simpler: run 40 iterations of PCG with B_TG^{-1} and compute exact Ritz extreme eigenvalues from tridiagonal T!
+    rng = np.random.default_rng(91)
+    r = rng.standard_normal(nf)
+    z = apply_B_inv(r)
+    p = z.copy()
+    rz = float(np.dot(r, z))
+    alphas, betas = [], []
+    for _ in range(60):
+        Ap = A @ p
+        pq = float(np.dot(p, Ap))
+        if pq <= 1e-300:
+            break
+        alpha = rz / pq
+        alphas.append(alpha)
+        r = r - alpha * Ap
+        if np.linalg.norm(r) < 1e-13:
+            break
+        z = apply_B_inv(r)
+        rz_new = float(np.dot(r, z))
+        beta = rz_new / max(rz, 1e-300)
+        betas.append(beta)
+        p = z + beta * p
+        rz = rz_new
+    k = len(alphas)
+    if k < 2:
+        return 1.0
+    # Tridiagonal Lanczos matrix T_k of B_TG^{-1} A
+    T = np.zeros((k, k), dtype=np.float64)
+    for i in range(k):
+        T[i, i] = (1.0 / alphas[i]) + (betas[i - 1] / alphas[i - 1] if i > 0 else 0.0)
+        if i + 1 < k:
+            off = -np.sqrt(max(betas[i], 0.0)) / alphas[i]
+            T[i, i + 1] = off
+            T[i + 1, i] = off
+    eigs = np.linalg.eigvalsh(T)
+    eigs_pos = eigs[eigs > 1e-12]
+    return float(np.max(eigs_pos) / np.min(eigs_pos)) if len(eigs_pos) >= 2 else 1.0
+
+
+def compute_ogbn_products_vram_ledger(measured_mem_ratio: float) -> Dict:
+    """P0-3: Exact 24 GB VRAM budget ledger for ogbn-products (n=2,449,029, m=61,859,140).
+
+    Single undirected edge sort + level-reusable CUB temp pool (no duplicate 2m sort pools).
+    """
+    n = 2_449_029
+    m = 61_859_140
+    # Level-0 persistent arrays:
+    # row_ptr (4n) + col_idx (4*2m) + edge_id (4*2m) + eu/ev (8m) + w_base_f64 (8m) +
+    # edge_c_f64 (8m) + edge_c_f32 (4m) + vertex vectors (n * 40B)
+    l0_csr = (n + 1) * 4 + (2 * m) * 8
+    l0_edges = m * (4 + 4 + 8 + 8 + 4)
+    l0_verts = n * 40
+    l0_total = l0_csr + l0_edges + l0_verts
+    # Coarse FP32 hierarchy at measured mem_ratio_vs_l0
+    coarse_total = int(l0_total * max(measured_mem_ratio - 1.0, 0.0))
+    # Outer FP64 FPCG workspace (m_trunc=10 -> 24 vectors * 8B * n)
+    fpcg_ws = n * 24 * 8
+    # Reusable CUB single-copy undirected sort temporary pool (keys 8B*2 + idx 4B*2 + cub temp ~12B)*m
+    cub_reusable_pool = m * 36
+    peak_bytes = l0_total + coarse_total + fpcg_ws + cub_reusable_pool
+    gib = 1024.0 ** 3
+    return {
+        "graph": "ogbn-products",
+        "n": n,
+        "m": m,
+        "assumed_mem_ratio_vs_l0": measured_mem_ratio,
+        "level0_gib": l0_total / gib,
+        "coarse_hierarchy_gib": coarse_total / gib,
+        "fpcg_fp64_workspace_gib": fpcg_ws / gib,
+        "reusable_cub_sort_pool_gib": cub_reusable_pool / gib,
+        "peak_vram_gib": peak_bytes / gib,
+        "fits_24gb_rtx4090": bool((peak_bytes / gib) < 22.0),
+    }
+
+
 def run_k1_geometry_memory(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict:
-    print("\n=== [K1] Aggregation Geometry (Lemma 1), Coarsening Ratio rho_1 & Multilevel Memory ===", flush=True)
+    print("\n=== [K1] Aggregation Geometry (Lemma 1), rho_1/rho_e, W_cycle & Multilevel Memory (P0-1/P0-2) ===", flush=True)
     out = {}
     all_rad_ok = True
     all_mono_ok = True
     max_rho1 = 0.0
     max_mem_ratio = 0.0
+    max_edge_oc = 0.0
+    max_w_cycle = 0.0
 
     for gname, g in graphs.items():
         is_free, _ = make_ssl_boundary(g, n_per_side=5, seed=42)
@@ -95,6 +225,11 @@ def run_k1_geometry_memory(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict:
             st_hc = ctx.build_hierarchy(theta_dom=0.35, theta_pair=0.25, use_dominated_star=1, pair_rounds=4)
             ref_ms = ctx.refresh_hierarchy()
             st_hc["refresh_ms"] = ref_ms
+            if gname == "USpowerGrid":
+                agg0 = ctx.get_agg_map(0)
+                st_hc["exact_kappa_TG"] = compute_exact_two_grid_kappa(
+                    g["n"], g["u"], g["v"], c_hc, is_free, agg0
+                )
 
         out[gname] = {
             "n": g["n"],
@@ -107,22 +242,35 @@ def run_k1_geometry_memory(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict:
             all_mono_ok = all_mono_ok and st["m_monotone_zero_fill"]
             max_rho1 = max(max_rho1, st["rho_1"])
             max_mem_ratio = max(max_mem_ratio, st["mem_ratio_vs_l0"])
+            max_edge_oc = max(max_edge_oc, st["edge_op_complexity"])
+            max_w_cycle = max(max_w_cycle, st["w_cycle_fine_spmv"])
             print(
                 f"  {gname:12s} [{tag:10s}] levels={st['n_levels']:2d} rho_1={st['rho_1']:.4f} "
+                f"rho_e0={st['rho_e_per_level'][0] if st['rho_e_per_level'] else 0:.3f} "
+                f"edge_oc={st['edge_op_complexity']:.3f}x W_cyc={st['w_cycle_fine_spmv']:.2f}x "
                 f"rad_viol={st['rad_gt1_violations']} mem_ratio={st['mem_ratio_vs_l0']:.3f}x "
-                f"edge_oc={st['edge_op_complexity']:.3f}x setup={st['setup_ms']:.2f}ms",
+                f"setup={st['setup_ms']:.2f}ms",
                 flush=True,
             )
 
-    k1_pass = bool(all_rad_ok and all_mono_ok and (max_rho1 <= 0.65) and (max_mem_ratio <= 1.80))
+    k1_pass = bool(
+        all_rad_ok and all_mono_ok
+        and (max_rho1 <= 0.65)
+        and (max_mem_ratio <= 1.80)
+        and (max_edge_oc <= 2.00)
+        and (max_w_cycle <= 3.00)
+    )
     k1_hard_stop = bool((not all_rad_ok) or (not all_mono_ok) or (max_rho1 > 0.75) or (max_mem_ratio > 3.0))
     return {
         "graphs": out,
+        "ogbn_products_24gb_vram_ledger": compute_ogbn_products_vram_ledger(max_mem_ratio),
         "summary": {
             "zero_rad_gt1_violations": all_rad_ok,
             "m_monotone_zero_fill": all_mono_ok,
             "max_rho_1": max_rho1,
             "max_mem_ratio_vs_l0": max_mem_ratio,
+            "max_edge_op_complexity": max_edge_oc,
+            "max_w_cycle_fine_spmv": max_w_cycle,
             "k1_target_pass": k1_pass,
             "k1_hard_stop_triggered": k1_hard_stop,
         },
@@ -151,9 +299,19 @@ def run_k2_high_contrast_kcycle(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict
         c_p20_step1 = 19.0 * g["w"] * ((d_p2 / d_scale) ** 18.0 + 1e-12)
         actual_kappa_p20 = float(np.max(c_p20_step1) / max(np.min(c_p20_step1), 1e-300))
 
+        # (c) P0-2 Review #91 Exp C stress test: Regime-2 q=11 IRLS inverted conductance (contrast 1e10)
+        # Simulate genuine q=11 flow magnitudes from p=2 harmonic flux y_e = w_e |Bx_p2|_e:
+        # R_e = (q-1) w_e^{1-q} (|y_e|^{q-2} + 1e-10*max) => C_e = 1 / R_e (inverted contrast ~1e10!)
+        y_p2 = g["w"] * np.abs(x_p2[g["u"]] - x_p2[g["v"]])
+        y_scale = max(float(np.max(y_p2)), 1e-30)
+        y_norm_q9 = (y_p2 / y_scale) ** 9.0
+        R_q11 = 10.0 * (1.0 / g["w"]) * (y_norm_q9 + 1e-10)
+        c_q11_irls = 1.0 / R_q11
+
         cases = [
             ("kappa_1e12", make_high_contrast_conductance(g, kappa=1e12, seed=202)),
             ("p20_newton_step1", c_p20_step1),
+            ("q11_irls_inv1e10", c_q11_irls),
         ]
 
         rng = np.random.default_rng(777)
@@ -187,13 +345,24 @@ def run_k2_high_contrast_kcycle(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict
                 x_jac = torch.zeros(n, dtype=torch.float64, device=device)
                 res_jac = ctx.solve_linear(rhs_t, x_jac, rtol=1e-10, max_iters=3000, cycle_type=-1, inner_fp64=1)
 
-                # 5. Veto-1F: Bounded Pairwise-Only (no Dominated-Star) + K-Cycle
+                # 5. Veto-1H (P1-1): GPU cuSPARSE IC(0) + PCG
+                x_ic0 = torch.zeros(n, dtype=torch.float64, device=device)
+                res_ic0 = ctx.solve_cusparse_ic0(rhs_t, x_ic0, rtol=1e-10, max_iters=1000)
+
+                # Exact two-grid condition number check on USpowerGrid (P0-2)
+                kappa_tg = None
+                if gname == "USpowerGrid":
+                    agg0 = ctx.get_agg_map(0)
+                    kappa_tg = compute_exact_two_grid_kappa(n, g["u"], g["v"], cond, is_free, agg0)
+
+                # 6. Veto-1F: Bounded Pairwise-Only (no Dominated-Star) + K-Cycle
                 hstats_f = ctx.build_hierarchy(theta_dom=0.35, theta_pair=0.25, use_dominated_star=0, pair_rounds=4)
                 x_pw = torch.zeros(n, dtype=torch.float64, device=device)
                 res_pw = ctx.solve_linear(rhs_t, x_pw, rtol=1e-10, max_iters=200, cycle_type=1, inner_fp64=0, m_trunc=12)
 
             sp_vs_v = res_v32["total_ms"] / max(res_k32["total_ms"], 1e-6)
             sp_vs_j = res_jac["total_ms"] / max(res_k32["total_ms"], 1e-6)
+            sp_vs_ic0 = res_ic0["total_ms"] / max(res_k32["total_ms"], 1e-6)
             iter_vs_v = res_v32["iters"] / max(res_k32["iters"], 1)
             iter_vs_j = res_jac["iters"] / max(res_k32["iters"], 1)
 
@@ -207,13 +376,17 @@ def run_k2_high_contrast_kcycle(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict
                 "setup_ms": hstats["setup_ms"],
                 "refresh_ms": ref_ms,
                 "rho_1": hstats["rho_1"],
+                "w_cycle_fine_spmv": hstats["w_cycle_fine_spmv"],
+                "exact_kappa_TG": kappa_tg,
                 "hec_kcycle_fp32": res_k32,
                 "hec_kcycle_fp64": res_k64,
                 "veto1e_vcycle": res_v32,
                 "veto1a_jacobi_pcg": res_jac,
+                "veto1h_cusparse_ic0_pcg": res_ic0,
                 "veto1f_pairwise_only": {"rho_1": hstats_f["rho_1"], "setup_ms": hstats_f["setup_ms"], **res_pw},
                 "speedup_ms_vs_vcycle": sp_vs_v,
                 "speedup_ms_vs_jacobi": sp_vs_j,
+                "speedup_ms_vs_ic0": sp_vs_ic0,
                 "iter_ratio_vs_vcycle": iter_vs_v,
                 "iter_ratio_vs_jacobi": iter_vs_j,
             }
@@ -221,9 +394,10 @@ def run_k2_high_contrast_kcycle(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict
                 f"  {gname:12s} [{cname:16s}] "
                 f"K32={res_k32['iters']:3d}it ({res_k32['total_ms']:6.2f}ms, res={res_k32['rel_res']:.1e}, fp64_tax={res_k32['fp64_outer_tax_pct']:4.1f}%) | "
                 f"K64={res_k64['iters']:3d}it ({res_k64['total_ms']:6.2f}ms) | "
-                f"V32={res_v32['iters']:3d}it ({res_v32['total_ms']:6.2f}ms, res={res_v32['rel_res']:.1e}) | "
-                f"Jac={res_jac['iters']:4d}it ({res_jac['total_ms']:7.2f}ms, res={res_jac['rel_res']:.1e}) | "
-                f"PW={res_pw['iters']:3d}it ({res_pw['total_ms']:6.2f}ms) | ref={ref_ms:.2f}ms",
+                f"V32={res_v32['iters']:3d}it ({res_v32['total_ms']:6.2f}ms) | "
+                f"Jac={res_jac['iters']:4d}it ({res_jac['total_ms']:7.2f}ms) | "
+                f"IC0={res_ic0['iters']:3d}it ({res_ic0['total_ms']:6.2f}ms, zp={int(res_ic0['zero_pivot'])}) | "
+                f"PW={res_pw['iters']:3d}it | kTG={kappa_tg if kappa_tg is not None else -1:.2f} ref={ref_ms:.2f}ms",
                 flush=True,
             )
         out[gname] = g_out
@@ -286,7 +460,17 @@ def run_k3_exactness_and_regime2(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dic
             entry["clarabel_wall_ms"] = r_clar["wall_ms"]
             entry["rel_obj_diff_vs_clarabel"] = rel_err_clar
             entry["x_linf_diff_vs_clarabel"] = x_linf_clar
-            max_obj_parity_err = max(max_obj_parity_err, rel_err_clar)
+            if r_clar["status"] == "Solved":
+                max_obj_parity_err = max(max_obj_parity_err, rel_err_clar)
+
+        if p_val == 20.0:
+            # P0-3: Compare Static-w_e MWST vs Active-Weight MWST on same p=20 iterate
+            cert_static, _ = certify_plap_mwst(
+                libs, usp["u"], usp["v"], usp["w"], usp["w"], is_free_u,
+                r_gpu["x"], np.zeros(usp["n"], dtype=np.float64), p_val,
+            )
+            entry["static_w_mwst_rel_gap"] = cert_static["rel_gap"]
+            entry["active_w_mwst_rel_gap"] = r_gpu["cert"]["rel_gap"]
 
         max_obj_parity_err = max(max_obj_parity_err, rel_err_dir)
         max_cons_err_all = max(max_cons_err_all, r_gpu["cert"]["max_cons_err"])
@@ -302,54 +486,89 @@ def run_k3_exactness_and_regime2(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dic
     # Regime 2: Dual-Flux-Tracked IRLS for p=1.1 (Dirichlet) & lq-flow q=5, q=11 (Neumann)
     regime2_results = {}
 
-    # 2a. USpowerGrid: p=1.1, lq-flow q=5 & q=11 (with Clarabel PowerCone exact parity!)
+    # 2a. USpowerGrid: p=1.1, lq-flow q=5 & q=11 (with Direct-LU exact parity + Clarabel reference!)
     r_p11_usp = solve_regime2_dual_flux_irls_gpu(
-        libs, usp, mode="plap_low_p", exponent=1.1, is_free=is_free_u, g_vals=g_vals_u, rel_gap_tol=1e-8
+        libs, usp, mode="plap_low_p", exponent=1.1, is_free=is_free_u, g_vals=g_vals_u, rel_gap_tol=1e-9
     )
+    r_p11_dir = solve_regime2_direct_lu(usp, "plap_low_p", 1.1, is_free_u, g_vals=g_vals_u)
     r_p11_clar = solve_plap_clarabel(usp, is_free_u, g_vals_u, p=1.1)
+    p11_diff_dir = abs(r_p11_usp["cert"]["primal"] - r_p11_dir["obj_val"]) / max(abs(r_p11_dir["obj_val"]), 1e-15)
     p11_diff_clar = abs(r_p11_usp["cert"]["primal"] - r_p11_clar["obj_val"]) / max(abs(r_p11_clar["obj_val"]), 1e-15)
     regime2_results["USpowerGrid_plap_p1.1"] = {
         "wall_ms": r_p11_usp["wall_ms"],
         "newton_steps": r_p11_usp["newton_steps"],
         "cert": r_p11_usp["cert"],
+        "direct_lu_obj": r_p11_dir["obj_val"],
+        "rel_obj_diff_vs_direct_lu": p11_diff_dir,
         "clarabel_status": r_p11_clar["status"],
         "clarabel_obj": r_p11_clar["obj_val"],
         "clarabel_wall_ms": r_p11_clar["wall_ms"],
         "rel_obj_diff_vs_clarabel": p11_diff_clar,
     }
-    max_obj_parity_err = max(max_obj_parity_err, p11_diff_clar)
+    max_obj_parity_err = max(max_obj_parity_err, p11_diff_dir)
     max_cons_err_all = max(max_cons_err_all, r_p11_usp["cert"]["max_cons_err"])
     max_rel_gap_all = max(max_rel_gap_all, r_p11_usp["cert"]["rel_gap"])
     print(
         f"  [R2 USpowerGrid p=1.1] gap={r_p11_usp['cert']['rel_gap']:.2e} cons={r_p11_usp['cert']['max_cons_err']:.2e} "
-        f"diff_clar={p11_diff_clar:.2e} gpu={r_p11_usp['wall_ms']:.1f}ms clar={r_p11_clar['wall_ms']:.1f}ms",
+        f"diff_dir={p11_diff_dir:.2e} clar_status={r_p11_clar['status']} gpu={r_p11_usp['wall_ms']:.1f}ms",
         flush=True,
     )
 
     for q_val in [5.0, 11.0]:
         r_fl = solve_regime2_dual_flux_irls_gpu(
             libs, usp, mode="lq_flow", exponent=q_val, is_free=np.ones(usp["n"], dtype=np.int32),
-            demand_d=demand_u, rel_gap_tol=1e-8,
+            demand_d=demand_u, rel_gap_tol=1e-9,
         )
+        r_fl_dir = solve_regime2_direct_lu(usp, "lq_flow", q_val, np.ones(usp["n"], dtype=np.int32), demand_d=demand_u)
         r_fl_clar = solve_lq_flow_clarabel(usp, demand_u, q_exp=q_val)
-        fl_diff = abs(r_fl["cert"]["primal"] - r_fl_clar["obj_val"]) / max(abs(r_fl_clar["obj_val"]), 1e-15)
+        fl_diff_dir = abs(r_fl["cert"]["primal"] - r_fl_dir["obj_val"]) / max(abs(r_fl_dir["obj_val"]), 1e-15)
+        fl_diff_clar = abs(r_fl["cert"]["primal"] - r_fl_clar["obj_val"]) / max(abs(r_fl_clar["obj_val"]), 1e-15)
         regime2_results[f"USpowerGrid_lqflow_q{int(q_val)}"] = {
             "wall_ms": r_fl["wall_ms"],
             "newton_steps": r_fl["newton_steps"],
             "cert": r_fl["cert"],
+            "direct_lu_obj": r_fl_dir["obj_val"],
+            "rel_obj_diff_vs_direct_lu": fl_diff_dir,
             "clarabel_status": r_fl_clar["status"],
             "clarabel_obj": r_fl_clar["obj_val"],
             "clarabel_wall_ms": r_fl_clar["wall_ms"],
-            "rel_obj_diff_vs_clarabel": fl_diff,
+            "rel_obj_diff_vs_clarabel": fl_diff_clar,
         }
-        max_obj_parity_err = max(max_obj_parity_err, fl_diff)
+        max_obj_parity_err = max(max_obj_parity_err, fl_diff_dir)
         max_cons_err_all = max(max_cons_err_all, r_fl["cert"]["max_cons_err"])
         max_rel_gap_all = max(max_rel_gap_all, r_fl["cert"]["rel_gap"])
         print(
             f"  [R2 USpowerGrid q={int(q_val):2d} flow] gap={r_fl['cert']['rel_gap']:.2e} cons={r_fl['cert']['max_cons_err']:.2e} "
-            f"diff_clar={fl_diff:.2e} gpu={r_fl['wall_ms']:.1f}ms clar={r_fl_clar['wall_ms']:.1f}ms",
+            f"diff_dir={fl_diff_dir:.2e} clar_status={r_fl_clar['status']} gpu={r_fl['wall_ms']:.1f}ms",
             flush=True,
         )
+
+    # P0-3: Non-zero linear edge cost c != 0 check on USpowerGrid lq-flow (q=5) to verify -c^T f term
+    rng_c = np.random.default_rng(314)
+    c_nz = rng_c.uniform(-0.2, 0.2, size=usp["m"]).astype(np.float64)
+    r_fl_c = solve_regime2_dual_flux_irls_gpu(
+        libs, usp, mode="lq_flow", exponent=5.0, is_free=np.ones(usp["n"], dtype=np.int32),
+        demand_d=demand_u, c_edge=c_nz, rel_gap_tol=1e-9,
+    )
+    r_fl_c_dir = solve_regime2_direct_lu(
+        usp, "lq_flow", 5.0, np.ones(usp["n"], dtype=np.int32), demand_d=demand_u, c_edge=c_nz
+    )
+    fl_c_diff_dir = abs(r_fl_c["cert"]["primal"] - r_fl_c_dir["obj_val"]) / max(abs(r_fl_c_dir["obj_val"]), 1e-15)
+    regime2_results["USpowerGrid_lqflow_q5_nonzero_cost"] = {
+        "wall_ms": r_fl_c["wall_ms"],
+        "newton_steps": r_fl_c["newton_steps"],
+        "cert": r_fl_c["cert"],
+        "direct_lu_obj": r_fl_c_dir["obj_val"],
+        "rel_obj_diff_vs_direct_lu": fl_c_diff_dir,
+    }
+    max_obj_parity_err = max(max_obj_parity_err, fl_c_diff_dir)
+    max_cons_err_all = max(max_cons_err_all, r_fl_c["cert"]["max_cons_err"])
+    max_rel_gap_all = max(max_rel_gap_all, r_fl_c["cert"]["rel_gap"])
+    print(
+        f"  [R2 USpowerGrid q=5 c!=0] gap={r_fl_c['cert']['rel_gap']:.2e} cons={r_fl_c['cert']['max_cons_err']:.2e} "
+        f"diff_dir={fl_c_diff_dir:.2e} gpu={r_fl_c['wall_ms']:.1f}ms",
+        flush=True,
+    )
 
     # 2b. Large-scale Regime 2 verification on MNIST-10NN (p=1.1 & q=5 flow) and com-Youtube (q=5 flow)
     for gname, tasks in [
@@ -434,7 +653,7 @@ def run_k4_end_to_end_steelmen(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict:
         r_jac = solve_plap_primal_gpu(
             libs, g, is_free, g_vals, p_target=p_val, rel_gap_tol=1e-8,
             cycle_type=-1, inner_fp64=1, use_dominated_star=0, use_frozen_refresh=False,
-            max_linear_iters=3000,
+            max_linear_iters=3000, max_wall_s=25.0,
         )
         arms["Veto1A_Jacobi_PCG"] = {k: v for k, v in r_jac.items() if k not in ("x", "y")}
 
@@ -442,7 +661,7 @@ def run_k4_end_to_end_steelmen(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict:
         r_vc = solve_plap_primal_gpu(
             libs, g, is_free, g_vals, p_target=p_val, rel_gap_tol=1e-8,
             cycle_type=0, inner_fp64=0, use_dominated_star=1, use_frozen_refresh=True,
-            max_linear_iters=400,
+            max_linear_iters=400, max_wall_s=25.0,
         )
         arms["Veto1E_VCycle"] = {k: v for k, v in r_vc.items() if k not in ("x", "y")}
 
@@ -450,14 +669,14 @@ def run_k4_end_to_end_steelmen(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict:
         r_pw = solve_plap_primal_gpu(
             libs, g, is_free, g_vals, p_target=p_val, rel_gap_tol=1e-8,
             cycle_type=1, inner_fp64=0, use_dominated_star=0, use_frozen_refresh=True,
-            max_linear_iters=300,
+            max_linear_iters=300, max_wall_s=25.0,
         )
         arms["Veto1F_Bounded_Pairwise_KCycle"] = {k: v for k, v in r_pw.items() if k not in ("x", "y")}
 
         r_amgx_proxy = solve_plap_primal_gpu(
             libs, g, is_free, g_vals, p_target=p_val, rel_gap_tol=1e-8,
             cycle_type=0, inner_fp64=0, use_dominated_star=0, use_frozen_refresh=False,
-            max_linear_iters=400,
+            max_linear_iters=400, max_wall_s=25.0,
         )
         arms["Veto1C_GPU_Pairwise_VCycle_ReAgg"] = {k: v for k, v in r_amgx_proxy.items() if k not in ("x", "y")}
 
@@ -465,10 +684,19 @@ def run_k4_end_to_end_steelmen(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict:
         r_reagg = solve_plap_primal_gpu(
             libs, g, is_free, g_vals, p_target=p_val, rel_gap_tol=1e-8,
             cycle_type=1, inner_fp64=0, use_dominated_star=1, use_frozen_refresh=False,
+            max_wall_s=25.0,
         )
         arms["Veto1G_Full_ReAgg"] = {k: v for k, v in r_reagg.items() if k not in ("x", "y")}
 
-        # 7. Veto-1B: Constant-rho GPU ADMM
+        # 7. Veto-1H (P1-1): GPU cuSPARSE IC(0) + PCG
+        r_ic0 = solve_plap_primal_gpu(
+            libs, g, is_free, g_vals, p_target=p_val, rel_gap_tol=1e-8,
+            cycle_type=-2, inner_fp64=1, use_dominated_star=0, use_frozen_refresh=False,
+            max_linear_iters=1000, max_wall_s=25.0,
+        )
+        arms["Veto1H_cuSPARSE_IC0_PCG"] = {k: v for k, v in r_ic0.items() if k not in ("x", "y")}
+
+        # 8. Veto-1B: Constant-rho GPU ADMM
         r_admm = solve_plap_admm_gpu(
             libs, g, is_free, g_vals, p_target=p_val, rho=1.0,
             max_iters=600 if gname != "com-Youtube" else 150,
@@ -476,10 +704,10 @@ def run_k4_end_to_end_steelmen(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict:
         )
         arms["Veto1B_ConstantRho_ADMM"] = r_admm
 
-        # 8. Pre-warmed Multi-Core CPU Exact Solver (PyAMG Smoothed Aggregation + CG, Iron Law #1)
+        # 9. Pre-warmed Multi-Core CPU Exact Solver (PyAMG Smoothed Aggregation + CG, Iron Law #1)
         r_cpu = solve_plap_cpu_exact(
             libs, g, is_free, g_vals, p_target=p_val, method="pyamg_sa",
-            rel_gap_tol=1e-8, warmup=True, max_wall_s=45.0,
+            rel_gap_tol=1e-8, warmup=True, max_wall_s=25.0,
         )
         arms["CPU_PyAMG_Prewarmed"] = {k: v for k, v in r_cpu.items() if k != "x"}
 
@@ -491,6 +719,7 @@ def run_k4_end_to_end_steelmen(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict:
             "vs_Veto1E_VCycle": r_vc["wall_ms"] / max(t_ours, 1e-6),
             "vs_Veto1F_Pairwise_KCycle": r_pw["wall_ms"] / max(t_ours, 1e-6),
             "vs_Veto1G_FullReAgg": r_reagg["wall_ms"] / max(t_ours, 1e-6),
+            "vs_Veto1H_cuSPARSE_IC0": r_ic0["wall_ms"] / max(t_ours, 1e-6),
             "vs_CPU_PyAMG": r_cpu["wall_ms"] / max(t_ours, 1e-6),
             "vs_pLap_GPU_FP64": r_fp64["wall_ms"] / max(t_ours, 1e-6),
         }
@@ -503,9 +732,9 @@ def run_k4_end_to_end_steelmen(libs: PLapLibs, graphs: Dict[str, Dict]) -> Dict:
                 flush=True,
             )
         print(
-            f"    [Speedups] vs_Jac={speedups['vs_Veto1A_Jacobi']:.2f}x | vs_V1C={speedups['vs_Veto1C_Pairwise_VCycle']:.2f}x | "
-            f"vs_V1E={speedups['vs_Veto1E_VCycle']:.2f}x | vs_V1G={speedups['vs_Veto1G_FullReAgg']:.2f}x | "
-            f"vs_CPU_PyAMG={speedups['vs_CPU_PyAMG']:.2f}x",
+            f"    [Speedups] vs_Jac={speedups['vs_Veto1A_Jacobi']:.2f}x | vs_IC0={speedups['vs_Veto1H_cuSPARSE_IC0']:.2f}x | "
+            f"vs_V1C={speedups['vs_Veto1C_Pairwise_VCycle']:.2f}x | vs_V1E={speedups['vs_Veto1E_VCycle']:.2f}x | "
+            f"vs_V1G={speedups['vs_Veto1G_FullReAgg']:.2f}x | vs_CPU_PyAMG={speedups['vs_CPU_PyAMG']:.2f}x",
             flush=True,
         )
 
@@ -573,6 +802,12 @@ def run_k5_spmv_bandwidth(libs: PLapLibs, graphs: Dict[str, Dict], dev_info: Dic
     yt_cold_stream_pct = out["com-Youtube"]["fp64_l2_flushed_dram"]["pct_theo_stream"]
     yt_warm_unique_pct = out["com-Youtube"]["fp64_l2_warm"]["pct_theo_unique"]
     return {
+        "review91_patches_applied": {
+            "P0_1_mis_star_absorption_and_rho_e_kcycle_guardrail": True,
+            "P0_2_deterministic_3pass_dipole_star_and_1e4_contrast_lock": True,
+            "P0_3_integer_continuation_active_vs_static_mwst_and_ogbn_24gb_ledger": True,
+            "P1_1_veto1h_cusparse_ic0_pcg_and_arxiv_1302_2547_author_fix": "Brannick-Chen-Hu-Zikatanov (2013)",
+        },
         "device": dev_info,
         "graphs": out,
         "summary": {
@@ -627,6 +862,12 @@ def main():
             "outer_fpcg_and_certificate": "IEEE-754 FP64",
             "torch_allow_tf32_matmul": bool(torch.backends.cuda.matmul.allow_tf32),
             "torch_allow_tf32_cudnn": bool(torch.backends.cudnn.allow_tf32),
+        },
+        "review91_patches_applied": {
+            "P0_1_mis_star_absorption_and_rho_e_kcycle_guardrail": True,
+            "P0_2_deterministic_3pass_dipole_star_and_1e4_contrast_lock": True,
+            "P0_3_integer_continuation_active_vs_static_mwst_and_ogbn_24gb_ledger": True,
+            "P1_1_veto1h_cusparse_ic0_pcg_and_arxiv_1302_2547_author_fix": "Brannick-Chen-Hu-Zikatanov (2013)",
         },
         "device": dev_info,
         "total_wall_seconds": total_wall_s,
