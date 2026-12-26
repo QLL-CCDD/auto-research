@@ -7,8 +7,8 @@ Strict IEEE-754 FP32 (allow_tf32=False, matmul_precision="highest"), exact 5-key
 
 7 Mandatory Arms (+ optional crosscrit_no_sib_act):
   1. b0_vanilla              : G=1 infinite seeds, IMPALA-ResNet shared critic (626k params)
-  2. b0_twin                 : G=2 symmetric twin pool + residual critic adapter (>= CrossCrit params, zero sibling cond)
-  3. veto1b_plus_loo_affine  : G=2 6-line POISE+PopArt affine sibling offset V = (1+tanh(da.u))*V_bar + db.u
+  2. b0_twin                 : G=2 lagged_full + LaggedEMAScaler + residual critic adapter (>= CrossCrit params, zero sibling cond)
+  3. veto1b_plus_loo_affine  : G=2 lagged_full + LaggedEMAScaler + 6-line POISE+PopArt affine sibling offset V = (1+tanh(da.u))*V_bar + db.u
   4. veto1c_causal_gru_g1    : G=1 asymmetric causal GRU critic V(h_t) + identical memoryless Markov actor
   5. crosscrit_concurrent    : G=2 Ours (Concurrent FIFO + RawSiblingRingBuffer M=64 + Bilinear + LaggedEMAScaler)
   6. crosscrit_lagged_full   : G=2 Ours (Lagged-Full pool + RawSiblingRingBuffer M=64 + Bilinear + LaggedEMAScaler)
@@ -542,7 +542,7 @@ def train_procgen_arm(
         pool_mode = "vanilla"
     elif arm == "oracle_multihead_pinned":
         pool_mode = "pinned"
-    elif arm == "crosscrit_lagged_full":
+    elif arm in ("crosscrit_lagged_full", "b0_twin", "veto1b_plus_loo_affine"):
         pool_mode = "lagged_full"
     else:
         pool_mode = "twin_pool"
@@ -554,7 +554,7 @@ def train_procgen_arm(
 
     uses_pooler = arm in ("crosscrit_concurrent", "crosscrit_lagged_full", "crosscrit_no_sib_act", "veto1b_plus_loo_affine")
     ring_buf = RawSiblingRingBuffer(x_dim=model.pooler.in_dim, max_steps=64) if uses_pooler else None
-    use_lagged_advnorm = uses_pooler
+    use_lagged_advnorm = uses_pooler or arm == "b0_twin"
     adv_scaler = LaggedEMAScaler(beta=0.05, init_std=1.0)
     e_scaler = LaggedEMAScaler(beta=0.05, init_std=1.0)
 
