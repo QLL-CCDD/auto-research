@@ -893,6 +893,8 @@ def reopen_handoff(controller, topic, research, due, record, extra_evidence=None
                         spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + add_cpu, 6)
                         already_booked.add(rh_rk)
                         booked_tids.update(tids)
+                    else:
+                        _assert_booked_harvest_matches(next_state, rh_rk, add_gpu, add_cpu)
                     booked_details[rh_rk] = {
                         "actual_gpuh": add_gpu,
                         "cpu_seconds": add_cpu,
@@ -1104,7 +1106,19 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                     hr_meta = s_rec.get("harvest_reconcile") if isinstance(s_rec, dict) else None
                     host_rk = by_rk.get(rk_id) if rk_id else None
                     host_rh = host_rk.get("reconciled_harvest") if isinstance(host_rk, dict) else None
-                    allowed_handoffs = ({old_handoff_sha} | prior_in_place_handoffs) if cur_slot == res_slot else {old_handoff_sha}
+                    is_upgraded_infra = (
+                        res_slot.get("status") == "not_run"
+                        and res_slot.get("harvest_reconciled") is True
+                        and isinstance(hr_meta, dict)
+                        and isinstance(host_rh, dict)
+                        and bool(hr_meta.get("legacy_alias_upgrades"))
+                        and hr_meta.get("legacy_alias_upgrades") == host_rh.get("legacy_alias_upgrades")
+                    )
+                    allowed_handoffs = (
+                        ({old_handoff_sha} | prior_in_place_handoffs)
+                        if (cur_slot == res_slot or is_upgraded_infra)
+                        else {old_handoff_sha}
+                    )
                     if not (isinstance(s_rec, dict) and s_rec.get("local_handoff") in allowed_handoffs
                             and isinstance(hr_meta, dict) and isinstance(host_rh, dict)):
                         return False
@@ -1123,13 +1137,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                         return False
                     if cur_slot == res_slot:
                         continue
-                    upgraded_in_place = (
-                        res_slot.get("status") == "not_run"
-                        and res_slot.get("harvest_reconciled") is True
-                        and bool(hr_meta.get("legacy_alias_upgrades"))
-                        and hr_meta.get("legacy_alias_upgrades") == host_rh.get("legacy_alias_upgrades")
-                    )
-                    if not upgraded_in_place and (res_slot.get("status") != "started" or cur_slot.get("status") != "not_run"):
+                    if not is_upgraded_infra and (res_slot.get("status") != "started" or cur_slot.get("status") != "not_run"):
                         return False
                     if cur_slot.get("status") != "not_run" or res_slot.get("request") != rk_id:
                         return False
@@ -1153,7 +1161,19 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                     sh_meta = s_rec.get("science_harvest_collect") if isinstance(s_rec, dict) else None
                     host_rk = by_rk.get(rk_id) if rk_id else None
                     host_rsh = host_rk.get("reconciled_science_harvest") if isinstance(host_rk, dict) else None
-                    allowed_handoffs = ({old_handoff_sha} | prior_in_place_handoffs) if cur_slot == res_slot else {old_handoff_sha}
+                    is_upgraded_sci = (
+                        res_slot.get("status") == "reported"
+                        and res_slot.get("science_harvest_collected") is True
+                        and isinstance(sh_meta, dict)
+                        and isinstance(host_rsh, dict)
+                        and bool(sh_meta.get("legacy_alias_upgrades"))
+                        and sh_meta.get("legacy_alias_upgrades") == host_rsh.get("legacy_alias_upgrades")
+                    )
+                    allowed_handoffs = (
+                        ({old_handoff_sha} | prior_in_place_handoffs)
+                        if (cur_slot == res_slot or is_upgraded_sci)
+                        else {old_handoff_sha}
+                    )
                     if not (isinstance(s_rec, dict) and s_rec.get("local_handoff") in allowed_handoffs
                             and isinstance(sh_meta, dict) and isinstance(host_rsh, dict)):
                         return False
@@ -1187,13 +1207,7 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                         return False
                     if cur_slot == res_slot:
                         continue
-                    upgraded_sci_in_place = (
-                        res_slot.get("status") == "reported"
-                        and res_slot.get("science_harvest_collected") is True
-                        and bool(sh_meta.get("legacy_alias_upgrades"))
-                        and sh_meta.get("legacy_alias_upgrades") == host_rsh.get("legacy_alias_upgrades")
-                    )
-                    if not upgraded_sci_in_place and (res_slot.get("status") != "started" or cur_slot.get("status") != "reported"):
+                    if not is_upgraded_sci and (res_slot.get("status") != "started" or cur_slot.get("status") != "reported"):
                         return False
                     if cur_slot.get("status") != "reported" or res_slot.get("request") != rk_id:
                         return False
@@ -1843,6 +1857,8 @@ def ops_recover(controller, topic, due, reason, *, zero_side_effect_verified=Fal
                         spent["cpu_seconds"] = round(float(spent.get("cpu_seconds") or 0.0) + add_cpu, 6)
                         already_booked.add(rh_rk)
                         booked_tids.update(tids)
+                    else:
+                        _assert_booked_harvest_matches(next_state, rh_rk, add_gpu, add_cpu)
                     booked_details[rh_rk] = {
                         "actual_gpuh": add_gpu,
                         "cpu_seconds": add_cpu,
@@ -2374,6 +2390,38 @@ def _safe_nonneg_float(val):
     if not math.isfinite(fv) or fv < 0.0:
         return None
     return fv
+
+
+def _assert_booked_harvest_matches(state, rh_rk, add_gpu, add_cpu):
+    """Fail-closed if an already-booked harvest request was upgraded on Bridge without G sync-harvest-upgrade."""
+    booked_entries = []
+    rec = (state.get("requests") or {}).get(rh_rk)
+    if isinstance(rec, dict):
+        for mk in ("harvest_reconcile", "science_harvest_collect"):
+            meta = rec.get(mk)
+            if isinstance(meta, dict):
+                booked_entries.append((mk, meta))
+    for rb in (state.get("reopened_batches") or []):
+        if isinstance(rb, dict):
+            rc_map = rb.get("reconciled_actual_costs")
+            if isinstance(rc_map, dict) and isinstance(rc_map.get(rh_rk), dict):
+                booked_entries.append(("reopened_batches.reconciled_actual_costs", rc_map[rh_rk]))
+    if not booked_entries:
+        raise ValueError(
+            f"reconciled harvest for {rh_rk} is marked booked but lacks controller cost metadata; "
+            "run G sync-harvest-upgrade or audit state before archiving"
+        )
+    for label, entry in booked_entries:
+        bg = _safe_nonneg_float(entry.get("actual_gpuh"))
+        bc = _safe_nonneg_float(entry.get("cpu_seconds"))
+        if bg is None or bc is None:
+            raise ValueError(f"reconciled harvest for {rh_rk} has invalid booked cost in {label}")
+        if abs(bg - add_gpu) > 1e-6 or abs(bc - add_cpu) > 1e-3:
+            raise ValueError(
+                f"reconciled harvest for {rh_rk} was upgraded on Bridge "
+                f"(gpu={add_gpu}, cpu={add_cpu}) vs controller {label} "
+                f"(gpu={bg}, cpu={bc}); run G sync-harvest-upgrade first"
+            )
 
 
 def _trailing_engineering_streak(state, *, controller=None, area=None):

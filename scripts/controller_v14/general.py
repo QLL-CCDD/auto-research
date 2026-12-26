@@ -1317,6 +1317,9 @@ class Controller:
                 actual_f = self._safe_finite_float(rk.get("actual_gpuh"))
                 if actual_f is None or actual_f <= 0:
                     raise ValueError("reconciled_harvest requires positive finite actual_gpuh")
+                rh_actual_f = self._safe_finite_float(rh.get("actual_gpuh"))
+                if rh_actual_f is None or abs(actual_f - rh_actual_f) > 1e-6:
+                    raise ValueError("reconciled_harvest proof actual_gpuh mismatches Bridge record")
                 if "cpu_seconds" not in rh:
                     raise ValueError("reconciled_harvest proof missing explicit cpu_seconds")
                 cpu_f = self._safe_finite_float(rh["cpu_seconds"])
@@ -1697,6 +1700,9 @@ class Controller:
             actual_f = self._safe_finite_float(rk.get("actual_gpuh"))
             if actual_f is None or actual_f <= 0:
                 raise ValueError("reconciled_science_harvest requires positive finite actual_gpuh")
+            rsh_actual_f = self._safe_finite_float(rsh.get("actual_gpuh"))
+            if rsh_actual_f is None or abs(actual_f - rsh_actual_f) > 1e-6:
+                raise ValueError("reconciled_science_harvest proof actual_gpuh mismatches Bridge record")
             if "cpu_seconds" not in rsh:
                 raise ValueError("reconciled_science_harvest proof missing explicit cpu_seconds")
             cpu_f = self._safe_finite_float(rsh["cpu_seconds"])
@@ -1750,6 +1756,8 @@ class Controller:
             tp_statuses: set[str] = set()
             sum_min_gpuh = 0.0
             sum_min_cpu = 0.0
+            sum_tp_gpuh = 0.0
+            sum_tp_cpu = 0.0
             for tp in tasks_proof:
                 tid_tp = str(tp.get("task_id") or "")
                 hp = tp.get("harvest_path")
@@ -1757,6 +1765,17 @@ class Controller:
                 tp_stat = str(tp.get("harvest_status") or "").strip().lower()
                 if not tid_tp or not text(hp) or not hsha or not is_valid_science_harvest_status(tp_stat, has_science_payload=True):
                     raise ValueError("reconciled_science_harvest task proof missing valid task_id, path, sha256, or status")
+                tp_ag = self._safe_finite_float(tp.get("actual_gpuh"))
+                tp_cp = self._safe_finite_float(tp.get("cpu_seconds"))
+                tp_csrc = str(tp.get("cpu_seconds_source") or "").strip().lower()
+                if tp_ag is None or tp_ag <= 0 or tp_cp is None or tp_cp < 0:
+                    raise ValueError(f"reconciled_science_harvest task proof {tid_tp} has invalid actual_gpuh or cpu_seconds")
+                if tp_csrc not in {"reported", "wall_clock_fallback"}:
+                    raise ValueError(
+                        f"reconciled_science_harvest task proof {tid_tp} has invalid cpu_seconds_source={tp.get('cpu_seconds_source')!r}"
+                    )
+                sum_tp_gpuh += tp_ag
+                sum_tp_cpu += tp_cp
                 tp_statuses.add(tp_stat)
                 map_sha = str(sha_map.get(tid_tp) or "").lower()
                 if map_sha != hsha or (len(tasks_proof) == 1 and str(rsh.get("harvest_sha256") or "").lower() != hsha):
@@ -1852,8 +1871,11 @@ class Controller:
                 min_billed_c = (ver_s_c + sum(nr_prior_c)) if ver_s_c > 0.0 else sum(pos_w_c)
                 if min_billed_c <= 0.0:
                     raise ValueError(f"science harvest artifact {hp} lacks positive verified duration")
+                if tp_csrc == "reported" and art_cpu_s is None:
+                    raise ValueError(f"reconciled_science_harvest task proof {tid_tp} claims reported CPU without artifact CPU")
+                tp_min_cpu = art_cpu_s if (tp_csrc == "reported" and art_cpu_s is not None) else max(art_cpu_s or 0.0, min_billed_c)
                 sum_min_gpuh += max(1e-6, round(min_billed_c / 3600.0, 6))
-                sum_min_cpu += art_cpu_s if art_cpu_s is not None else min_billed_c
+                sum_min_cpu += tp_min_cpu
                 artifacts.append(art_ptr)
                 findings.append(
                     f"{hp} (host-verified done/rc=0 science harvest, status={tp_stat}, task={tid_tp})"
@@ -1862,6 +1884,14 @@ class Controller:
             if hstat != expected_agg_stat:
                 raise ValueError(
                     f"reconciled_science_harvest aggregate status={hstat!r} conflicts with task status={expected_agg_stat!r}"
+                )
+            if actual_f + 1e-6 < round(sum_tp_gpuh, 6):
+                raise ValueError(
+                    f"reconciled_science_harvest actual_gpuh ({actual_f}) under-bills task sum ({sum_tp_gpuh})"
+                )
+            if cpu_f + 1e-3 < round(sum_tp_cpu, 6):
+                raise ValueError(
+                    f"reconciled_science_harvest cpu_seconds ({cpu_f}) under-bills task sum ({sum_tp_cpu})"
                 )
             if actual_f + 1e-6 < round(sum_min_gpuh, 6):
                 raise ValueError(
@@ -1999,6 +2029,9 @@ class Controller:
                     "science_harvest_collect, or reopened_batches reconciled_actual_costs entry"
                 )
             proof_key = "reconciled_science_harvest" if is_science else "reconciled_harvest"
+            other_proof_key = "reconciled_harvest" if is_science else "reconciled_science_harvest"
+            if rk.get(other_proof_key) is not None or job.get(other_proof_key) is not None:
+                raise ValueError(f"Bridge host record carries conflicting {proof_key} and {other_proof_key}")
             old_gpu = self._safe_finite_float(meta.get("actual_gpuh"))
             old_cpu = self._safe_finite_float(meta.get("cpu_seconds"))
             if old_gpu is None or old_gpu <= 0 or old_cpu is None or old_cpu < 0:
@@ -2012,17 +2045,41 @@ class Controller:
             proof = rk.get(proof_key)
             if not isinstance(proof, dict) or proof.get("request") != request_id:
                 raise ValueError(f"Bridge host record lacks valid {proof_key}")
+            if job.get(proof_key) != proof:
+                raise ValueError(f"Bridge job {proof_key} diverges from by_request_key")
             upgrades = proof.get("legacy_alias_upgrades")
             if not isinstance(upgrades, list) or not upgrades or not all(isinstance(u, dict) for u in upgrades):
                 raise ValueError(f"Bridge {proof_key} has no legacy_alias_upgrades audit entries")
             new_gpu = self._safe_finite_float(rk.get("actual_gpuh"))
+            job_gpu = self._safe_finite_float(job.get("actual_gpuh"))
             proof_gpu = self._safe_finite_float(proof.get("actual_gpuh"))
             new_cpu = self._safe_finite_float(proof.get("cpu_seconds"))
-            if (new_gpu is None or proof_gpu is None or abs(new_gpu - proof_gpu) > 1e-6
+            if (new_gpu is None or job_gpu is None or proof_gpu is None
+                    or abs(new_gpu - proof_gpu) > 1e-6 or abs(job_gpu - new_gpu) > 1e-6
                     or new_cpu is None or new_cpu < 0):
                 raise ValueError(f"Bridge {proof_key} has invalid upgraded cost metadata")
             new_gpu_r = round(new_gpu, 6)
             new_cpu_r = round(new_cpu, 6)
+            proof_tasks = proof.get("tasks")
+            proof_tids = proof.get("task_ids")
+            if (not isinstance(proof_tasks, list) or not proof_tasks
+                    or not all(isinstance(tp_u, dict) for tp_u in proof_tasks)
+                    or not isinstance(proof_tids, list) or not proof_tids
+                    or [str(tp_u.get("task_id") or "") for tp_u in proof_tasks] != [str(t) for t in proof_tids]):
+                raise ValueError(f"Bridge {proof_key} has invalid tasks/task_ids")
+            valid_proof_tids = {str(t) for t in proof_tids}
+            sum_tp_gpu_u = 0.0
+            sum_tp_cpu_u = 0.0
+            for tp_u in proof_tasks:
+                t_ag = self._safe_finite_float(tp_u.get("actual_gpuh"))
+                t_cp = self._safe_finite_float(tp_u.get("cpu_seconds"))
+                t_cs = str(tp_u.get("cpu_seconds_source") or "").strip().lower()
+                if t_ag is None or t_ag <= 0 or t_cp is None or t_cp < 0 or t_cs not in {"reported", "wall_clock_fallback"}:
+                    raise ValueError(f"Bridge {proof_key} task has invalid cost or cpu_seconds_source")
+                sum_tp_gpu_u += t_ag
+                sum_tp_cpu_u += t_cp
+            if new_gpu_r + 1e-6 < round(sum_tp_gpu_u, 6) or new_cpu_r + 1e-3 < round(sum_tp_cpu_u, 6):
+                raise ValueError(f"Bridge {proof_key} aggregate cost under-bills task sum")
 
             # Enforce immutable prefix preservation if controller already synced earlier upgrade entries
             prev_synced_upgrades = meta.get("legacy_alias_upgrades")
@@ -2043,6 +2100,8 @@ class Controller:
                 dc_u = self._safe_finite_float(u.get("delta_cpu_seconds"))
                 if (ug0 is None or uc0 is None or ug1 is None or uc1 is None
                         or dg_u is None or dc_u is None
+                        or ug0 < 0 or uc0 < 0 or dg_u < 0 or dc_u < 0
+                        or (dg_u <= 1e-9 and dc_u <= 1e-9)
                         or ug1 + 1e-6 < ug0 or uc1 + 1e-3 < uc0
                         or abs(dg_u - round(ug1 - ug0, 6)) > 1e-6
                         or abs(dc_u - round(uc1 - uc0, 6)) > 1e-3):
@@ -2052,14 +2111,18 @@ class Controller:
                     if not isinstance(td_list, list) or not all(isinstance(td, dict) for td in td_list):
                         raise ValueError(f"legacy_alias_upgrades[{idx_u}] has malformed tasks_delta")
                     for td in td_list:
+                        td_tid = str(td.get("task_id") or "")
                         tg0 = self._safe_finite_float(td.get("previous_actual_gpuh"))
                         tg1 = self._safe_finite_float(td.get("new_actual_gpuh"))
                         tdg = self._safe_finite_float(td.get("delta_gpuh"))
                         tc0 = self._safe_finite_float(td.get("previous_cpu_seconds"))
                         tc1 = self._safe_finite_float(td.get("new_cpu_seconds"))
                         tdc = self._safe_finite_float(td.get("delta_cpu_seconds"))
-                        if (tg0 is None or tg1 is None or tdg is None
+                        if (td_tid not in valid_proof_tids
+                                or tg0 is None or tg1 is None or tdg is None
                                 or tc0 is None or tc1 is None or tdc is None
+                                or tg0 < 0 or tc0 < 0 or tdg < 0 or tdc < 0
+                                or (tdg <= 1e-9 and tdc <= 1e-9)
                                 or tg1 + 1e-6 < tg0 or tc1 + 1e-3 < tc0
                                 or abs(tdg - round(tg1 - tg0, 6)) > 1e-6
                                 or abs(tdc - round(tc1 - tc0, 6)) > 1e-3):
@@ -2079,6 +2142,8 @@ class Controller:
                 allow_verified_science_harvest=is_science,
             )
             if abs(new_gpu_r - old_gpu) <= 1e-6 and abs(new_cpu_r - old_cpu) <= 1e-3:
+                if isinstance(prev_synced_upgrades, list) and prev_synced_upgrades and upgrades != prev_synced_upgrades:
+                    raise ValueError("Bridge legacy_alias_upgrades changed without a positive cost delta")
                 return {
                     "topic": topic, "request": request_id, "idempotent": True,
                     "delta_gpuh": 0.0, "delta_cpu_seconds": 0.0, "spent": state["spent"],

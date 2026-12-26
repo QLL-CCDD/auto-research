@@ -617,11 +617,11 @@ class Bridge:
             return False
         if require_cpu and min_billed_s > 0.0:
             csrc = str(tp_cpu_source or "").strip().lower()
+            if csrc not in {"reported", "wall_clock_fallback"}:
+                return False
             if csrc == "reported" and cpu_rep is None:
                 return False
-            min_cpu_s = cpu_rep if cpu_rep is not None else min_billed_s
-            if csrc == "wall_clock_fallback":
-                min_cpu_s = max(min_cpu_s, min_billed_s)
+            min_cpu_s = cpu_rep if (csrc == "reported" and cpu_rep is not None) else max(cpu_rep or 0.0, min_billed_s)
             if tp_cpu is None or tp_cpu + 1e-3 < min_cpu_s:
                 return False
             if proof_cpu is None or proof_cpu + 1e-3 < min_cpu_s:
@@ -751,6 +751,7 @@ class Bridge:
             expected_sha=expected_sha,
             wall_s=wall_s_rh,
             settled_gpuh=row_ag_f,
+            require_positive_floor=True,
             cpu_rep=cpu_rep_rh,
             tp_cpu=tp_cpu_rh,
             proof_cpu=rh_cpu_rh,

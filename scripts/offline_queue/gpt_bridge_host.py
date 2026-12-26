@@ -3605,13 +3605,19 @@ def reconcile_harvest_actual_cost(
                     if min_billed_q_s > 0.0:
                         tp_cpu_q = p.get("cpu_seconds")
                         tp_csrc_q = str(p.get("cpu_seconds_source") or "").strip().lower()
+                        if tp_csrc_q not in ("reported", "wall_clock_fallback"):
+                            raise ValueError(
+                                f"queue sync settled task {tid} has invalid or missing cpu_seconds_source={p.get('cpu_seconds_source')!r}"
+                            )
                         if tp_csrc_q == "reported" and cpu_rep_q_s is None:
                             raise ValueError(
                                 f"queue sync settled cpu_seconds_source='reported' without reported CPU for {tid}"
                             )
-                        min_cpu_q_s = cpu_rep_q_s if cpu_rep_q_s is not None else min_billed_q_s
-                        if tp_csrc_q == "wall_clock_fallback":
-                            min_cpu_q_s = max(min_cpu_q_s, min_billed_q_s)
+                        min_cpu_q_s = (
+                            cpu_rep_q_s
+                            if (tp_csrc_q == "reported" and cpu_rep_q_s is not None)
+                            else max(cpu_rep_q_s or 0.0, min_billed_q_s)
+                        )
                         if not _is_finite_number(tp_cpu_q) or float(tp_cpu_q) + 1e-3 < min_cpu_q_s:
                             raise ValueError(
                                 f"queue sync settled cpu_seconds={tp_cpu_q!r} under-bills current CPU floor ({min_cpu_q_s}) for {tid}"
@@ -3661,6 +3667,8 @@ def reconcile_harvest_actual_cost(
                 raise ValueError(f"replay for {rk} legacy_done_null_cost missing valid promoted reply.json")
             if rep_info_r["null_cost_reply_override"] and proof_r.get("null_cost_reply_override") is not True:
                 raise ValueError(f"replay for {rk} found reply.json without null_cost_reply_override proof")
+            if proof_r.get("null_cost_reply_override") is True and not rep_info_r["null_cost_reply_override"]:
+                raise ValueError(f"replay for {rk} claims null_cost_reply_override=True without valid reply.json override")
             if proof_r.get("verified_attempt_reply_sha256") != rep_info_r["verified_attempt_reply_sha"]:
                 raise ValueError(f"replay for {rk} attempt reply.json sha256 mismatch")
             if proof_r.get("ignored_truncated_attempt_reply_sha256") != rep_info_r["ignored_truncated_attempt_sha"]:
@@ -3683,6 +3691,7 @@ def reconcile_harvest_actual_cost(
                     or not _is_finite_number(proof_cpu) or float(proof_cpu) < 0):
                 raise ValueError(f"replay for {rk} has invalid proof cost metadata")
             sum_tp_gpuh = 0.0
+            sum_tp_cpu = 0.0
             sum_r7_min_cpu = 0.0
             sum_new_min_cpu = 0.0
             tp_statuses_r: set[str] = set()
@@ -3712,6 +3721,7 @@ def reconcile_harvest_actual_cost(
                 if not _is_finite_number(tp_ag) or float(tp_ag) <= 0 or not _is_finite_number(tp_cpu) or float(tp_cpu) < 0:
                     raise ValueError(f"replay for {rk} task {tid_r} has invalid settled cost")
                 sum_tp_gpuh += float(tp_ag)
+                sum_tp_cpu += float(tp_cpu)
                 tp_s = str(tp_r.get("harvest_status") or "").strip().lower()
                 tp_statuses_r.add(tp_s)
                 hsha_r = str(tp_r.get("harvest_sha256") or "").lower()
@@ -3828,11 +3838,17 @@ def reconcile_harvest_actual_cost(
                     raise ValueError(f"replay for {rk} task {tid_r} cannot determine positive duration")
                 min_gpuh_new_r = max(1e-6, round(min_billed_new_r / 3600.0, 6))
                 tp_csrc_r = str(tp_r.get("cpu_seconds_source") or "").strip().lower()
+                if tp_csrc_r not in ("reported", "wall_clock_fallback"):
+                    raise ValueError(
+                        f"replay for {rk} task {tid_r} has invalid or missing cpu_seconds_source={tp_r.get('cpu_seconds_source')!r}"
+                    )
                 if tp_csrc_r == "reported" and cpu_rep_r is None:
                     raise ValueError(f"replay for {rk} task {tid_r} claims cpu_seconds_source='reported' without reported CPU")
-                min_cpu_new_r = cpu_rep_r if cpu_rep_r is not None else min_billed_new_r
-                if tp_csrc_r == "wall_clock_fallback":
-                    min_cpu_new_r = max(min_cpu_new_r, min_billed_new_r)
+                min_cpu_new_r = (
+                    cpu_rep_r
+                    if (tp_csrc_r == "reported" and cpu_rep_r is not None)
+                    else max(cpu_rep_r or 0.0, min_billed_new_r)
+                )
 
                 cands_r7_r = [v for v in (r7_wall_r, rem_r) if v is not None and v > 0]
                 if cands_r7_r:
@@ -3842,9 +3858,11 @@ def reconcile_harvest_actual_cost(
                 else:
                     min_billed_r7_r = 0.0
                 min_gpuh_r7_r = max(1e-6, round(min_billed_r7_r / 3600.0, 6)) if min_billed_r7_r > 0.0 else 0.0
-                min_cpu_r7_r = r7_cpu_rep_r if r7_cpu_rep_r is not None else min_billed_r7_r
-                if tp_csrc_r == "wall_clock_fallback":
-                    min_cpu_r7_r = max(min_cpu_r7_r, min_billed_r7_r)
+                min_cpu_r7_r = (
+                    r7_cpu_rep_r
+                    if (tp_csrc_r == "reported" and r7_cpu_rep_r is not None)
+                    else max(r7_cpu_rep_r or 0.0, min_billed_r7_r)
+                )
 
                 gpu_gap_alias = float(tp_ag) + 1e-6 < min_gpuh_new_r
                 cpu_gap_alias = float(tp_cpu) + 1e-3 < min_cpu_new_r
@@ -3882,7 +3900,7 @@ def reconcile_harvest_actual_cost(
                     tp_copy["billed_seconds"] = new_tp_billed
                     if wall_r is not None and (tp_r.get("wall_seconds") is None or float(tp_r.get("wall_seconds") or 0.0) < wall_r):
                         tp_copy["wall_seconds"] = wall_r
-                    if cpu_rep_r is not None and new_tp_cpu >= cpu_rep_r - 1e-6:
+                    if cpu_rep_r is not None and cpu_rep_r + 1e-3 >= min_billed_new_r and new_tp_cpu >= cpu_rep_r - 1e-6:
                         tp_copy["cpu_seconds_source"] = "reported"
                     tasks_delta.append({
                         "task_id": tid_r,
@@ -3897,6 +3915,8 @@ def reconcile_harvest_actual_cost(
 
             if float(proof_gpuh) + 1e-6 < round(sum_tp_gpuh, 6):
                 raise ValueError(f"replay for {rk} aggregate actual_gpuh ({proof_gpuh}) < task sum ({sum_tp_gpuh})")
+            if float(proof_cpu) + 1e-3 < round(sum_tp_cpu, 6):
+                raise ValueError(f"replay for {rk} aggregate cpu_seconds ({proof_cpu}) < task sum ({sum_tp_cpu})")
             if rep_info_r["reply_reported_gpu_h"] > float(proof_gpuh) + 1e-6:
                 raise ValueError(f"replay for {rk} aggregate actual_gpuh ({proof_gpuh}) under-bills reply.json gpuh ({rep_info_r['reply_reported_gpu_h']})")
             if rep_info_r["reply_reported_cpu_s"] > float(proof_cpu) + 1e-3:
