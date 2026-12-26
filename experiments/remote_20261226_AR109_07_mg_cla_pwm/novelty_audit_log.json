@@ -1,0 +1,566 @@
+{
+  "entries": [
+    {
+      "stage": "ideation",
+      "date": "2026-12-26",
+      "idea_id": "AR109-07",
+      "verdict": "YELLOW",
+      "openreview_attribution_clean": true,
+      "searchers": [
+        {
+          "name": "independent_retriever_a",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"open-loop\" \"closed-loop\" adjoint OR costate \"model-based\" \"policy gradient\" OR BPTT detach OR \"stop-gradient\" arxiv"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "(\"tangent space\" OR \"manifold\") (\"gradient projection\" OR \"projected\") backpropagation (\"latent dynamics\" OR \"world model\" OR \"reinforcement learning\") arxiv"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "BPTT \"exploding gradients\" (\"first-order\" OR \"analytic\") (\"policy optimization\" OR \"model-based RL\") (\"contraction\" OR \"eigenvalue\" OR \"spectral\" OR \"non-expansive\") arxiv"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"2407.02466\" OR \"Policy Learning with Large World Models\" PWM \"detach\" OR \"TD-MPC2\" OR \"SimNorm\""
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "(\"2204.07137\" SHAC) OR (\"2405.17784\" AHAC) OR (\"SAPO\" \"analytic policy\" differentiable) arxiv"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "(\"2005.08068\" MAAC) OR (\"Stochastic Value Gradients\" SVG) OR (\"Dreamer\" \"latent imagination\" \"policy gradient\" bias OR exploding) arxiv"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "exploding or biased analytical first-order policy gradients through learned world models or differentiable simulation arXiv"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "detaching actor inputs or stop-gradient in imagined rollouts open-loop vs closed-loop costate adjoint bias model-based RL arXiv"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "off-manifold gradients latent manifold tangent projection SimNorm TD-MPC2 2310.16828 differentiable policy optimization arXiv"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "ICLR 2025 ICML 2025 NeurIPS 2025 ICLR 2026 ICML 2026 differentiable world model policy optimization analytic policy gradients"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "CoRL RSS ICLR ICML 2024 2025 2026 first-order model-based reinforcement learning gradient gating adjoint stabilization"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "(\"PWM\" AND \"SHAC\" AND \"TD-MPC2\") 2407.02466 2204.07137 2310.16828 differentiable world model"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "(\"MB-MIX\" AND \"DMO\" AND \"Dream-MPC\") differentiable world model policy optimization 2025 2026"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "(\"DeepMind Control\" AND \"differentiable\" AND \"world model\" AND \"policy gradient\") 2611.27648 2611.39503"
+            }
+          ]
+        },
+        {
+          "name": "independent_retriever_b",
+          "queries": [
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"stop-gradient\" OR \"detach\" \"actor\" \"world model\" OR \"model-based\" BPTT OR \"first-order\" arXiv"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"open-loop\" \"closed-loop\" \"adjoint\" OR \"costate\" OR \"backpropagation through time\" \"reinforcement learning\" OR \"world model\" arXiv"
+            },
+            {
+              "category": "Q1_de_embodied",
+              "query": "\"differentiable simulator\" OR \"differentiable world model\" \"gradient\" (\"manifold\" OR \"contraction\" OR \"Lyapunov\" OR \"adjoint\") arXiv"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"Policy Learning with Large World Models\" OR \"Policy Learning with Multi-Task World Models\" \"detach\" OR \"gradient\" OR \"horizon\" arXiv"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"SimNorm\" \"gradient\" OR \"tangent\" \"TD-MPC2\" OR \"PWM\" arXiv"
+            },
+            {
+              "category": "Q2_model_module",
+              "query": "\"analytical policy gradient\" OR \"first-order policy\" \"world model\" (\"clipping\" OR \"gating\" OR \"stabiliz\" OR \"exploding\") arXiv"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"off-manifold\" \"gradient\" \"world model\" OR \"latent dynamics\" \"policy\" arXiv"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"tangent\" \"projection\" OR \"subspace\" \"gradient\" \"world model\" OR \"model-based RL\" arXiv"
+            },
+            {
+              "category": "Q3_headline_paraphrase",
+              "query": "\"RetraQ\" OR \"manifold-constrained\" \"tangent\" \"gradient\" reinforcement learning arXiv"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "site:openreview.net (\"world model\" OR \"differentiable simulation\") (\"BPTT\" OR \"first-order\" OR \"adjoint\") (\"detach\" OR \"manifold\" OR \"gating\" OR \"clipping\")"
+            },
+            {
+              "category": "Q4_openreview",
+              "query": "site:openreview.net (\"PWM\" OR \"SHAC\" OR \"AHAC\" OR \"SAPO\" OR \"DMO\" OR \"DRILL\") policy gradient world model"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "\"2611.27648\" OR \"2611.39503\" OR \"2610.41654\" OR \"2611.39343\" OR \"2611.41771\" world model policy gradient"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "(\"SuperMimic\" AND \"Trust What Repeats\" AND \"BlinkMimic\") differentiable world model BPTT"
+            },
+            {
+              "category": "Q5_corpus_triplet",
+              "query": "(\"ObjMimic\" AND \"TGI\" AND \"PWM\") differentiable world model gradient gate"
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "arxiv_id": "2407.02466",
+          "canonical_id": "arXiv:2407.02466",
+          "title": "PWM: Policy Learning with Multi-Task World Models",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2024-07-02",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Direct target substrate (PWM, ICLR 2025): trains continuous-control policies via first-order gradients through SimNorm TD-MPC2 world models, but silently hardcodes detach=True across all 5 YAML configs and pedagogical/double_pendulum.py without disclosing or solving the open-loop vs off-manifold closed-loop adjoint dilemma.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2407.02466"
+        },
+        {
+          "arxiv_id": "2611.27648",
+          "canonical_id": "arXiv:2611.27648",
+          "title": "Trust What Repeats: Capped World-Model Policy Gradients for Humanoid Motion Tracking",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-11-20",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Trust What Repeats (Nov 2026) caps isotropic rollout-level action-gradient norms at 10x batch median in physical humanoid world-model BPTT; MG-CLA resolves open-loop vs closed-loop actor(z) detachment via directional SimNorm + transition-tangent projection U_r and per-step feedback-acceptance gating, and includes 2611.27648 as mandatory baseline Veto1g.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.27648"
+        },
+        {
+          "arxiv_id": "2611.39503",
+          "canonical_id": "arXiv:2611.39503",
+          "title": "$\\nabla$PO: Ultra-Efficient Policy Optimization Through Environment Gradients",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-11-29",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Nabla-PO (Nov 2026) applies per-step batch-median-relative scalar gradient clipping inside analytic environment/world-model BPTT; MG-CLA performs directional transition-tangent projection U_r + SimNorm block-centering on the policy-feedback costate branch and benchmarks directly against per-step median clipping (mandatory gatekeeper Veto1f_z).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.39503"
+        },
+        {
+          "arxiv_id": "2611.39343",
+          "canonical_id": "arXiv:2611.39343",
+          "title": "Amortizing Object-Trajectory Tracking with a Differentiable Contact World Model",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-11-29",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "ObjMimic (Nov 2026) learns a contact-transition reliability gate rho_t inside 3D contact-patch world-model BPTT; MG-CLA is parameter-free, diagnoses actor(z.detach()) open-loop adjoint explosion in SimNorm latent world models, and uses directional transition-tangent projection U_r + closed-form slack-preserving non-expansive gating.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.39343"
+        },
+        {
+          "arxiv_id": "2611.32148",
+          "canonical_id": "arXiv:2611.32148",
+          "title": "RetraQ: Manifold-Constrained Critic Guidance for Flow Policies in RL",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-11-24",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "RetraQ (Nov 2026) performs single-step action-space critic gradient tangent filtering via flow-model Jacobians in model-free RL; MG-CLA operates on multi-step reverse-mode latent-state BPTT adjoints inside world models using online transition-tangent subspaces U_r and closed-loop feedback gating.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.32148"
+        },
+        {
+          "arxiv_id": "2609.33169",
+          "canonical_id": "arXiv:2609.33169",
+          "title": "When Does Backpropagating Through Policy Memory Matter? Separating Representation Credit from Closed-Loop Credit",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-09-27",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Li et al. (Sep 2026) analyzes TBPTT stop-gradients separating recurrent policy memory credit from closed-loop physical credit in differentiable quadrotor physics; MG-CLA diagnoses Markov latent-state actor(z.detach()) open-loop costate bias in overparameterized SimNorm world models and fixes off-manifold closed-loop feedback.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2609.33169"
+        },
+        {
+          "arxiv_id": "2610.41654",
+          "canonical_id": "arXiv:2610.41654",
+          "title": "$\\nabla$Mimic: Ultra-Efficient Humanoid Control with Differentiable Simulation",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-10-30",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "Nabla-Mimic (Oct 2026) applies per-step median-relative scalar clipping in exact differentiable humanoid physics; lacks latent world-model manifold projection U_r or open/closed-loop adjoint analysis.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.41654"
+        },
+        {
+          "arxiv_id": "2611.41771",
+          "canonical_id": "arXiv:2611.41771",
+          "title": "Terrain-Grounded Imagination: A Recipe for Training Perceptive Legged Locomotion through a World Model",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-11-30",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "TGI (Nov 2026) detaches world-model BPTT gradients at static 3D terrain edges in perceptive legged locomotion; domain-specific foothold mask rather than continuous latent transition-tangent projection and closed-loop feedback gating.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.41771"
+        },
+        {
+          "arxiv_id": "2509.00215",
+          "canonical_id": "arXiv:2509.00215",
+          "title": "First Order Model-Based RL through Decoupled Backpropagation",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2025-08-29",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "DMO (CoRL 2025) decouples real-simulator forward rollouts from learned-model backward passes; still faces the exact same open-loop vs closed-loop adjoint choice in its backward pass and does not project onto latent transition tangent subspaces.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2509.00215"
+        },
+        {
+          "arxiv_id": "2503.01178",
+          "canonical_id": "arXiv:2503.01178",
+          "title": "Differentiable Information Enhanced Model-Based Reinforcement Learning",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2025-03-03",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "MB-MIX (2025) applies 2nd-order Sobolev world-model Jacobian matching and mixed truncated horizon lengths; MG-CLA is strictly 1st-order (zero grad(jvp)) and fixes reverse-mode closed-loop adjoint geometry directly.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2503.01178"
+        },
+        {
+          "arxiv_id": "2407.10648",
+          "canonical_id": "arXiv:2407.10648",
+          "title": "Back to Newton's Laws: Learning Vision-based Agile Flight via Differentiable Physics",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2024-07-15",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "DiffPhysDrone (2024) applies fixed scalar exponential temporal gradient decay inside analytical drone physics BPTT; included as Veto1h baseline and dominated by directional transition-tangent projection + adaptive feedback gating.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2407.10648"
+        },
+        {
+          "arxiv_id": "2405.17784",
+          "canonical_id": "arXiv:2405.17784",
+          "title": "Adaptive Horizon Actor-Critic for Policy Learning in Contact-Rich Differentiable Simulation",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2024-05-28",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "AHAC (ICML 2024) adaptively truncates rollout horizon before stiff contacts in differentiable physics simulators rather than gating closed-loop policy feedback on overparameterized latent manifolds.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2405.17784"
+        },
+        {
+          "arxiv_id": "2412.12089",
+          "canonical_id": "arXiv:2412.12089",
+          "title": "Stabilizing Reinforcement Learning in Differentiable Multiphysics Simulation",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2024-12-16",
+          "overlap_level": "medium",
+          "cited": true,
+          "delta_boundary": "SAPO (ICLR 2025 Spotlight) stabilizes differentiable multiphysics RL via max-entropy regularization and targeted contact stop-gradients without latent-manifold tangent projection or open/closed-loop costate analysis.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2412.12089"
+        },
+        {
+          "arxiv_id": "2602.06219",
+          "canonical_id": "arXiv:2602.06219",
+          "title": "Coupled Local and Global World Models for Efficient First Order RL",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-02-05",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Coupled Local and Global WMs (Feb 2026) pairs a global diffusion WM forward pass with a local latent backward surrogate without modifying closed-loop reverse-mode adjoint geometry.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2602.06219"
+        },
+        {
+          "arxiv_id": "2610.28480",
+          "canonical_id": "arXiv:2610.28480",
+          "title": "SuperMimic: Scaling Humanoid Whole-Body Control with One Differentiable World Model",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-10-20",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SuperMimic (Oct 2026) trains humanoid motion trackers via short-horizon BPTT through a differentiable world model without analyzing actor(z.detach()) or manifold-projected adjoints.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.28480"
+        },
+        {
+          "arxiv_id": "2611.16422",
+          "canonical_id": "arXiv:2611.16422",
+          "title": "BlinkMimic: Training a Humanoid Motion Tracker in Minutes on a Single GPU",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-11-12",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "BlinkMimic (Nov 2026) accelerates SuperMimic-style BPTT via Muon optimizer and failure-directed resets; orthogonal to open/closed-loop adjoint projection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2611.16422"
+        },
+        {
+          "arxiv_id": "2610.30814",
+          "canonical_id": "arXiv:2610.30814",
+          "title": "DRILL: Training World Models to Improve Policies, Not Predict Pixels",
+          "venue": "arXiv (cs.CV)",
+          "primary_category": "cs.CV",
+          "published": "2026-10-22",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "DRILL (Oct 2026) uses bilevel meta-gradients to retrain pixel world models for policy improvement rather than gating reverse-mode actor BPTT adjoints in SimNorm latent spaces.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.30814"
+        },
+        {
+          "arxiv_id": "2610.14564",
+          "canonical_id": "arXiv:2610.14564",
+          "title": "Chunk-wise Model-based Policy Optimization",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-10-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "CMPO (Oct 2026) avoids multi-step recurrent BPTT via chunk-wise prediction rather than resolving step-wise closed-loop adjoint stability.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2610.14564"
+        },
+        {
+          "arxiv_id": "2605.04568",
+          "canonical_id": "arXiv:2605.04568",
+          "title": "Dream-MPC: Gradient-Based Model Predictive Control with Latent Imagination",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-05-06",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Dream-MPC (May 2026) optimizes open-loop action plans online via latent gradients rather than amortized closed-loop policy BPTT in PWM.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2605.04568"
+        },
+        {
+          "arxiv_id": "2603.23393",
+          "canonical_id": "arXiv:2603.23393",
+          "title": "Rectify, Don't Regret: On-Policy Closed-Loop Training for Multimodal Trajectory Prediction",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2026-03-24",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Rectify, Don't Regret (Mar 2026) studies stop-gradients across closed-loop trajectory prediction rollouts rather than RL LQR costate stability or latent-manifold adjoint gating.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2603.23393"
+        },
+        {
+          "arxiv_id": "2604.18161",
+          "canonical_id": "arXiv:2604.18161",
+          "title": "Does \"Do Differentiable Simulators Give Better Policy Gradients?\" Give Better Policy Gradients?",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-04-20",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "ICLR 2026 study on discontinuous-simulator analytic policy gradient variance control (DDCG/IVW-H); orthogonal to SimNorm latent-manifold closed-loop feedback projection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2604.18161"
+        },
+        {
+          "arxiv_id": "2512.09929",
+          "canonical_id": "arXiv:2512.09929",
+          "title": "Closing the Train-Test Gap in World Models for Gradient-Based Planning",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2025-12-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Closing the Train-Test Gap (Dec 2025) mitigates OOD world-model planning via adversarial world-model data synthesis rather than reverse-mode policy adjoint tangent projection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2512.09929"
+        },
+        {
+          "arxiv_id": "2602.00475",
+          "canonical_id": "arXiv:2602.00475",
+          "title": "Parallel Stochastic Gradient-Based Planning for World Models",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2026-01-31",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Parallel Stochastic Gradient-Based Planning (Feb 2026) optimizes open-loop trajectories with soft dynamics constraints rather than amortized closed-loop policy BPTT.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2602.00475"
+        },
+        {
+          "arxiv_id": "2508.05941",
+          "canonical_id": "arXiv:2508.05941",
+          "title": "Latent Policy Barrier: Learning Robust Visuomotor Policies by Staying In-Distribution",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2025-08-08",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Latent Policy Barrier (Aug 2025) uses inference-time CBF state steering in imitation learning rather than training-time reverse-mode BPTT adjoint gating.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2508.05941"
+        },
+        {
+          "arxiv_id": "2402.05290",
+          "canonical_id": "arXiv:2402.05290",
+          "title": "Do Transformer World Models Give Better Policy Gradients?",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2024-02-07",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Do Transformer World Models Give Better Policy Gradients (2024) studies architectural gradient routing in transformer WMs rather than actor(z.detach()) open-loop bias or tangent projection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2402.05290"
+        },
+        {
+          "arxiv_id": "2310.16828",
+          "canonical_id": "arXiv:2310.16828",
+          "title": "TD-MPC2: Scalable, Robust World Models for Continuous Control",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2023-10-25",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "TD-MPC2 (ICLR 2024): introduces the SimNorm simplex latent world-model backbone used in PWM/MG-CLA, but trains policies via 1-step Q maximization and MPPI rather than multi-step BPTT.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2310.16828"
+        },
+        {
+          "arxiv_id": "2204.07137",
+          "canonical_id": "arXiv:2204.07137",
+          "title": "Accelerated Policy Learning with Parallel Differentiable Simulation",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2022-04-14",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SHAC (ICLR 2022): foundational short-horizon closed-loop analytic actor-critic in exact differentiable physics (no detach=True, no overparameterized latent nullspace).",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2204.07137"
+        },
+        {
+          "arxiv_id": "2202.00817",
+          "canonical_id": "arXiv:2202.00817",
+          "title": "Do Differentiable Simulators Give Better Policy Gradients?",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2022-02-02",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Suh et al. (ICML 2022): analyzes first-order vs zeroth-order policy gradients in nonsmooth differentiable simulators, orthogonal to latent-manifold closed-loop adjoints.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2202.00817"
+        },
+        {
+          "arxiv_id": "2111.05803",
+          "canonical_id": "arXiv:2111.05803",
+          "title": "Gradients are Not All You Need",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2021-11-10",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Metz et al. (2021): general study of chaotic unrolled differentiation gradients, orthogonal to SimNorm transition-tangent closed-loop gating.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2111.05803"
+        },
+        {
+          "arxiv_id": "2005.08068",
+          "canonical_id": "arXiv:2005.08068",
+          "title": "Model-Augmented Actor-Critic: Backpropagating through Paths",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2020-05-16",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "MAAC (ICLR 2020): foundational pathwise model-based actor-critic backpropagating closed-loop through learned dynamics without latent tangent projection or feedback gating.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/2005.08068"
+        },
+        {
+          "arxiv_id": "1912.01603",
+          "canonical_id": "arXiv:1912.01603",
+          "title": "Dream to Control: Learning Behaviors by Latent Imagination",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2019-12-03",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "Dreamer (ICLR 2020): foundational latent-imagination analytic actor-critic on RSSMs without SimNorm transition-tangent adjoint projection.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1912.01603"
+        },
+        {
+          "arxiv_id": "1910.04142",
+          "canonical_id": "arXiv:1910.04142",
+          "title": "Imagined Value Gradients: Model-Based Policy Optimization with Transferable Latent Dynamics Models",
+          "venue": "arXiv (cs.RO)",
+          "primary_category": "cs.RO",
+          "published": "2019-10-09",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "IVG (2019): foundational imagined value gradients through latent dynamics without open/closed-loop detachment analysis or manifold gating.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1910.04142"
+        },
+        {
+          "arxiv_id": "1510.09142",
+          "canonical_id": "arXiv:1510.09142",
+          "title": "Learning Continuous Control Policies by Stochastic Value Gradients",
+          "venue": "arXiv (cs.LG)",
+          "primary_category": "cs.LG",
+          "published": "2015-10-30",
+          "overlap_level": "low",
+          "cited": true,
+          "delta_boundary": "SVG (NeurIPS 2015): foundational reparameterized pathwise value gradients in continuous control.",
+          "g36_verified": true,
+          "url": "https://arxiv.org/abs/1510.09142"
+        }
+      ]
+    }
+  ]
+}
