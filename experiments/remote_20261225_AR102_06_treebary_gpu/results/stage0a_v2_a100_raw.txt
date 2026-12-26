@@ -1,0 +1,73 @@
+[Stage-0a A100] Device: NVIDIA A100-SXM4-80GB, torch=2.8.0+cu128, dtype=float64
+[Stage-0a A100] Loaded offline CPU HiGHS references: ['gate0_bunny_3d_K5_m128_W2sq', 'gate0_bunny_3d_K5_m128_W1', 'gate0_cifar100_nonsq_2sc_m128_n64', 'bunny_3d_K10_m1024_W2sq', 'bunny_3d_K10_m4096_W2sq', 'bunny_3d_K10_m4096_W1', 'cifar100_tree_4sc_m2048_n500_d64', 'grid2d_K10_64x64_m4096_W2sq']
+
+================ SECTION 0: GATE-0 PATCH EXACTNESS CHECKS ================
+W1226 09:44:20.928000 358395 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+W1226 09:44:20.928000 358395 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+  [Gate-0] gate0_bunny_3d_K5_m128_W2sq        | conv=False | it=40000 | wall=3.82s | sum_u_max=5.90e-17 | ub_err_vs_HiGHS=3.278643724569097e-09 | lb-opt=-1.1959583923887296e-08 | |E|/BFS=1.61x
+  [Gate-0] gate0_bunny_3d_K5_m128_W1          | conv=False | it=40000 | wall=3.77s | sum_u_max=6.77e-17 | ub_err_vs_HiGHS=8.452124644620085e-08 | lb-opt=-2.2701516624867857e-08 | |E|/BFS=1.37x
+  [Gate-0] gate0_cifar100_nonsq_2sc_m128_n64  | conv=True | it= 5200 | wall=1.18s | sum_u_max=6.94e-18 | ub_err_vs_HiGHS=4.1550096696596484e-13 | lb-opt=-6.068062718966871e-12 | |E|/BFS=2.89x
+
+================ SECTIONS 1-3: STAGE-0a A100 FP64 DUEL MATRIX ================
+
+[Stage-0a | Suite1_3D_PointCloud] bunny_3d_K10_m1024_W2sq | E=10, V_int=1, V_leaf=10, d=3, dense_vars=10,485,760, BFS=20,470
+  TreeBary_GPU       | conv=True  | wall=  3.61s (coarse=0.00s, pdhg= 2.43s, price= 0.56s) | it=30560 | rnd=14 | gap=2.41e-08 | p_l1=9.87e-07 | |E|/BFS=2.88x (pk 18.21x) | ev=336113 lock=0 | VRAM=0.08GB
+  Veto1b_SingleLevel | conv=True  | wall=  3.56s (pdhg= 2.65s, price= 0.52s) | it=29920 | rnd=12 | gap=2.41e-08 | p_l1=9.95e-07 | |E|/BFS=2.07x (pk 17.89x) | VRAM=0.07GB
+  Veto1b_Static      | conv=False | wall= 42.50s (ruiz=38.17s, pdhg= 3.69s, price= 0.61s) | it=40000 | rnd=14 | gap=1.42e-07 | p_l1=5.27e-06 | |E|/BFS=19.19x (pk 19.19x) | VRAM=0.09GB
+  Veto1a_FlashIBP    | to=False | wall=  2.10s | eps=1e-04 | eps0_gap=4.56e-04 | leaf_l1=6.95e-03 | nnz/BFS=21.0x (4.10%) | VRAM=0.08GB
+  ==> Speedup TreeBary_GPU vs Veto1b_Static: 11.78x (vs SingleLevel: 0.99x)
+
+[Stage-0a | Suite1_3D_PointCloud] bunny_3d_K10_m4096_W2sq | E=10, V_int=1, V_leaf=10, d=3, dense_vars=167,772,160, BFS=81,910
+  TreeBary_GPU       | conv=False | wall= 15.13s (coarse=0.62s, pdhg=10.74s, price= 2.36s) | it=50000 | rnd=28 | gap=9.88e-08 | p_l1=9.20e-06 | |E|/BFS=4.51x (pk 33.70x) | ev=2603415 lock=0 | VRAM=0.46GB
+  Veto1b_SingleLevel | conv=False | wall= 14.40s (pdhg=10.23s, price= 2.84s) | it=50000 | rnd=32 | gap=3.43e-08 | p_l1=1.97e-06 | |E|/BFS=4.55x (pk 39.80x) | VRAM=0.55GB
+  Veto1b_Static      | conv=False | wall= 21.22s (ruiz=2.42s, pdhg=16.36s, price= 2.35s) | it=50000 | rnd=27 | gap=2.86e-06 | p_l1=7.46e-05 | |E|/BFS=48.58x (pk 48.58x) | VRAM=0.74GB
+  Veto1a_FlashIBP    | to=False | wall=  8.56s | eps=1e-04 | eps0_gap=5.92e-04 | leaf_l1=6.67e-03 | nnz/BFS=72.3x (3.53%) | VRAM=0.09GB
+  ==> Speedup TreeBary_GPU vs Veto1b_Static: 1.40x (vs SingleLevel: 0.95x)
+
+[Stage-0a | Suite1_3D_W1_NonQuad] bunny_3d_K10_m4096_W1 | E=10, V_int=1, V_leaf=10, d=3, dense_vars=167,772,160, BFS=81,910
+  TreeBary_GPU       | conv=False | wall= 15.90s (coarse=0.71s, pdhg=10.60s, price= 3.27s) | it=50000 | rnd=32 | gap=1.59e-03 | p_l1=6.01e-06 | |E|/BFS=14.41x (pk 32.35x) | ev=1599255 lock=94 | VRAM=0.45GB
+  Veto1b_SingleLevel | conv=False | wall= 12.98s (pdhg= 9.86s, price= 2.39s) | it=50000 | rnd=25 | gap=1.02e-07 | p_l1=3.71e-06 | |E|/BFS=7.79x (pk 33.59x) | VRAM=0.47GB
+  Veto1b_Static      | conv=False | wall= 23.95s (ruiz=2.05s, pdhg=17.74s, price= 4.10s) | it=50000 | rnd=32 | gap=3.51e-06 | p_l1=4.64e-04 | |E|/BFS=40.33x (pk 40.33x) | VRAM=0.63GB
+  Veto1a_FlashIBP    | to=False | wall= 14.45s | eps=1e-04 | eps0_gap=-1.46e-02 | leaf_l1=1.12e-01 | nnz/BFS=25.0x (1.22%) | VRAM=0.08GB
+  ==> Speedup TreeBary_GPU vs Veto1b_Static: 1.51x (vs SingleLevel: 0.82x)
+
+[Stage-0a | Suite1_3D_PointCloud] bunny_3d_K10_m8192_W2sq | E=10, V_int=1, V_leaf=10, d=3, dense_vars=671,088,640, BFS=163,830
+  TreeBary_GPU       | conv=False | wall= 37.78s (coarse=2.66s, pdhg=25.66s, price= 7.05s) | it=50000 | rnd=32 | gap=5.08e-04 | p_l1=2.42e-04 | |E|/BFS=16.23x (pk 39.42x) | ev=4401455 lock=5038 | VRAM=1.08GB
+  Veto1b_SingleLevel | conv=False | wall= 36.51s (pdhg=28.25s, price= 6.74s) | it=50000 | rnd=32 | gap=5.93e-04 | p_l1=1.03e-03 | |E|/BFS=24.44x (pk 53.32x) | VRAM=1.43GB
+  Veto1b_Static      | conv=False | wall= 41.60s (ruiz=3.41s, pdhg=31.39s, price= 6.58s) | it=50000 | rnd=32 | gap=4.05e-02 | p_l1=2.20e-03 | |E|/BFS=61.89x (pk 61.89x) | VRAM=1.87GB
+  Veto1a_FlashIBP    | to=False | wall= 24.56s | eps=1e-04 | eps0_gap=7.80e-04 | leaf_l1=5.68e-03 | nnz/BFS=134.5x (3.28%) | VRAM=0.09GB
+  ==> Speedup TreeBary_GPU vs Veto1b_Static: 1.10x (vs SingleLevel: 0.97x)
+
+[Stage-0a | Suite2_TreeMMOT_NonSq] cifar100_tree_4sc_m2048_n500_d64 | E=24, V_int=5, V_leaf=20, d=64, dense_vars=37,257,216, BFS=67,320
+  TreeBary_GPU       | conv=False | wall=  7.02s (coarse=1.13s, pdhg= 3.78s, price= 1.60s) | it=50000 | rnd=14 | gap=4.06e-08 | p_l1=2.18e-06 | |E|/BFS=3.20x (pk 5.73x) | ev=171275 lock=0 | VRAM=0.33GB
+  Veto1b_SingleLevel | conv=False | wall=  7.09s (pdhg= 4.46s, price= 1.83s) | it=50000 | rnd=15 | gap=5.76e-08 | p_l1=1.28e-05 | |E|/BFS=3.22x (pk 16.24x) | VRAM=0.39GB
+  Veto1b_Static      | conv=False | wall= 10.11s (ruiz=0.40s, pdhg= 7.62s, price= 1.97s) | it=50000 | rnd=16 | gap=4.37e-08 | p_l1=8.44e-06 | |E|/BFS=16.55x (pk 16.55x) | VRAM=0.43GB
+  Veto1a_FlashIBP    | to=False | wall= 13.47s | eps=1e-04 | eps0_gap=1.27e-03 | leaf_l1=2.00e-02 | nnz/BFS=9.9x (1.79%) | VRAM=0.28GB
+  ==> Speedup TreeBary_GPU vs Veto1b_Static: 1.44x (vs SingleLevel: 1.01x)
+
+[Stage-0a | Suite2_TreeMMOT_NonSq] cifar100_tree_20sc_m4096_n500_d64 | E=120, V_int=21, V_leaf=100, d=64, dense_vars=540,344,320, BFS=623,320
+  TreeBary_GPU       | conv=False | wall= 48.64s (coarse=19.22s, pdhg=13.35s, price=11.80s) | it=50000 | rnd=13 | gap=4.66e-09 | p_l1=2.07e-06 | |E|/BFS=2.95x (pk 6.25x) | ev=2058140 lock=0 | VRAM=0.79GB
+  Veto1b_SingleLevel | conv=False | wall= 36.26s (pdhg=17.16s, price=14.33s) | it=50000 | rnd=15 | gap=1.11e-08 | p_l1=2.24e-06 | |E|/BFS=3.45x (pk 16.81x) | VRAM=1.77GB
+  Veto1b_Static      | conv=False | wall= 53.33s (ruiz=2.56s, pdhg=34.71s, price=15.14s) | it=50000 | rnd=16 | gap=6.98e-08 | p_l1=9.38e-06 | |E|/BFS=17.82x (pk 17.82x) | VRAM=2.20GB
+  Veto1a_FlashIBP    | to=True  | wall= 60.81s | eps=1e-03 | eps0_gap=2.14e-01 | leaf_l1=2.62e-06 | nnz/BFS=852.6x (98.35%) | VRAM=0.29GB
+  ==> Speedup TreeBary_GPU vs Veto1b_Static: 1.10x (vs SingleLevel: 0.75x)
+
+[Stage-0a | Suite3_2DGrid_Boundary] grid2d_K10_64x64_m4096_W2sq | E=10, V_int=1, V_leaf=10, d=2, dense_vars=167,772,160, BFS=81,910
+  TreeBary_GPU       | conv=False | wall= 15.47s (coarse=1.00s, pdhg=10.35s, price= 2.81s) | it=50000 | rnd=32 | gap=2.49e-03 | p_l1=4.07e-04 | |E|/BFS=25.73x (pk 32.71x) | ev=997430 lock=22 | VRAM=0.54GB
+  Veto1b_SingleLevel | conv=False | wall= 17.42s (pdhg=13.22s, price= 2.63s) | it=50000 | rnd=32 | gap=3.37e-03 | p_l1=9.74e-04 | |E|/BFS=39.69x (pk 45.35x) | VRAM=0.70GB
+  Veto1b_Static      | conv=False | wall= 19.20s (ruiz=1.75s, pdhg=14.77s, price= 2.58s) | it=50000 | rnd=32 | gap=2.63e-02 | p_l1=2.43e-03 | |E|/BFS=57.55x (pk 57.55x) | VRAM=0.95GB
+  Veto1a_FlashIBP    | to=False | wall=  7.25s | eps=1e-04 | eps0_gap=1.05e-03 | leaf_l1=6.33e-03 | nnz/BFS=78.4x (3.83%) | VRAM=0.15GB
+  ==> Speedup TreeBary_GPU vs Veto1b_Static: 1.24x (vs SingleLevel: 1.13x)
+
+[Stage-0a | Suite1_Ultra_OOM_Breaker] bunny_3d_K20_m16384_W2sq_ULTRA | E=20, V_int=1, V_leaf=20, d=3, dense_vars=5,368,709,120, BFS=655,340
+  TreeBary_GPU       | conv=False | wall=147.60s (coarse=13.02s, pdhg=119.50s, price=13.61s) | it=50000 | rnd=32 | gap=9.33e-04 | p_l1=1.34e-02 | |E|/BFS=56.94x (pk 106.20x) | ev=34004184 lock=0 | VRAM=10.79GB
+  Veto1b_Static      | conv=False | wall=153.23s (ruiz=12.96s, pdhg=126.01s, price=13.95s) | it=50000 | rnd=32 | gap=1.23e-01 | p_l1=4.93e-03 | |E|/BFS=104.12x (pk 104.12x) | VRAM=12.37GB
+  Veto1a_FlashIBP    | to=False | wall= 63.90s | eps=1e-04 | eps0_gap=1.66e-03 | leaf_l1=7.86e-03 | nnz/BFS=459.6x (5.61%) | VRAM=0.19GB
+Traceback (most recent call last):
+  File "/home/ma-user/qll/ar-exp/AR102-06/run_stage0a_a100.py", line 388, in <module>
+    main()
+  File "/home/ma-user/qll/ar-exp/AR102-06/run_stage0a_a100.py", line 364, in main
+    _run_duel_case(
+  File "/home/ma-user/qll/ar-exp/AR102-06/run_stage0a_a100.py", line 195, in _run_duel_case
+    f"  ==> Speedup TreeBary_GPU vs Veto1b_Static: {speedup_vs_static:.2f}x "
+TypeError: unsupported format string passed to NoneType.__format__
