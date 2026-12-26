@@ -1,0 +1,58 @@
+{
+  "id": "AR109-04",
+  "slug": "miso_td_jepa",
+  "lane": "AR109",
+  "track": "jepa_wm_transfer",
+  "date": "2026-12-26",
+  "title": "MISO-TD-JEPA: Matryoshka Isotropic Successor Representations and Prefix-GCV Inference for High-Dimensional Zero-Shot Offline Reinforcement Learning",
+  "brief": {
+    "loss": "First-hand strict-FP32 experiments on zero-flow deterministic TD3+BC TD-JEPA (arXiv:2510.00739, ICLR 2026 Oral, facebookresearch/td_jepa/metamotivo/agents/td_jepa/agent.py, AR109-03 Phase 0 @ bd970d08 on OGBench cube-single-play-v0) demonstrated that compact d_psi=50 representations irreversibly discard localized manipulation information (Val R^2=0.0303, Prec@2%=0.122, K1 SR=16.0%, unrecoverable by post-hoc frozen-psi nonlinear lifts: +0.78-1.15% MSE drop), whereas scaling learned dimensionality to D=512 unlocks 4.34x higher sparse Val R^2 (0.1315) and 2.56x Prec@2% (0.312) in 25k steps yet collapses end-to-end due to four coupled scaling pathologies: (1) B=256 < D=512 batch Gram _orth_loss rank deficiency (agent.py:L265-270: rank=256/512, cond=inf, ema_cond=17,590 vs 18.62); (2) sqrt(D) norm scaling inflating TD/Q loss 10.24x over O(1) TD3+BC while naive unit-norm shrinks _orth_loss 262,144x; (3) Primal-Dual Spectral Inversion between goal prompts (83.4% top-50 energy) and test-time ridge (95.6% bottom-462 energy, max_cos=0.151) or 10^4x noise amplification under scale_train_goals=True (agent.py:L165-168); and (4) high-dimensional uniform-z signal dilution (arXiv:2604.25496 Prop. 4.1) plus 10.51x dense/few-shot overfitting (Val R^2=-2.56 on noisy linear and 0.203 on smooth dense rewards even under flat GCV Ridge).",
+    "prior": "TD-JEPA (Bagatella et al., ICLR 2026 Oral, arXiv:2510.00739); Sparse-TD-JEPA (Nakshbandi et al., ICLR 2027, arXiv:2610.14400); Improving Zero-Shot Offline RL via Behavioral Task Sampling / BTS (Bendib et al., ICML 2026, arXiv:2604.25496); Stable Deep Reinforcement Learning via Isotropic Gaussian Representations / SIGReg-RL (Pasand et al., ICML 2026 Spotlight, arXiv:2602.19373); Optimistic Task Inference for Behavior Foundation Models / OpTI-BFM (Rupf et al., ICLR 2026 Oral, arXiv:2510.20264); Matryoshka World Models (ICLR 2027); NestedWM (OpenReview preprint, non-accepted); Task Inference Beyond Least Squares / BLS (Tu et al., ICLR 2027, arXiv:2610.05350); Regularized Latent Dynamics Prediction / RLDP (Jajoo et al., ICLR 2026, arXiv:2603.15857); Zero-Shot Off-Policy Learning / ZOL (Asadulaev et al., ICML 2026, arXiv:2602.01962); Covering Behaviors, Not Latents / D-LEVER (ICLR 2027); Bridging Successor Measure and Online Policy Learning / SF2 (ICLR 2026); Matryoshka Representation Learning / MRL (Kusupati et al., NeurIPS 2022, arXiv:2205.13147); Matryoshka SAEs (Bussmann et al., ICML 2025, arXiv:2503.17547); Nested Dropout (Rippel et al., ICML 2014, arXiv:1402.0915); LeJEPA (Balestriero & LeCun, arXiv:2511.08544); Weak-SIGReg (Akbar, arXiv:2603.05924); W-MSE (Ermolov et al., ICML 2021, arXiv:2007.06346); VICReg (Bardes et al., ICLR 2022, arXiv:2105.04906); Barlow Twins (Zbontar et al., ICML 2021, arXiv:2103.03230); FRE (Frans et al., ICML 2024, arXiv:2402.17135); Function Encoders (Ingebrand et al., ICML 2024, arXiv:2401.17173); Forward-Backward / FB (Touati & Ollivier, NeurIPS 2021, arXiv:2103.07945; ICLR 2023, arXiv:2209.14935); VC-FB / MC-FB (Jeen et al., NeurIPS 2024, arXiv:2309.15178); HILP (Park et al., ICML 2024, arXiv:2402.15567); PSM (Agarwal et al., ICML 2025, arXiv:2411.19418); BREEZE (Zheng et al., NeurIPS 2025, arXiv:2510.15382); ExORL (Yarats et al., arXiv:2201.13425); OGBench (Park et al., arXiv:2410.20092).",
+    "gap": "No prior zero-shot offline RL or latent world-model method resolves all four high-dimensional (D=512, B=256 < D) TD-JEPA scaling bottlenecks simultaneously by unifying: (1) unit-norm scale-invariant unbiased cross-batch FIFO-queue/EMA covariance isotropization (driving Sigma_psi -> (1/D)I_D at B < D without a non-stationary forward ZCA layer, algebraically cancelling Primal-Dual Spectral Inversion and keeping TD/BC ratios O(1), Theorem 1 & Proposition 4); (2) nested Matryoshka multi-resolution subspaces (32 < 64 < 128 < 256 < 512) with prefix-normalized shared TD predictor T_phi and zero-padded prefix task sampling (allocating orthogonal localized object details to fine shells while cutting uniform-z signal dilution 16x on coarse prefixes, Theorem 2); and (3) zero-parameter closed-form Prefix-GCV test-time inference jointly selecting optimal (d_k*, lambda*) in <12 ms FP32 (achieving adaptive minimax risk with 16x lower variance on few-shot/noisy dense rewards than flat isotropic D=512 steelmen while preserving full D=512 capacity on localized manipulation, Theorem 3).",
+    "baseline": "B0_TDJEPA_d50 (official zero-flow TD3+BC TD-JEPA d_psi=50, 250k steps); S1_SparseTDJEPA_d50 (ICLR 2027 arXiv:2610.14400 d_psi=50 + tuned L1); S2_Steelman2_FlatIso_d512_L1 (LETHAL DAY-1 Veto-1 GATEKEEPER: B=256, D=512, unit-norm, exact same FIFO queue |Q|=2048 isotropization loss, scale_train_goals=True, Sparse-TD-JEPA L1, flat D=512 GCV Ridge, no Matryoshka/Prefix-GCV); S2b_Steelman2_FlatIso_d512_NoL1 (same without L1); S3_BigBatch_B1024_d512 (B=1024 unit-norm rescaled _orth_loss); S4_Naive_d512 (upstream unmodified D=512); S5_BTS_d512 (ICML 2026 arXiv:2604.25496 Behavioral Task Sampling at D=512); S6_Matryoshka_NoIso (dropping FIFO isotropization); S7_MISO_NoPrefixGCV (forced flat d=512 inference without Prefix-GCV); plus BLS (2610.05350) comparison and RLDP (2603.15857) second-backbone generalization.",
+    "falsifier": "Stage-0a DUAL-AXIS STOP (<=3.0 GPUh, probe_seeds=[101,102], strict FP32 zero-flow TD3+BC) if (1) MISO-TD-JEPA fails ema_z_cov_cond < 20 (down from 17,590) or primal-dual cosine > 0.70 (up from 0.151); (2) Axis 1: fails >= +10 pp SR over B0_TDJEPA_d50 (>= +6 pp over S1_SparseTDJEPA_d50) or fails >= 2.5x sparse Val R^2 over B0_d50 on OGBench cube-single/scene; (3) Axis 2 (Lethal Steelman 2 Gate): fails >= 30% val MSE reduction over S2_Steelman2_FlatIso_d512_L1 and S2b_NoL1 on few-shot/noisy dense rewards (N in {250, 500, 2000}) OR loses > 1 pp SR on cube-single / fails >= +5 pp SR on scene/walker vs S2_Steelman2; (4) ExORL walker-rnd G27 guardrail regresses > 3% vs B0_d50; or (5) training wall-clock exceeds 1.25x B0_d50 or Prefix-GCV exceeds 50 ms FP32.",
+    "covered": false,
+    "crowding": 2,
+    "claim_type": "method_innovation",
+    "target_venue": "ICML 2027 Main Track",
+    "peer_mean_sim": 0.221,
+    "peer_sim_source": "run_p_accept_gate.py search-peers remote_20261226_AR109_04_miso_td_jepa full idea.md --venue ICML --year 2027 --top 10 --k 10 --track main --strict-track (mean_sim=0.221, position_anchors=0/10)",
+    "novelty_verdict": "YELLOW"
+  },
+  "plan": {
+    "experiment": "experiments/remote_20261226_AR109_04_miso_td_jepa",
+    "target_venue": "ICML 2027 Main Track",
+    "axis": "high_dimensional_zero_shot_offline_rl_manipulation_success_and_few_shot_dense_generalization_via_matryoshka_isotropic_td_jepa_and_prefix_gcv",
+    "unit": "pp",
+    "target": 15.0,
+    "minimum": 8.0,
+    "cost_cap": 22.0,
+    "guard": "Identical official facebookresearch/td_jepa codebase strictly using native zero-flow deterministic TD3+BC actor (agent.py:L354-380, permanently banning TDJEPAFlowBCAgent flow-matching ODE head flow_bc/agent.py:L58-106), overriding upstream train.py:L14 TF32 to strict torch.float32 (allow_tf32=False, float32_matmul_precision=highest); same physical GPU across all arms (G12); zero t=0 leakage (atol=1e-6); exact 5-key arm parity (action_dim, obs_dim, max_steps, action_limit, control_hz); strictly exclude all navigation/maze tasks (no antmaze, no point_mass_maze), dexterous hands, VLA/BC/SFT/action-chunk/flow-diffusion heads, 3B+ models, ExORL 100k, and KME-FB (zero overlap with AR101-08); ExORL walker-rnd G27 guardrail (<=3% Stage-0a, <=2% Stage-0b); training wall-clock <= 1.25x B0_d50 and Prefix-GCV <= 50 ms FP32.",
+    "stop": "Halt after Stage-0a (<=3.0 GPUh, probe_seeds=[101,102] on OGBench cube-single-play-v0, scene-play-v0, few-shot/noisy dense reward sweeps N in {250,500,2000,10000}, and ExORL walker-rnd G27 guardrail) if ema_z_cov_cond >= 20 or primal-dual cosine <= 0.70, OR fails >= +10 pp SR over B0_d50 (>= +6 pp over S1_Sparse_d50) or < 2.5x sparse Val R^2 on cube-single/scene, OR fails >= 30% val MSE reduction over lethal S2_Steelman2_FlatIso_d512_L1/NoL1 on few-shot/noisy dense rewards N in {250,500,2000} or loses > 1 pp SR on cube-single / fails >= +5 pp on scene/walker vs S2_Steelman2, OR ExORL walker-rnd regresses > 3%, OR wall-clock > 1.25x B0 or Prefix-GCV > 50 ms; halt after Stage-0b (<=5.0 GPUh, probe_seeds=[101,102,103] across all 4 OGBench non-nav manipulation suites, ExORL Jaco Full rnd/proto/diayn, Quadruped-proto, Walker-diayn, S3/S5_BTS/S6/S7/BLS ablations) if 3-seed mean lift fails >= +12 pp over TD-JEPA and >= +6 pp over Sparse-TD-JEPA across OGBench manipulation + ExORL Jaco, OR fails Pareto dominance over S2_Steelman2 across sparse manipulation and few-shot/noisy dense rewards, OR regresses > 2% on ExORL RND locomotion.",
+    "split": "Disjoint probe_seeds=[101, 102, 103] for Stage-0a/0b conditioning, dual-axis probes, and steelman ablations; locked holdout_seeds=[201, 202, 203, 204, 205] for Tier-1/Tier-2 5-seed confirmation across all 4 non-navigation OGBench manipulation suites (cube-single, cube-double, scene, puzzle-3x3), ExORL Jaco Full (rnd, proto, diayn; no 100k), clustered ExORL (Quadruped-proto, Walker-diayn), ExORL RND locomotion (walker, quadruped, cheetah), few-shot reward-budget sweeps, and second-backbone RLDP (2603.15857).",
+    "ml_models": [
+      "MISO-TD-JEPA (Unit-Norm Cross-Batch FIFO/EMA Covariance Isotropization + Nested Matryoshka Subspaces 32<64<128<256<512 + Prefix-Normalized Shared TD Predictor + Closed-Form Prefix-GCV on Zero-Flow TD3+BC TD-JEPA)",
+      "Compact d=50 Baselines (Official Zero-Flow TD3+BC TD-JEPA d=50 B0 and ICLR 2027 Sparse-TD-JEPA d=50 S1)",
+      "Lethal High-Dim d=512 Steelmen & Ablations (S2_Steelman2_FlatIso_d512_L1 & NoL1 Day-1 Gatekeepers, S3_BigBatch_B1024_d512, S4_Naive_d512, S5_BTS_d512 ICML 2026, S6_Matryoshka_NoIso, S7_MISO_NoPrefixGCV, BLS test-time inference)",
+      "Second Latent-Predictive Backbone (MISO-RLDP porting unit-norm FIFO isotropization + Matryoshka prefixes + Prefix-GCV onto RLDP arXiv:2603.15857; strictly excluding FB/ExORL-100k)"
+    ],
+    "ml_model_count": 4,
+    "public_benchmark": [
+      "OGBench Non-Navigation Robotic Manipulation & Multi-Regime Reward Suite (cube-single, cube-double, scene, puzzle-3x3 across official localized sparse, smooth dense, and few-shot noisy dense N in {250,500,2000,10000}; strictly zero antmaze/pointmaze)",
+      "ExORL Non-Navigation Full Offline Suite (6-DOF Jaco Full rnd/proto/diayn; clustered Quadruped-proto & Walker-diayn; smooth RND locomotion guardrail on walker/quadruped/cheetah; strictly zero point_mass_maze and zero ExORL 100k)"
+    ],
+    "public_benchmark_count": 2,
+    "compute_budget_breakdown_gpuh": {
+      "stage0a_microscope": 3.0,
+      "stage0b_core_validation": 5.0,
+      "tier1_and_tier2_confirm": 14.0
+    },
+    "hard_engineering_assertions": {
+      "dtype": "torch.float32",
+      "allow_tf32": false,
+      "assert_zero_t0_leakage": true,
+      "assert_arm_parity_5keys": true,
+      "same_physical_gpu_all_arms": true
+    }
+  }
+}
